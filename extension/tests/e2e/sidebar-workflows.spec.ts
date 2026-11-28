@@ -239,7 +239,13 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     while (!(await onb.getByTestId('onboarding-essentials').isVisible())) {
       await onb.getByTestId('onboarding-next').click();
     }
-    await expect(onb.getByTestId('onboarding-toggle-shortcut')).toBeVisible();
+    // The tile mirrors the real binding: shown when the browser assigned a key, hidden when not
+    // (headless Chromium on CI may leave suggested keys unassigned).
+    const toggleShortcut = await arcline.worker.evaluate(async () => {
+      const commands = await chrome.commands.getAll();
+      return commands.find((c) => c.name === 'toggle-sidebar')?.shortcut ?? '';
+    });
+    await expect(onb.getByTestId('onboarding-toggle-shortcut')).toHaveCount(toggleShortcut ? 1 : 0);
 
     expect(errors).toEqual([]);
   });
