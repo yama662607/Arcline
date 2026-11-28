@@ -32,7 +32,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isNeutralHue } from '../core/colors';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import { matchFavoriteShortcut } from '../core/shortcut-keys';
-import { SpaceSwipeMachine, type SpaceSwipeSnapshot } from '../core/space-swipe';
 import { buildSpaceBackgroundCss, primaryHueFromTheme } from '../core/space-theme';
 import type {
   Favorite,
@@ -65,6 +64,7 @@ import {
 } from '../shared/appearance';
 import { useSidebarData } from '../shared/use-sidebar-data';
 import { useScrollRestore } from './hooks/use-scroll-restore';
+import { useSpaceSwipe } from './hooks/use-space-swipe';
 
 interface QuickSearchHit {
   key: string;
@@ -75,13 +75,6 @@ interface QuickSearchHit {
   spaceName?: string;
   favIconUrl?: string;
 }
-
-const IDLE_SWIPE: SpaceSwipeSnapshot = {
-  offset: 0,
-  dragging: false,
-  progress: 0,
-  direction: 0,
-};
 
 function collectPins(nodes: PinnedNode[], spaceName: string): QuickSearchHit[] {
   const hits: QuickSearchHit[] = [];
@@ -104,13 +97,6 @@ function collectPins(nodes: PinnedNode[], spaceName: string): QuickSearchHit[] {
 
 function escapeMarkdownLinkTitle(title: string): string {
   return title.replaceAll('[', '\\[').replaceAll(']', '\\]');
-}
-
-function isInsideOverflowingHScroll(target: EventTarget | null): boolean {
-  if (!(target instanceof Element)) return false;
-  const scroller = target.closest<HTMLElement>('.arcline-hscroll');
-  if (!scroller) return false;
-  return scroller.scrollWidth > scroller.clientWidth + 2;
 }
 
 function isRestrictedTabUrl(url?: string): boolean {
@@ -147,7 +133,6 @@ export function App() {
   const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(DEFAULT_SETTINGS.overlayWidthPx);
   const [hostStageExpanded, setHostStageExpanded] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
-  const [swipe, setSwipe] = useState<SpaceSwipeSnapshot>(IDLE_SWIPE);
   const [spaceAnimDir, setSpaceAnimDir] = useState<'left' | 'right' | null>(null);
 
   const spaceModal = dialog?.kind === 'space' ? dialog.target : null;
@@ -167,7 +152,6 @@ export function App() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const spaceAnimTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const swipeMachineRef = useRef<SpaceSwipeMachine | null>(null);
 
   const isOverlay = useMemo(
     () => new URLSearchParams(window.location.search).get('mode') === 'overlay',
@@ -438,65 +422,16 @@ export function App() {
     ],
   );
 
-  // Two-finger horizontal trackpad Space swipe (non-passive wheel listener so browser Back/Forward never conflicts)
-  const swipeContextRef = useRef({
+  // Two-finger horizontal trackpad Space swipe
+  const swipe = useSpaceSwipe({
     spaces: state.spaces,
     activeIndex: activeSpaceIndex,
     locked: overlayLocked,
     enabled: settings.swipeToSwitchSpace,
     switchToSpace,
+    shellRef,
+    fallbackWidth: hostSidebarWidth,
   });
-  swipeContextRef.current = {
-    spaces: state.spaces,
-    activeIndex: activeSpaceIndex,
-    locked: overlayLocked,
-    enabled: settings.swipeToSwitchSpace,
-    switchToSpace,
-  };
-
-  useEffect(() => {
-    const machine = new SpaceSwipeMachine({
-      canGo: (dir) => {
-        const { spaces, activeIndex } = swipeContextRef.current;
-        const nextIdx = activeIndex + dir;
-        return nextIdx >= 0 && nextIdx < spaces.length;
-      },
-      onCommit: (dir) => {
-        const { spaces, activeIndex, switchToSpace: go } = swipeContextRef.current;
-        const target = spaces[activeIndex + dir];
-        if (target) go(target.id);
-      },
-      onChange: (snap) => setSwipe(snap),
-    });
-    swipeMachineRef.current = machine;
-    return () => {
-      machine.dispose();
-      swipeMachineRef.current = null;
-    };
-  }, []);
-
-  useEffect(() => {
-    const onWheel = (event: WheelEvent) => {
-      const ctx = swipeContextRef.current;
-      const machine = swipeMachineRef.current;
-      if (!machine || !ctx.enabled || ctx.locked || ctx.spaces.length < 2) return;
-      if (isInsideOverflowingHScroll(event.target)) return;
-
-      const panelWidth = shellRef.current?.clientWidth || hostSidebarWidth;
-      machine.setWidth(panelWidth);
-      const consumed = machine.handleWheel(event.deltaX, event.deltaY, event.ctrlKey);
-      if (consumed) {
-        event.preventDefault();
-      }
-    };
-
-    window.addEventListener('wheel', onWheel, { passive: false });
-    return () => window.removeEventListener('wheel', onWheel);
-  }, [hostSidebarWidth]);
-
-  useEffect(() => {
-    swipeMachineRef.current?.setEnabled(settings.swipeToSwitchSpace && !overlayLocked);
-  }, [settings.swipeToSwitchSpace, overlayLocked]);
 
   const searchResults = useMemo(() => {
     const q = query.trim().toLowerCase();
