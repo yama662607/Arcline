@@ -149,17 +149,13 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     });
 
     // Seed a 2nd Space ("TargetSpace") and a Folder in the active Space directly via bookmarks API
-    await arcline.worker.evaluate(async () => {
-      const rootRes = await chrome.storage.local.get('arcline:root');
-      const rootId = (rootRes['arcline:root'] as { rootId?: string } | undefined)?.rootId;
-      if (!rootId) return;
+    await arcline.worker.evaluate(async (rootId) => {
       const children = await chrome.bookmarks.getChildren(rootId);
       const mainSpace = children.find((c) => c.title !== 'Favorites');
-      if (mainSpace) {
-        await chrome.bookmarks.create({ parentId: mainSpace.id, title: 'Overlay Docs' });
-      }
+      if (!mainSpace) throw new Error('default Space missing');
+      await chrome.bookmarks.create({ parentId: mainSpace.id, title: 'Overlay Docs' });
       await chrome.bookmarks.create({ parentId: rootId, title: 'TargetSpace' });
-    });
+    }, arcline.rootId);
 
     // Build two-entry browser history so native Back could trigger if swipe isolation failed
     const page = await arcline.context.newPage();
@@ -301,13 +297,10 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     expect((await readOverlayState(page)).open).toBe(false);
 
     // Seed scrollable pins for scroll-position preservation check
-    await arcline.worker.evaluate(async () => {
-      const rootRes = await chrome.storage.local.get('arcline:root');
-      const rootId = (rootRes['arcline:root'] as { rootId?: string } | undefined)?.rootId;
-      if (!rootId) return;
+    await arcline.worker.evaluate(async (rootId) => {
       const children = await chrome.bookmarks.getChildren(rootId);
       const mainSpace = children.find((c) => c.title !== 'Favorites');
-      if (!mainSpace) return;
+      if (!mainSpace) throw new Error('default Space missing');
       for (let i = 1; i <= 26; i += 1) {
         await chrome.bookmarks.create({
           parentId: mainSpace.id,
@@ -315,7 +308,7 @@ test.describe('Left-edge auto-hide hover overlay', () => {
           url: `https://example.com/scroll-pin-${i}`,
         });
       }
-    });
+    }, arcline.rootId);
 
     await page.mouse.move(2, 260);
     await expect.poll(async () => (await readOverlayState(page)).open).toBe(true);
