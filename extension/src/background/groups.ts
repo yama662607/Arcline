@@ -1,3 +1,4 @@
+import { debugWarn } from '../core/debug-log';
 import { groupColorForHue } from '../core/colors';
 import type { TabGroupColor, TabGroupInfo } from '../core/types';
 import {
@@ -77,6 +78,8 @@ export async function updateSpaceGroups(
   const groupSpaces = await storage.getGroupSpaces();
   for (const [groupIdStr, mapped] of Object.entries(groupSpaces)) {
     if (mapped !== spaceId) continue;
-    await retry(() => chrome.tabGroups.update(Number(groupIdStr), change)).catch(() => undefined);
+    await retry(() => chrome.tabGroups.update(Number(groupIdStr), change)).catch(
+      debugWarn('groups: tabGroups.update'),
+    );
   }
 }

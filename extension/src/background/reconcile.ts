@@ -1,3 +1,4 @@
+import { debugWarn } from '../core/debug-log';
 import { groupColorForHue } from '../core/colors';
 import {
   bookmarkIds,
@@ -34,7 +35,7 @@ export async function reconcile(
   windowId: number,
   options: { recover?: boolean } = {},
 ): Promise<void> {
-  const win = await chrome.windows.get(windowId).catch(() => undefined);
+  const win = await chrome.windows.get(windowId).catch(debugWarn('reconcile: windows.get'));
   if (win?.type !== 'normal') return;
 
   const ctx = await loadContext(windowId);
@@ -99,7 +100,7 @@ async function mapGroupsToSpaces(ctx: WindowContext): Promise<void> {
     if (group.title !== desiredTitle || group.color !== desiredColor) {
       await retry(() =>
         chrome.tabGroups.update(group.id, { title: desiredTitle, color: desiredColor }),
-      ).catch(() => undefined);
+      ).catch(debugWarn('reconcile: tabGroups.update'));
     }
   }
 }

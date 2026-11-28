@@ -1,3 +1,4 @@
+import { debugWarn } from '../core/debug-log';
 import { mergeArchive, selectTabsToArchive } from '../core/archive';
 import { groupColorForHue, nextHue, resolveSpaceMeta, spaceMetaIdKey } from '../core/colors';
 import { isOverlayCapableUrl } from '../core/overlay-continuity';
@@ -96,7 +97,7 @@ async function leaveFavorites(ctx: WindowContext, tab: TabInfo): Promise<void> {
   const binding = ctx.bindings[tabId];
   if (binding?.kind === 'favorite') {
     ctx.bindings = await setBinding(tabId, undefined);
-    await chrome.bookmarks.remove(binding.id).catch(() => undefined);
+    await chrome.bookmarks.remove(binding.id).catch(debugWarn('engine: bookmarks.remove'));
   }
   if (tab.pinned) {
     await retry(() => chrome.tabs.update(tabId, { pinned: false }));
@@ -148,10 +149,14 @@ function buildEmptySpaceUrl(
 
 function notifyOverlayOpen(tabId: number): void {
   if (typeof chrome.tabs.sendMessage !== 'function') return;
-  chrome.tabs.sendMessage(tabId, { arclineOverlay: 'open' }).catch(() => undefined);
+  chrome.tabs
+    .sendMessage(tabId, { arclineOverlay: 'open' })
+    .catch(debugWarn('engine: tabs.sendMessage'));
   // Second delivery after a short micro-delay handles tabs that were discarded or still finishing load
   setTimeout(() => {
-    chrome.tabs.sendMessage(tabId, { arclineOverlay: 'open' }).catch(() => undefined);
+    chrome.tabs
+      .sendMessage(tabId, { arclineOverlay: 'open' })
+      .catch(debugWarn('engine: tabs.sendMessage'));
   }, 110);
 }
 
@@ -254,7 +259,7 @@ async function deleteBookmarkCascade(windowId: number, id: string): Promise<void
     }
     if (closingIds.length > 0) {
       await keepActiveInSpace(wctx, closingIds);
-      await retry(() => chrome.tabs.remove(closingIds)).catch(() => undefined);
+      await retry(() => chrome.tabs.remove(closingIds)).catch(debugWarn('engine: tabs.remove'));
       for (const tid of closingIds) {
         await setBinding(tid, undefined);
       }
@@ -262,9 +267,9 @@ async function deleteBookmarkCascade(windowId: number, id: string): Promise<void
   }
 
   if (node.url !== undefined) {
-    await chrome.bookmarks.remove(id).catch(() => undefined);
+    await chrome.bookmarks.remove(id).catch(debugWarn('engine: bookmarks.remove'));
   } else {
-    await chrome.bookmarks.removeTree(id).catch(() => undefined);
+    await chrome.bookmarks.removeTree(id).catch(debugWarn('engine: bookmarks.removeTree'));
   }
 }
 
@@ -493,7 +498,7 @@ export class Engine {
             .map((t) => t.id)
             .filter((id): id is number => id !== undefined);
           if (tabIds.length > 0) {
-            await retry(() => chrome.tabs.remove(tabIds)).catch(() => undefined);
+            await retry(() => chrome.tabs.remove(tabIds)).catch(debugWarn('engine: tabs.remove'));
           }
         }
 
@@ -580,7 +585,9 @@ export class Engine {
         await moveBookmarkSafe(cmd.pinId, ctx.ids.favoritesId, cmd.index);
         for (const tabId of boundTabIds(ctx, cmd.pinId)) {
           await setBinding(tabId, { kind: 'favorite', id: cmd.pinId });
-          await retry(() => chrome.tabs.update(tabId, { pinned: true })).catch(() => undefined);
+          await retry(() => chrome.tabs.update(tabId, { pinned: true })).catch(
+            debugWarn('engine: tabs.update'),
+          );
         }
         return cmd.pinId;
       }
@@ -845,7 +852,9 @@ export class Engine {
           for (const tabId of boundTabIds(ctx, pin.id)) {
             if (targetIsFavorites) {
               await setBinding(tabId, { kind: 'favorite', id: pin.id });
-              await retry(() => chrome.tabs.update(tabId, { pinned: true })).catch(() => undefined);
+              await retry(() => chrome.tabs.update(tabId, { pinned: true })).catch(
+                debugWarn('engine: tabs.update'),
+              );
             } else if (targetSpaceId) {
               const tab = ctx.tabs.find((t) => t.id === tabId);
               if (tab?.pinned) {
@@ -923,7 +932,7 @@ export class Engine {
       case 'closeTab': {
         const ctx = await loadContext(cmd.windowId);
         await keepActiveInSpace(ctx, [cmd.tabId]);
-        await retry(() => chrome.tabs.remove(cmd.tabId)).catch(() => undefined);
+        await retry(() => chrome.tabs.remove(cmd.tabId)).catch(debugWarn('engine: tabs.remove'));
         await setBinding(cmd.tabId, undefined);
         await dropTabActivity(cmd.tabId);
         return;
@@ -936,7 +945,7 @@ export class Engine {
           .filter((id): id is number => id !== undefined && id !== cmd.keepTabId);
         if (ids.length === 0) return 0;
         await keepActiveInSpace(ctx, ids);
-        await retry(() => chrome.tabs.remove(ids)).catch(() => undefined);
+        await retry(() => chrome.tabs.remove(ids)).catch(debugWarn('engine: tabs.remove'));
         return ids.length;
       }
 
@@ -956,12 +965,12 @@ export class Engine {
           .filter((id): id is number => id !== undefined);
         if (ids.length === 0) return;
         await keepActiveInSpace(ctx, ids);
-        await retry(() => chrome.tabs.remove(ids)).catch(() => undefined);
+        await retry(() => chrome.tabs.remove(ids)).catch(debugWarn('engine: tabs.remove'));
         return;
       }
 
       case 'toggleMuteTab': {
-        const tab = await chrome.tabs.get(cmd.tabId).catch(() => undefined);
+        const tab = await chrome.tabs.get(cmd.tabId).catch(debugWarn('engine: tabs.get'));
         if (!tab) return;
         await retry(() => chrome.tabs.update(cmd.tabId, { muted: !tab.mutedInfo?.muted }));
         return;
@@ -1022,7 +1031,7 @@ export class Engine {
               archivedAt: nowMs,
             });
           }
-          await retry(() => chrome.tabs.remove(ids)).catch(() => undefined);
+          await retry(() => chrome.tabs.remove(ids)).catch(debugWarn('engine: tabs.remove'));
           for (const id of ids) await dropTabActivity(id);
         }
 
