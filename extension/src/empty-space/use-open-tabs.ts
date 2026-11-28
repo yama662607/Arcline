@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CommandBarTab } from '../core/command-bar';
+import { debugWarn } from '../core/debug-log';
 
 export function toCommandBarTab(tab: chrome.tabs.Tab): CommandBarTab | undefined {
   if (tab.id === undefined || tab.windowId === undefined) return undefined;
@@ -38,7 +39,8 @@ export function useOpenTabs(): { tabs: CommandBarTab[]; loaded: boolean } {
           setTabs(all.map(toCommandBarTab).filter((t): t is CommandBarTab => t !== undefined));
           setLoaded(true);
         })
-        .catch(() => {
+        .catch((err: unknown) => {
+          debugWarn('command-bar: tabs.query')(err);
           if (active) setLoaded(true);
         });
     };

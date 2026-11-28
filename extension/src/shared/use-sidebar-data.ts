@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { debugFallback, debugWarn } from '../core/debug-log';
 import { EMPTY_STATE, patchLiveTab } from '../core/derive';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { ArchivedTab, Settings, SidebarState } from '../core/types';
@@ -66,12 +67,12 @@ export function useSidebarData(options: SidebarDataOptions = {}): SidebarData {
       const [winId, loadedSettings, loadedArchive] = await Promise.all([
         getCurrentWindowId(),
         loadSettings(),
-        loadArchivedTabs().catch(() => [] as ArchivedTab[]),
+        loadArchivedTabs().catch(debugFallback('sidebar-data: archive', [] as ArchivedTab[])),
       ]);
       if (!active) return;
       if (optionsRef.current.reconcileOnMount) {
         await sendCommand({ type: 'reconcile', windowId: winId, recover: true }).catch(
-          () => undefined,
+          debugWarn('sidebar-data: reconcile'),
         );
       }
       const initialState = await loadSidebarState(winId).catch((error: unknown) => {
@@ -98,14 +99,14 @@ export function useSidebarData(options: SidebarDataOptions = {}): SidebarData {
             .then((next) => {
               if (active) setSettings(next);
             })
-            .catch(() => undefined);
+            .catch(debugWarn('sidebar-data: settings'));
         },
         onArchiveChange: () => {
           void loadArchivedTabs()
             .then((next) => {
               if (active) setArchivedTabs(next);
             })
-            .catch(() => undefined);
+            .catch(debugWarn('sidebar-data: archive refresh'));
           optionsRef.current.onArchiveChange?.();
         },
       });

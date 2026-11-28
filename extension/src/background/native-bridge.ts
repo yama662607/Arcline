@@ -1,6 +1,6 @@
-import { debugWarn } from '../core/debug-log';
 import { resolveSpaceMeta, spaceHue } from '../core/colors';
 import { SITE_SEARCHES } from '../core/command-bar';
+import { debugFallback, debugWarn } from '../core/debug-log';
 import { sanitizeCustomSiteSearch } from '../core/settings';
 import { findFavoriteUrlMatch } from '../core/shortcut-keys';
 import { findBookmark, isSafeNavigableUrl, spaceFolders } from '../core/snapshot';
@@ -29,7 +29,9 @@ async function resolveNormalWindowId(): Promise<number> {
     .getLastFocused({ windowTypes: ['normal'] })
     .catch(debugWarn('bridge: windows.getLastFocused'));
   if (win?.id !== undefined) return win.id;
-  const all = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
+  const all = await chrome.windows
+    .getAll({ windowTypes: ['normal'] })
+    .catch(debugFallback('bridge: windows.getAll', [] as chrome.windows.Window[]));
   if (all[0]?.id !== undefined) return all[0].id;
   throw new Error('No normal browser window is open.');
 }
@@ -85,7 +87,7 @@ async function resolveNodePath(id: string): Promise<string[]> {
     guard += 1;
     const nodes: chrome.bookmarks.BookmarkTreeNode[] = await chrome.bookmarks
       .get(cursor)
-      .catch(() => []);
+      .catch(debugFallback('bridge: bookmarks.get', [] as chrome.bookmarks.BookmarkTreeNode[]));
     const node = nodes[0];
     if (!node) break;
     if (node.title) parts.unshift(node.title);
@@ -138,7 +140,11 @@ async function deleteAnyBookmark(opts: {
       `Cannot delete protected root folder "${id}" (Bookmarks Bar, Other Bookmarks, Mobile Bookmarks, Arcline root, or Favorites).`,
     );
   }
-  const [sub] = await chrome.bookmarks.getSubTree(id).catch(() => []);
+  const [sub] = await chrome.bookmarks
+    .getSubTree(id)
+    .catch(
+      debugFallback('bridge: bookmarks.getSubTree', [] as chrome.bookmarks.BookmarkTreeNode[]),
+    );
   if (!sub) {
     throw new Error(`${expectFolder ? 'Folder' : 'Bookmark'} not found: "${id}"`);
   }
@@ -184,7 +190,14 @@ async function deleteAnyBookmark(opts: {
     await chrome.bookmarks.remove(id);
   }
   // Verify deletion actually succeeded — never report deleted:true if the node still exists!
-  const [remaining] = await chrome.bookmarks.getSubTree(id).catch(() => []);
+  const [remaining] = await chrome.bookmarks
+    .getSubTree(id)
+    .catch(
+      debugFallback(
+        'bridge: bookmarks.getSubTree remaining',
+        [] as chrome.bookmarks.BookmarkTreeNode[],
+      ),
+    );
   if (remaining) {
     throw new Error(`Failed to delete bookmark "${id}" ("${sub.title}"); node still exists.`);
   }
@@ -430,7 +443,9 @@ async function handleBridgeMethod(
       if (protectedIds.has(id)) {
         throw new Error(`Cannot rename protected root folder "${id}".`);
       }
-      const [node] = await chrome.bookmarks.get(id).catch(() => []);
+      const [node] = await chrome.bookmarks
+        .get(id)
+        .catch(debugFallback('bridge: bookmarks.get', [] as chrome.bookmarks.BookmarkTreeNode[]));
       if (!node) throw new Error(`Folder not found: "${id}"`);
       if (typeof node.url === 'string') {
         throw new Error(`Bookmark "${id}" is a pin, not a folder. Use pin rename instead.`);
@@ -494,7 +509,9 @@ async function handleBridgeMethod(
       if (protectedIds.has(id)) {
         throw new Error(`Cannot move protected root folder "${id}".`);
       }
-      const [node] = await chrome.bookmarks.get(id).catch(() => []);
+      const [node] = await chrome.bookmarks
+        .get(id)
+        .catch(debugFallback('bridge: bookmarks.get', [] as chrome.bookmarks.BookmarkTreeNode[]));
       if (!node) throw new Error(`Bookmark not found: "${id}"`);
       const space = await resolveSpaceByIdOrName(spaceRef);
       const parentId = await ensureFolderPath(space, folder);

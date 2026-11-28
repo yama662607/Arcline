@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react';
 import type { CommandBarItem, CommandBarTab } from '../core/command-bar';
+import { debugFallback, debugWarn } from '../core/debug-log';
 import { isSafeNavigableUrl } from '../core/snapshot';
 import type { ArchivedTab, Settings, SidebarState, Space } from '../core/types';
 import {
@@ -62,7 +63,9 @@ async function returnToOriginTab(returnTabId: number | undefined): Promise<boole
       )
       .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0];
   if (target?.id !== undefined) {
-    await chrome.tabs.update(target.id, { active: true }).catch(() => undefined);
+    await chrome.tabs
+      .update(target.id, { active: true })
+      .catch(debugWarn('command-bar: tabs.update'));
   }
   await chrome.tabs.remove(cur.id);
   return true;
@@ -71,9 +74,9 @@ async function returnToOriginTab(returnTabId: number | undefined): Promise<boole
 /** True when the item's action already moved the user to another tab in this window. */
 async function selfStillActive(): Promise<boolean> {
   if (typeof chrome === 'undefined' || !chrome.tabs?.getCurrent) return true;
-  const cur = await chrome.tabs.getCurrent().catch(() => undefined);
+  const cur = await chrome.tabs.getCurrent().catch(debugWarn('command-bar: tabs.getCurrent'));
   if (cur?.id === undefined) return true;
-  const fresh = await chrome.tabs.get(cur.id).catch(() => undefined);
+  const fresh = await chrome.tabs.get(cur.id).catch(debugWarn('command-bar: tabs.get'));
   return fresh?.active ?? true;
 }
 
@@ -121,7 +124,10 @@ export function useCommandBarHost(mode: StartPageMode, hideBar: () => void): Com
           .then((closed) => {
             if (!closed) hideBar();
           })
-          .catch(() => hideBar());
+          .catch((err: unknown) => {
+            debugWarn('command-bar: return to origin')(err);
+            hideBar();
+          });
         return;
     }
   }, [mode, hideBar]);
@@ -130,8 +136,10 @@ export function useCommandBarHost(mode: StartPageMode, hideBar: () => void): Com
   const finish = useCallback(async () => {
     if (mode.kind === 'newtab' && !(await selfStillActive())) {
       // The action activated another tab; closing this one must not jump back to the origin tab.
-      const cur = await chrome.tabs.getCurrent().catch(() => undefined);
-      if (cur?.id !== undefined) await chrome.tabs.remove(cur.id).catch(() => undefined);
+      const cur = await chrome.tabs.getCurrent().catch(debugWarn('command-bar: tabs.getCurrent'));
+      if (cur?.id !== undefined) {
+        await chrome.tabs.remove(cur.id).catch(debugWarn('command-bar: tabs.remove'));
+      }
       return;
     }
     cancel();
@@ -154,11 +162,15 @@ export function useCommandBarHost(mode: StartPageMode, hideBar: () => void): Com
         return;
       }
       if (mode.kind === 'popup') {
-        const wins = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
+        const wins = await chrome.windows
+          .getAll({ windowTypes: ['normal'] })
+          .catch(debugFallback('command-bar: windows.getAll', [] as chrome.windows.Window[]));
         const targetWin = wins[0];
         if (targetWin?.id !== undefined) {
           await chrome.tabs.create({ windowId: targetWin.id, url, active: true });
-          await chrome.windows.update(targetWin.id, { focused: true }).catch(() => undefined);
+          await chrome.windows
+            .update(targetWin.id, { focused: true })
+            .catch(debugWarn('command-bar: windows.update'));
         } else {
           await chrome.tabs.create({ url, active: true });
         }
@@ -178,9 +190,13 @@ export function useCommandBarHost(mode: StartPageMode, hideBar: () => void): Com
           await navigate(action.url);
           return;
         case 'switchTab':
-          await chrome.tabs.update(action.tabId, { active: true }).catch(() => undefined);
+          await chrome.tabs
+            .update(action.tabId, { active: true })
+            .catch(debugWarn('command-bar: tabs.update'));
           if (action.windowId !== undefined) {
-            await chrome.windows.update(action.windowId, { focused: true }).catch(() => undefined);
+            await chrome.windows
+              .update(action.windowId, { focused: true })
+              .catch(debugWarn('command-bar: windows.update'));
           }
           break;
         case 'openFavorite':
@@ -222,7 +238,9 @@ export function useCommandBarHost(mode: StartPageMode, hideBar: () => void): Com
           } else if (action.id === 'clearTodayTabs' && windowId !== null && space) {
             await sendCommand({ type: 'clearSpaceTabs', windowId, spaceId: space.id });
           } else if (action.id === 'openSettings' && windowId !== null) {
-            await chrome.sidePanel?.open?.({ windowId }).catch(() => undefined);
+            await chrome.sidePanel
+              ?.open?.({ windowId })
+              .catch(debugWarn('command-bar: sidePanel.open'));
           } else if (action.id === 'openOnboarding') {
             await chrome.tabs.create({
               url: chrome.runtime.getURL('onboarding.html'),

@@ -1,5 +1,6 @@
 import { loadRoot } from '../background/root';
 import { SNAPSHOT_STORAGE_KEYS, STORAGE_KEYS, storage } from '../background/storage';
+import { debugWarn } from '../core/debug-log';
 import { deriveState } from '../core/derive';
 import type {
   ArchivedTab,
@@ -29,7 +30,7 @@ export async function getCurrentWindowId(): Promise<number> {
     const parsed = Number.parseInt(param, 10);
     if (Number.isInteger(parsed) && parsed > 0) return parsed;
   }
-  const tab = await chrome.tabs.getCurrent().catch(() => undefined);
+  const tab = await chrome.tabs.getCurrent().catch(debugWarn('api: tabs.getCurrent'));
   if (tab?.windowId !== undefined) return tab.windowId;
   const win = await chrome.windows.getCurrent();
   if (win.id === undefined) throw new Error('Current window has no id');

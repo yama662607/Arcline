@@ -346,7 +346,8 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     await modalInput.press('Escape');
     await expect(modalInput).toHaveValue('');
     await modalInput.press('Escape');
-    await expect(modalIframe).toHaveCount(0);
+    // The frame stays mounted for the next open. Closing removes `.open`, which sets display:none.
+    await expect(modalIframe).toBeHidden();
 
     // 2. Newtab mode: Cmd+T creates a fresh non-NTP tab (without chrome_url_overrides.newtab so
     //    Brave's Customize footer never attaches), supports @alias + site-search + live i18n, and

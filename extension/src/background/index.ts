@@ -1,30 +1,18 @@
-import { debugWarn, initDebugLogging } from '../core/debug-log';
-import { routeNewTabCommandBar } from '../core/new-tab-routing';
+import { debugFallback, debugWarn, initDebugLogging } from '../core/debug-log';
 import { isOverlayCapableUrl, OverlayContinuityTracker } from '../core/overlay-continuity';
 import { completeSettings } from '../core/settings';
+import { mergeMru, recordMruTab, removeMruTab, seedMruFromTabs } from '../core/tab-switcher';
+import type { CommandBarOpenMode, Settings } from '../core/types';
 import {
-  mergeMru,
-  orderTabsByMru,
-  recordMruTab,
-  removeMruTab,
-  seedMruFromTabs,
-  stepSwitcherIndex,
-  type TabSwitcherItem,
-  type TabSwitcherResponse,
-} from '../core/tab-switcher';
-import type { Command, CommandBarOpenMode, Settings, SpaceMeta } from '../core/types';
-import {
-  swLoadWallpaper,
-  swRemoveWallpaper,
-  swResolveWallpaper,
-  swSaveWallpaper,
-  type WallpaperRpcMessage,
-} from '../core/wallpapers';
+  createCommandBarTabController,
+  isNativeNewTabUrl,
+  isReturnableContentUrl,
+} from './command-bar-tabs';
 import { Engine } from './engine';
 import { startNativeBridge } from './native-bridge';
 import { ensureRoot } from './root';
+import { listenToRuntimeRoutes } from './runtime-routes';
 import { syncShortcutsToBookmarks } from './shortcut-sync';
-import { createRuntimeRouter, is, type RouteTable } from './runtime-router';
 import { SPACE_META_SYNC_PREFIX, STORAGE_KEYS, stampTabActivity, storage } from './storage';
 
 initDebugLogging();
@@ -41,6 +29,14 @@ let nativeSidePanelConnections = 0;
 let nativeSidePanelMode: 'closed' | 'docked' | 'auto-fallback' = 'closed';
 let autoFallbackRequestedUntil = 0;
 let cachedCommandBarOpenMode: CommandBarOpenMode = 'popup';
+const commandBarTabs = createCommandBarTabController({
+  getOpenMode: () => cachedCommandBarOpenMode,
+  setOpenMode: (mode) => {
+    cachedCommandBarOpenMode = mode;
+  },
+  getLastActiveTabId: (windowId) => lastActiveTabByWindow.get(windowId),
+  getSettings: () => storage.getSettings(),
+});
 
 const SIDE_PANEL_MODE_KEY = 'arcline:sidePanelMode';
 
@@ -93,19 +89,7 @@ const tabStateHydrated: Promise<void> = chrome.tabs
     for (const [windowId, seeded] of seedMruFromTabs(allTabs)) {
       mruTabIdsByWindow.set(windowId, mergeMru(mruTabIdsByWindow.get(windowId) ?? [], seeded));
     }
-    const latestContentByWindow = new Map<number, chrome.tabs.Tab>();
-    for (const t of allTabs) {
-      if (t.id === undefined || !isReturnableContentUrl(t.url ?? t.pendingUrl)) continue;
-      const prev = latestContentByWindow.get(t.windowId);
-      if (!prev || (t.lastAccessed ?? 0) > (prev.lastAccessed ?? 0)) {
-        latestContentByWindow.set(t.windowId, t);
-      }
-    }
-    for (const [windowId, t] of latestContentByWindow) {
-      const url = t.url ?? t.pendingUrl;
-      if (t.id === undefined || !url || lastContentTabByWindow.has(windowId)) continue;
-      lastContentTabByWindow.set(windowId, { tabId: t.id, url });
-    }
+    commandBarTabs.seedContentTabs(allTabs);
   })
   .catch(debugWarn('index: seed MRU from tabs'));
 
@@ -120,23 +104,24 @@ function notifyOverlayOpen(tabId: number): void {
   }, 110);
 }
 
-async function closeNativeSidePanel({ animate = true } = {}): Promise<void> {
+async function closeNativeSidePanel(): Promise<void> {
   try {
+    // Ask the side panel document to window.close(). Brave then slides the whole panel
+    // shut, the same motion as opening it. Do not translate the page away first: the
+    // document background is transparent, so that flash shows the panel's white chrome.
     if (nativeSidePanelPorts.size > 0) {
       for (const port of nativeSidePanelPorts) {
         try {
-          port.postMessage({ type: 'arcline:close-sidepanel', animate });
+          port.postMessage({ type: 'arcline:close-sidepanel' });
         } catch {
-          // Ignore already disconnected port
+          // Ignore an already disconnected port.
         }
       }
-      // Wait for Side Panel document(s) to finish slide-out animation & call window.close()
-      const deadline = Date.now() + (animate ? 260 : 80);
+      const deadline = Date.now() + 360;
       while (nativeSidePanelPorts.size > 0 && Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, 20));
       }
     }
-    // Safety fallback if any Side Panel instance did not close via window.close()
     if (
       nativeSidePanelPorts.size > 0 ||
       nativeSidePanelConnections > 0 ||
@@ -238,7 +223,9 @@ chrome.runtime.onInstalled.addListener(async (details) => {
       if (!stored[ONBOARDING_SEEN_KEY]) {
         await chrome.storage.local.set({ [ONBOARDING_SEEN_KEY]: true });
         const url = chrome.runtime.getURL('onboarding.html');
-        const existing = await chrome.tabs.query({ url }).catch(() => []);
+        const existing = await chrome.tabs
+          .query({ url })
+          .catch(debugFallback('index: tabs.query onboarding', [] as chrome.tabs.Tab[]));
         if (existing.length === 0) {
           await chrome.tabs.create({ url, active: true });
         }
@@ -386,7 +373,8 @@ chrome.commands.onCommand.addListener((command, tab) => {
       await chrome.sidePanel
         .open({ windowId: winId })
         .then(() => broadcastNativeSidePanelState(true))
-        .catch(() => {
+        .catch((err: unknown) => {
+          debugWarn('index: sidePanel.open')(err);
           setNativeSidePanelMode('closed');
         });
     })();
@@ -403,197 +391,9 @@ chrome.commands.onCommand.addListener((command, tab) => {
   }
 });
 
-const lastContentTabByWindow = new Map<number, { tabId: number; url: string }>();
-const transientNewTabIds = new Set<number>();
-const NATIVE_NEWTAB_RE = /^(?:chrome|brave):\/\/newtab\/?$/i;
-
-function isNativeNewTabUrl(url?: string): boolean {
-  return Boolean(url && NATIVE_NEWTAB_RE.test(url));
-}
-
-function isCommandBarTabUrl(url?: string): boolean {
-  if (!url) return false;
-  return url.startsWith(chrome.runtime.getURL('empty-space.html')) && url.includes('commandBar=1');
-}
-
-function isReturnableContentUrl(url?: string): url is string {
-  return Boolean(
-    url && !isNativeNewTabUrl(url) && !isCommandBarTabUrl(url) && isOverlayCapableUrl(url),
-  );
-}
-
-function buildCommandBarTabUrl(returnTabId?: number, excludeTabId?: number): string {
-  const validReturnId =
-    returnTabId !== undefined && returnTabId !== excludeTabId ? returnTabId : undefined;
-  return chrome.runtime.getURL(
-    `empty-space.html?commandBar=1${validReturnId !== undefined ? `&returnTabId=${validReturnId}` : ''}`,
-  );
-}
-
-function canPopupCommandBarOnUrl(url?: string): boolean {
-  return Boolean(url && (isOverlayCapableUrl(url) || url.includes('/empty-space.html')));
-}
-
-function markTransientNewTab(tabId: number): void {
-  transientNewTabIds.add(tabId);
-  setTimeout(() => transientNewTabIds.delete(tabId), 2000);
-}
-
-/** Prefers the last content tab seen in this window, falling back to Chromium's opener. */
-function resolveReturnTabId(
-  windowId: number,
-  createdTabId: number,
-  openerTabId: number | undefined,
-): number | undefined {
-  const cached = lastContentTabByWindow.get(windowId)?.tabId;
-  return cached !== undefined && cached !== createdTabId ? cached : openerTabId;
-}
-
-/**
- * Replaces the native `chrome://newtab` tab with a fresh Command Bar tab, so Brave never renders its
- * NTP / Customize bar and keyboard focus lands in the Command Bar. If creating the new tab fails,
- * navigates the NTP tab itself instead.
- */
-function replaceWithCommandBarTab(
-  windowId: number,
-  createdTabId: number,
-  returnTabId: number | undefined,
-  { linkOpener = true }: { linkOpener?: boolean } = {},
-): Promise<void> {
-  const targetUrl = buildCommandBarTabUrl(returnTabId, createdTabId);
-  const opener =
-    linkOpener && returnTabId !== undefined && returnTabId !== createdTabId
-      ? { openerTabId: returnTabId }
-      : {};
-  return chrome.tabs
-    .create({ windowId, url: targetUrl, active: true, ...opener })
-    .then(() => chrome.tabs.remove(createdTabId).catch(debugWarn('index: tabs.remove')))
-    .catch(() =>
-      chrome.tabs.update(createdTabId, { url: targetUrl }).catch(debugWarn('index: tabs.update')),
-    )
-    .then(() => undefined);
-}
-
-/**
- * Popup mode: closes the NTP tab, re-activates the previous webpage and opens the Command Bar modal
- * over it. Falls back to a Command Bar tab when that page's content script is not ready.
- */
-function popupCommandBarOver(windowId: number, prevTabId: number, createdTabId: number): void {
-  void chrome.tabs.update(prevTabId, { active: true }).catch(debugWarn('index: tabs.update'));
-  void chrome.tabs.remove(createdTabId).catch(debugWarn('index: tabs.remove'));
-  void chrome.tabs.sendMessage(prevTabId, { arclineCommandBar: 'open' }).catch(() => {
-    void chrome.tabs
-      .create({
-        windowId,
-        url: chrome.runtime.getURL('empty-space.html?commandBar=1'),
-        active: true,
-      })
-      .catch(debugWarn('index: tabs.create command bar fallback'));
-  });
-}
-
-/** Opener tab if it is a returnable webpage in the same window, else the most recently used one. */
-async function findReturnableTab(
-  windowId: number,
-  createdTabId: number,
-  openerTabId: number | undefined,
-): Promise<chrome.tabs.Tab | undefined> {
-  let prevTab: chrome.tabs.Tab | undefined;
-  if (openerTabId !== undefined && openerTabId !== createdTabId) {
-    prevTab = await chrome.tabs.get(openerTabId).catch(debugWarn('index: tabs.get'));
-  }
-  if (
-    prevTab &&
-    prevTab.windowId === windowId &&
-    isReturnableContentUrl(prevTab.url ?? prevTab.pendingUrl)
-  ) {
-    return prevTab;
-  }
-  const allTabs = await chrome.tabs.query({ windowId }).catch(() => []);
-  return (
-    allTabs
-      .filter(
-        (t) =>
-          t.id !== undefined &&
-          t.id !== createdTabId &&
-          isReturnableContentUrl(t.url ?? t.pendingUrl),
-      )
-      .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0] ?? prevTab
-  );
-}
-
-/** Cmd+T handling once the Service Worker has to consult storage (cold start / cache miss). */
-async function handleNativeNewTabSlow(tab: chrome.tabs.Tab, createdTabId: number): Promise<void> {
-  const winId = tab.windowId;
-  const settings = await storage.getSettings();
-  cachedCommandBarOpenMode = settings.commandBarOpenMode;
-  if (settings.commandBarOpenMode === 'newtab') {
-    await replaceWithCommandBarTab(
-      winId,
-      createdTabId,
-      resolveReturnTabId(winId, createdTabId, tab.openerTabId),
-    );
-    return;
-  }
-  const beforeId = lastActiveTabByWindow.get(winId) ?? tab.openerTabId;
-  if (beforeId !== undefined && beforeId !== createdTabId) {
-    const before = await chrome.tabs.get(beforeId).catch(() => undefined);
-    const beforeUrl = before?.url ?? before?.pendingUrl;
-    if (before && before.windowId === winId && beforeUrl && !canPopupCommandBarOnUrl(beforeUrl)) {
-      transientNewTabIds.delete(createdTabId);
-      await replaceWithCommandBarTab(winId, createdTabId, beforeId);
-      return;
-    }
-  }
-  const prevTab = await findReturnableTab(winId, createdTabId, tab.openerTabId);
-  const prevUrl = prevTab?.url ?? prevTab?.pendingUrl;
-  if (!prevTab?.id || !prevUrl || !canPopupCommandBarOnUrl(prevUrl)) {
-    transientNewTabIds.delete(createdTabId);
-    await replaceWithCommandBarTab(winId, createdTabId, prevTab?.id, { linkOpener: false });
-    return;
-  }
-  lastContentTabByWindow.set(winId, { tabId: prevTab.id, url: prevUrl });
-  popupCommandBarOver(winId, prevTab.id, createdTabId);
-}
-
 chrome.tabs.onCreated.addListener((tab) => {
+  if (commandBarTabs.consumeNativeNewTab(tab)) return;
   const initialUrl = tab.pendingUrl ?? tab.url;
-  if (tab.id !== undefined && tab.active && isNativeNewTabUrl(initialUrl)) {
-    const createdTabId = tab.id;
-    const winId = tab.windowId;
-    markTransientNewTab(createdTabId);
-    // Fast synchronous paths (0 IPC roundtrips before acting) minimize visual flicker on Cmd+T.
-    if (cachedCommandBarOpenMode === 'newtab') {
-      void replaceWithCommandBarTab(
-        winId,
-        createdTabId,
-        resolveReturnTabId(winId, createdTabId, tab.openerTabId),
-      );
-      return;
-    }
-    const cachedPrev = lastContentTabByWindow.get(winId);
-    const route = routeNewTabCommandBar({
-      createdTabId,
-      previousActiveTabId: lastActiveTabByWindow.get(winId),
-      lastOverlayTab: cachedPrev && {
-        tabId: cachedPrev.tabId,
-        canPopup: canPopupCommandBarOnUrl(cachedPrev.url),
-      },
-    });
-    if (route.kind === 'popup') {
-      popupCommandBarOver(winId, route.tabId, createdTabId);
-      return;
-    }
-    if (route.kind === 'inPlace') {
-      // brave://, chrome:// etc. can't host the popup: open the Command Bar tab right here
-      // (Esc returns to that page) rather than jumping to another tab to show a popup.
-      void replaceWithCommandBarTab(winId, createdTabId, route.returnTabId);
-      return;
-    }
-    // Cold-start fallback when the Service Worker just woke up or Brave omitted openerTabId
-    handleNativeNewTabSlow(tab, createdTabId).catch(() => transientNewTabIds.delete(createdTabId));
-    return;
-  }
   if (tab.id !== undefined) {
     const createdId = tab.id;
     engine.enqueue(() => stampTabActivity([createdId])).catch(debugWarn('index: stampTabActivity'));
@@ -603,7 +403,7 @@ chrome.tabs.onCreated.addListener((tab) => {
 });
 
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
-  if (transientNewTabIds.has(tabId)) return;
+  if (commandBarTabs.isTransient(tabId)) return;
   mruTabIdsByWindow.set(windowId, recordMruTab(mruTabIdsByWindow.get(windowId) ?? [], tabId));
   const prevTabId = lastActiveTabByWindow.get(windowId);
   lastActiveTabByWindow.set(windowId, tabId);
@@ -631,7 +431,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
     .then((t) => {
       const url = t.url ?? t.pendingUrl;
       if (isReturnableContentUrl(url)) {
-        lastContentTabByWindow.set(windowId, { tabId, url });
+        commandBarTabs.noteContentTab(windowId, tabId, url);
       }
       updateActionHintForTab(tabId, url);
       const isAutoFallback = nativeSidePanelMode === 'auto-fallback';
@@ -660,8 +460,10 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
         Date.now() >= autoFallbackRequestedUntil
       ) {
         setNativeSidePanelMode('auto-fallback');
-        chrome.sidePanel.open({ tabId }).catch(() => {
-          chrome.sidePanel.open({ windowId }).catch(() => {
+        chrome.sidePanel.open({ tabId }).catch((err: unknown) => {
+          debugWarn('index: sidePanel.open tab')(err);
+          chrome.sidePanel.open({ windowId }).catch((fallbackErr: unknown) => {
+            debugWarn('index: sidePanel.open window')(fallbackErr);
             if (nativeSidePanelConnections === 0 && Date.now() >= autoFallbackRequestedUntil) {
               setNativeSidePanelMode('closed');
             }
@@ -679,7 +481,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   if (changeInfo.url) {
     if (tab.active && isReturnableContentUrl(changeInfo.url)) {
-      lastContentTabByWindow.set(tab.windowId, { tabId, url: changeInfo.url });
+      commandBarTabs.noteContentTab(tab.windowId, tabId, changeInfo.url);
     }
     updateActionHintForTab(tabId, changeInfo.url);
     if (
@@ -690,8 +492,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       Date.now() >= autoFallbackRequestedUntil
     ) {
       setNativeSidePanelMode('auto-fallback');
-      chrome.sidePanel.open({ tabId }).catch(() => {
-        chrome.sidePanel.open({ windowId: tab.windowId }).catch(() => {
+      chrome.sidePanel.open({ tabId }).catch((err: unknown) => {
+        debugWarn('index: sidePanel.open tab')(err);
+        chrome.sidePanel.open({ windowId: tab.windowId }).catch((fallbackErr: unknown) => {
+          debugWarn('index: sidePanel.open window')(fallbackErr);
           if (nativeSidePanelConnections === 0 && Date.now() >= autoFallbackRequestedUntil) {
             setNativeSidePanelMode('closed');
           }
@@ -723,12 +527,9 @@ chrome.tabs.onZoomChange.addListener(({ tabId, newZoomFactor }) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
-  transientNewTabIds.delete(tabId);
+  commandBarTabs.forgetTab(removeInfo.windowId, tabId);
   const mru = mruTabIdsByWindow.get(removeInfo.windowId);
   if (mru) mruTabIdsByWindow.set(removeInfo.windowId, removeMruTab(mru, tabId));
-  if (lastContentTabByWindow.get(removeInfo.windowId)?.tabId === tabId) {
-    lastContentTabByWindow.delete(removeInfo.windowId);
-  }
   engine.onTabRemoved(tabId).catch(debugWarn('index: onTabRemoved'));
   if (!removeInfo.isWindowClosing) {
     engine.scheduleReconcile(removeInfo.windowId);
@@ -749,7 +550,7 @@ chrome.windows.onFocusChanged.addListener((focusedWindowId) => {
 
 chrome.windows.onRemoved.addListener((windowId) => {
   lastActiveTabByWindow.delete(windowId);
-  lastContentTabByWindow.delete(windowId);
+  commandBarTabs.forgetWindow(windowId);
   mruTabIdsByWindow.delete(windowId);
   overlayContinuity.onWindowRemoved(windowId);
 });
@@ -771,325 +572,18 @@ chrome.bookmarks.onRemoved.addListener(() => engine.scheduleReconcileAll());
 chrome.bookmarks.onChanged.addListener(() => engine.scheduleReconcileAll());
 chrome.bookmarks.onMoved.addListener(() => engine.scheduleReconcileAll());
 
-const FRAME_TOKEN_TTL_MS = 10 * 60 * 1000;
-const FRAME_TOKENS_SESSION_KEY = 'arcline:frameTokens';
-type FrameTokenEntry = { kind: 'overlay' | 'modal'; tabId: number; expiresAt: number };
-const issuedFrameTokens = new Map<string, FrameTokenEntry>();
-let frameTokensHydrated = false;
-let frameTokensHydrationPromise: Promise<void> | null = null;
-
-function pruneExpiredFrameTokens(now: number): void {
-  for (const [token, entry] of issuedFrameTokens) {
-    if (entry.expiresAt <= now) issuedFrameTokens.delete(token);
-  }
-}
-
-async function persistFrameTokens(): Promise<void> {
-  try {
-    const obj: Record<string, FrameTokenEntry> = {};
-    for (const [token, entry] of issuedFrameTokens) {
-      obj[token] = entry;
-    }
-    await chrome.storage.session?.set?.({ [FRAME_TOKENS_SESSION_KEY]: obj });
-  } catch {
-    // Ignore if session storage is unavailable
-  }
-}
-
-async function ensureFrameTokensHydrated(): Promise<void> {
-  if (frameTokensHydrated) return;
-  if (!frameTokensHydrationPromise) {
-    frameTokensHydrationPromise = (async () => {
-      try {
-        const stored = await chrome.storage.session?.get?.(FRAME_TOKENS_SESSION_KEY);
-        const map = stored?.[FRAME_TOKENS_SESSION_KEY] as
-          | Record<string, FrameTokenEntry>
-          | undefined;
-        if (map && typeof map === 'object') {
-          const now = Date.now();
-          for (const [token, entry] of Object.entries(map)) {
-            if (entry && entry.expiresAt > now && !issuedFrameTokens.has(token)) {
-              issuedFrameTokens.set(token, entry);
-            }
-          }
-        }
-      } catch {
-        // Ignore if session storage is unavailable
-      } finally {
-        frameTokensHydrated = true;
-      }
-    })();
-  }
-  await frameTokensHydrationPromise;
-}
-
-async function issueFrameToken(kind: 'overlay' | 'modal', tabId: number): Promise<string> {
-  await ensureFrameTokensHydrated();
-  const now = Date.now();
-  pruneExpiredFrameTokens(now);
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  issuedFrameTokens.set(token, { kind, tabId, expiresAt: now + FRAME_TOKEN_TTL_MS });
-  await persistFrameTokens();
-  return token;
-}
-
-async function verifyFrameToken(
-  token: string,
-  kind: 'overlay' | 'modal',
-  tabId: number | undefined,
-): Promise<boolean> {
-  await ensureFrameTokensHydrated();
-  const now = Date.now();
-  pruneExpiredFrameTokens(now);
-  const entry = issuedFrameTokens.get(token);
-  if (!entry || entry.kind !== kind || entry.expiresAt <= now) return false;
-  if (tabId !== undefined && entry.tabId !== tabId) return false;
-  return true;
-}
-
-type TriggerCommand = 'open-command-bar' | 'next-space' | 'previous-space' | 'toggle-pin';
-type FrameKind = 'overlay' | 'modal';
-type CloseNativeSidePanelOptions = { reopenFloatingOverlay?: boolean; windowId?: number };
-
-const isFrameKind = is.literal<FrameKind>('overlay', 'modal');
-
-async function buildTabSwitcherList(
-  windowId: number,
-  activeTabId: number | undefined,
-  direction: 1 | -1,
-): Promise<TabSwitcherResponse> {
-  // A cold-started worker may receive Ctrl+Tab before the MRU seed resolves.
-  await tabStateHydrated;
-  const [tabs, activeSpaces, spaceMeta] = await Promise.all([
-    chrome.tabs.query({ windowId }).catch((): chrome.tabs.Tab[] => []),
-    storage.getActiveSpaces().catch((): Record<number, string> => ({})),
-    storage.getSpaceMeta().catch((): Record<string, SpaceMeta> => ({})),
-  ]);
-  const ordered = orderTabsByMru<chrome.tabs.Tab>(tabs, mruTabIdsByWindow.get(windowId) ?? [], 6);
-  const activeSpaceId = activeSpaces[windowId];
-  let accentHex: string | undefined;
-  if (activeSpaceId) {
-    const [spaceNode] = await chrome.bookmarks.get(activeSpaceId).catch(() => []);
-    const byId = spaceMeta[`id:${activeSpaceId}`];
-    const byName = spaceNode?.title ? spaceMeta[spaceNode.title] : undefined;
-    accentHex = (byId?.theme ?? byName?.theme)?.nodes?.[0]?.hex;
-  }
-  const items: TabSwitcherItem[] = [];
-  for (const t of ordered) {
-    if (t.id === undefined) continue;
-    const url = t.url ?? t.pendingUrl ?? '';
-    items.push({
-      id: t.id,
-      title: t.title || url || 'Tab',
-      url,
-      favIconUrl: t.favIconUrl,
-      active: t.id === activeTabId,
-    });
-  }
-  const selectedIndex = items.length > 1 ? stepSwitcherIndex(0, direction, items.length) : 0;
-  return { items, selectedIndex, accentHex };
-}
-
-async function runWallpaperRpc(rpc: WallpaperRpcMessage): Promise<unknown> {
-  if (rpc.op === 'save') {
-    await swSaveWallpaper(rpc.key, rpc.dataUrl, rpc.name, rpc.mime);
-    return { ok: true };
-  }
-  if (rpc.op === 'remove') {
-    await swRemoveWallpaper(rpc.key);
-    return { ok: true };
-  }
-  if (rpc.op === 'load') return { ok: true, result: await swLoadWallpaper(rpc.key) };
-  if (rpc.op === 'resolve') return { ok: true, result: await swResolveWallpaper(rpc.spaceId) };
-  return { ok: false, error: 'Unknown wallpaper operation' };
-}
-
-async function closeNativeSidePanelAndMaybeReopen(
-  opts: CloseNativeSidePanelOptions,
-): Promise<void> {
-  await closeNativeSidePanel();
-  if (!opts.reopenFloatingOverlay) return;
-  const winId =
-    opts.windowId ??
-    (
-      await chrome.windows
-        .getLastFocused({ windowTypes: ['normal'] })
-        .catch(debugWarn('index: windows.getLastFocused'))
-    )?.id;
-  if (winId === undefined) return;
-  const [activeTab] = await chrome.tabs.query({ active: true, windowId: winId }).catch(() => []);
-  const url = activeTab?.url ?? activeTab?.pendingUrl;
-  if (activeTab?.id !== undefined && isOverlayCapableUrl(url)) {
-    overlayContinuity.setWindowOpen(winId, true);
-    setTimeout(() => {
-      if (activeTab.id !== undefined) notifyOverlayOpen(activeTab.id);
-    }, 40);
-  }
-}
-
-async function initOrZoomResponse(
-  sender: chrome.runtime.MessageSender,
-  isInit: boolean,
-): Promise<{ zoom: number; autoOpen: boolean; nativeSidePanelOpen: boolean }> {
-  const tabId = sender.tab?.id;
-  const windowId = sender.tab?.windowId;
-  const nativeSidePanelOpen = nativeSidePanelConnections > 0;
-  const autoOpen =
-    isInit && windowId !== undefined && !nativeSidePanelOpen
-      ? overlayContinuity.shouldAutoOpenOnInit(
-          windowId,
-          Boolean(sender.tab?.active),
-          sender.tab?.url,
-        )
-      : false;
-  if (tabId === undefined) return { zoom: 1, autoOpen, nativeSidePanelOpen };
-  const zoom = await chrome.tabs.getZoom(tabId).catch(() => 1);
-  return { zoom: Number.isFinite(zoom) && zoom > 0 ? zoom : 1, autoOpen, nativeSidePanelOpen };
-}
-
-/**
- * Runtime message routes, in match order. `policy` is the single source of truth for who may send
- * each message; see `runtime-router.ts`.
- */
-const runtimeRoutes: RouteTable<chrome.runtime.MessageSender> = {
-  arclineGetTabSwitcherList: {
-    policy: 'tab',
-    validate: (v): v is { direction?: 1 | -1 } => is.object(v),
-    handle: async (p: { direction?: 1 | -1 }, sender) => {
-      const winId = sender.tab?.windowId;
-      if (winId === undefined) return { ok: false };
-      const data = await buildTabSwitcherList(winId, sender.tab?.id, p.direction === -1 ? -1 : 1);
-      return { ok: true, data };
-    },
+listenToRuntimeRoutes({
+  engine,
+  overlayContinuity,
+  tabStateHydrated,
+  mruForWindow: (windowId) => mruTabIdsByWindow.get(windowId) ?? [],
+  nativeSidePanelOpen: () => nativeSidePanelConnections > 0,
+  setNativeSidePanelMode,
+  closeNativeSidePanel,
+  notifyOverlayOpen,
+  runOpenCommandBar,
+  runSpaceOrPinCommand,
+  armAutoFallback: (mode) => {
+    autoFallbackRequestedUntil = mode === 'auto-fallback' ? Date.now() + 2500 : 0;
   },
-  arclineSwitchTabId: {
-    policy: 'tab',
-    validate: is.number,
-    handle: (tabId: number) => {
-      void chrome.tabs.update(tabId, { active: true }).catch(debugWarn('index: tabs.update'));
-      return { ok: true };
-    },
-  },
-  arclineIssueFrameToken: {
-    policy: 'tab',
-    validate: isFrameKind,
-    handle: async (kind: FrameKind, sender) => {
-      const tabId = sender.tab?.id;
-      if (tabId === undefined) return { ok: false };
-      try {
-        return { ok: true, token: await issueFrameToken(kind, tabId) };
-      } catch {
-        return { ok: false };
-      }
-    },
-  },
-  arclineVerifyFrameToken: {
-    policy: 'extensionPage',
-    validate: (v): v is { token: string; kind: FrameKind } =>
-      is.object(v) && is.string(v.token) && isFrameKind(v.kind),
-    handle: async (p: { token: string; kind: FrameKind }, sender) => ({
-      ok: await verifyFrameToken(p.token, p.kind, sender.tab?.id),
-    }),
-  },
-  arclineWallpaper: {
-    policy: 'extensionPage',
-    validate: (v): v is WallpaperRpcMessage => is.object(v) && is.string(v.op),
-    handle: (rpc: WallpaperRpcMessage) => runWallpaperRpc(rpc),
-  },
-  arclineTriggerCommand: {
-    // Overlay keyboard shortcuts (content script) and the Onboarding page
-    policy: 'any',
-    validate: is.literal<TriggerCommand>(
-      'open-command-bar',
-      'next-space',
-      'previous-space',
-      'toggle-pin',
-    ),
-    handle: async (trigger: TriggerCommand, sender) => {
-      try {
-        if (trigger === 'open-command-bar') await runOpenCommandBar(sender.tab);
-        else await runSpaceOrPinCommand(trigger, sender.tab);
-        return { ok: true };
-      } catch {
-        return { ok: false };
-      }
-    },
-  },
-  arclineOpenFavoriteUrl: {
-    policy: 'tab',
-    validate: is.string,
-    handle: async (url: string, sender) => {
-      const windowId =
-        sender.tab?.windowId ??
-        (
-          await chrome.windows
-            .getLastFocused({ windowTypes: ['normal'] })
-            .catch(debugWarn('index: windows.getLastFocused'))
-        )?.id;
-      if (windowId !== undefined) {
-        await engine.run({ type: 'openFavoriteByUrl', windowId, url });
-      }
-      return { ok: true };
-    },
-  },
-  arclineSetSidePanelMode: {
-    policy: 'extensionPage',
-    validate: is.literal('docked', 'auto-fallback'),
-    handle: (mode: 'docked' | 'auto-fallback') => {
-      autoFallbackRequestedUntil = mode === 'auto-fallback' ? Date.now() + 2500 : 0;
-      setNativeSidePanelMode(mode);
-      return { ok: true };
-    },
-  },
-  arclineCloseNativeSidePanel: {
-    policy: 'extensionPage',
-    validate: (v): v is true | CloseNativeSidePanelOptions => v === true || is.object(v),
-    handle: async (p: true | CloseNativeSidePanelOptions) => {
-      await closeNativeSidePanelAndMaybeReopen(p === true ? {} : p);
-      return { ok: true };
-    },
-  },
-  arclineOverlayState: {
-    policy: 'tab',
-    validate: is.literal('open', 'closed'),
-    handle: (state: 'open' | 'closed', sender) => {
-      const windowId = sender.tab?.windowId;
-      if (windowId !== undefined) {
-        overlayContinuity.reportOverlayState(windowId, Boolean(sender.tab?.active), state);
-      }
-      return { ok: true };
-    },
-  },
-  arclineInit: {
-    policy: 'tab',
-    validate: is.literal(true),
-    handle: (_: true, sender) => initOrZoomResponse(sender, true),
-  },
-  arclineGetZoom: {
-    policy: 'tab',
-    validate: is.literal(true),
-    handle: (_: true, sender) => initOrZoomResponse(sender, false),
-  },
-  // Privileged Arcline commands: only from extension pages, never from webpage content scripts.
-  arclineCommand: {
-    policy: 'extensionPage',
-    validate: (v): v is Command => is.object(v) && is.string(v.type),
-    handle: async (cmd: Command) => {
-      if (cmd.type === 'closeNativeSidePanel') {
-        await closeNativeSidePanel();
-        return { ok: true };
-      }
-      try {
-        return { ok: true, result: await engine.run(cmd) };
-      } catch (error) {
-        return { ok: false, error: error instanceof Error ? error.message : String(error) };
-      }
-    },
-  },
-};
-
-chrome.runtime.onMessage.addListener(
-  createRuntimeRouter(runtimeRoutes, () => chrome.runtime.getURL('')),
-);
+});

@@ -8,11 +8,13 @@ Arcline uses a 4-layer automated verification pipeline so every change is tested
 just check            # 1. Biome format check + Biome lint + TypeScript typecheck + Vitest unit/engine tests
 just build            # 2. Production MV3 build (sidepanel + empty-space + background SW + IIFE overlay.js)
 just check-extension  # 3. Real-browser chrome.developerPrivate 0-error diagnostics + 2x live reload
-just e2e              # 4. Real-browser Playwright E2E suite (14 scenarios)
+just e2e              # 4. Real-browser Playwright E2E suite (10 tests, 3 spec files)
 just package          # 5. Chrome Web Store ZIP packaging & manifest/bundle validation
 ```
 
 ## 2. Unit & Engine Integration Tests (Vitest)
+
+Vitest currently has 22 files and 197 tests under `extension/src/**/*.test.ts(x)` (`just check` on 2026-11-29). The core cases below are the original set. Later files cover the command bar, i18n, shortcuts, tab switcher, overlay continuity, new-tab routing, the runtime router, the native bridge, start-page modes, and shared appearance.
 
 Located under `extension/src/core/tests/` and `extension/src/background/engine.test.ts`:
 
@@ -32,22 +34,8 @@ Located under `extension/src/core/tests/` and `extension/src/background/engine.t
 
 ## 4. Real-Browser Playwright E2E Suite (`just e2e`)
 
-Located under `extension/tests/e2e/`:
+Located under `extension/tests/e2e/` (10 `test(` cases):
 
-- `edge-hover.spec.ts` (9 tests):
-  - 10-frame startup zero-paint check, lazy `iframe` creation, `< openDelayMs` graze rejection, deliberate left-edge dwell open, cross-origin extension `iframe` (OOPIF) hover persistence, and cursor-leave auto-hide.
-  - Text selection drag suppression across the left edge and post-release re-arm.
-  - Window-centered Settings modal full-viewport transparent stage expansion and outside-click dismissal.
-  - Live drag resize handle width update and persistence across page reload.
-  - Hostile webpage CSS immunity (`html { font-size: 10px !important }`, `:not(:defined) { display: none !important }`) and SPA DOM removal self-repair.
-  - Automatic background tab `iframe` unload after `400ms`.
-  - Two-finger horizontal trackpad Space swipe, instant reverse swipe without moving the cursor, destination tab auto-reveal (`keepOverlayOpen`), and `overscroll-behavior-x` isolation from browser Back/Forward navigation.
-  - Webpage zoom invariance (`150%`, `75%`, `100%` via `chrome.tabs.setZoom`).
-  - Overflowing right-click context menu extending past the sidebar edge, Space submenu, and action toast feedback.
-- `resilience.spec.ts` (4 tests):
-  - Forced MV3 Service Worker termination via CDP `ServiceWorker.stopAllWorkers` and automatic recovery.
-  - Persistent profile browser restart (`--restore-last-session`) with zero duplicate bookmark folders.
-  - Real native `chrome.sidePanel.open()` target attachment and rendering verification.
-  - 15-cycle edge-hover open/close DOM node and JS heap memory bound check.
-- `sidebar-workflows.spec.ts` (1 test):
-  - End-to-end Favorites, Spaces, nested folders, Arc JSON import, `⌘K` search, context menu bounds, and visual snapshot generation.
+- `edge-hover.spec.ts` (3 tests): startup paint, lazy iframe, graze and drag suppression, OOPIF hover, resize persistence, and auto-hide. Overlay interactions cover the context menu, Settings modal, and horizontal Space swipe. A third test covers hostile CSS, zoom invariance, SPA self-repair, scroll continuity, and background unload.
+- `sidebar-workflows.spec.ts` (3 tests): Arc JSON import, Favorites, folders, Cmd+K, Theme Studio, inline rename, and onboarding. Command Bar popup versus new-tab mode, site search, and Escape. Start-page New Tab routing, and Escape on the empty canvas hiding only the bar.
+- `resilience.spec.ts` (4 tests): Service Worker termination and expired OOPIF frame token. Ctrl+Tab MRU order across a Service Worker restart. Persistent profile restart with zero duplicate bookmarks. Native Side Panel on a restricted page closing when the user returns to a normal page.

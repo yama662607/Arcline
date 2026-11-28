@@ -1,5 +1,5 @@
-import { debugWarn } from '../core/debug-log';
 import { groupColorForHue } from '../core/colors';
+import { debugWarn } from '../core/debug-log';
 import {
   bookmarkIds,
   favoritesFolder,
@@ -11,6 +11,7 @@ import {
   tabUrl,
   uniqueName,
 } from '../core/snapshot';
+import type { TabBinding } from '../core/types';
 import {
   activeSpaceOf,
   boundIdsInWindow,
@@ -26,7 +27,6 @@ import {
 import { collapseOtherSpaces, groupTabs } from './groups';
 import { retry } from './queue';
 import { getParkedTab, pruneLastPages, setActiveSpace, storage } from './storage';
-import type { TabBinding } from '../core/types';
 
 /**
  * Idempotently aligns Chrome's window tabs & tab groups with the Arcline bookmark model.

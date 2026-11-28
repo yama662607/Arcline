@@ -1,5 +1,5 @@
-import { debugWarn } from '../core/debug-log';
 import { groupColorForHue } from '../core/colors';
+import { debugWarn } from '../core/debug-log';
 import type { TabGroupColor, TabGroupInfo } from '../core/types';
 import {
   activeSpaceOf,

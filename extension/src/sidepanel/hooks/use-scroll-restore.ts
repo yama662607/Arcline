@@ -1,4 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
+import { debugWarn } from '../../core/debug-log';
 
 const SIDEBAR_SCROLL_STORAGE_KEY = 'arcline:sidebarScroll';
 
@@ -43,7 +44,7 @@ export function useScrollRestore({ scrollRef, scrollKey, paused, ready }: Scroll
           [SIDEBAR_SCROLL_STORAGE_KEY]: { ...current, [key]: clamped },
         });
       })
-      .catch(() => undefined);
+      .catch(debugWarn('scroll: save'));
   }, []);
 
   const applyRestoredScrollTop = useCallback(
@@ -100,7 +101,7 @@ export function useScrollRestore({ scrollRef, scrollKey, paused, ready }: Scroll
             applyRestoredScrollTop(saved);
           }
         })
-        .catch(() => undefined);
+        .catch(debugWarn('scroll: restore'));
     };
 
     restoreFromSession();

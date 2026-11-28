@@ -1,6 +1,6 @@
-# Chrome Web Store Listing — Arcline (`1.0.0`)
+# Chrome Web Store Listing — Arcline (`1.0.2`)
 
-> Last Updated: 2026-11-24
+> Last Updated: 2026-11-29
 
 Arcline ships with `_locales/en` and `_locales/ja` inside the extension bundle (`"default_locale": "en"`). Below is the complete store listing copy in **both English and Japanese**, along with permission justifications, data disclosures, and `1280×800` asset inventory.
 
@@ -113,6 +113,7 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 | `storage` | permissions | Required to save user preferences (language, theme, search engine, hover timing), Space themes, open folder states, archive history (`chrome.storage.local`), and ephemeral tab bindings (`chrome.storage.session`) locally. |
 | `alarms` | permissions | Required to run periodic checks every 30 minutes to auto-archive idle temporary tabs without keeping a persistent background service worker alive. |
 | `favicon` | permissions | Required to render cached website icons locally using the browser's built-in `_favicon` endpoint with zero third-party network calls. |
+| `nativeMessaging` | permissions | Required only for the optional local CLI bridge (`com.arcline.bridge`) on this computer. It exchanges bookmarks and settings with the Arcline CLI. It makes no network connection and does not run unless the user installs the native host. |
 | `http://*/*`, `https://*/*` (`content_scripts` & `web_accessible_resources`) | host_permissions | Required to inject the lightweight left-edge hover detector (`overlay.js`) and mount the local sidebar overlay frame (`sidepanel.html`) on web pages. Never reads, modifies, or transmits page contents. |
 
 ---
@@ -131,4 +132,6 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 
 | Version | Date | Changes | Status |
 | --- | --- | --- | --- |
-| 1.0.0 | 2026-11-24 | Public release: bilingual EN/JA UI (`_locales` + live switcher), 4-step Start Guide onboarding, Arc-style Unified Command Bar New Tab page (fusing open tabs, Favorites, Space pins, browser History, actions, and Site Search shortcuts), global command support + Raycast Extension, AI-ready `arcline` CLI & Skill, zoom-invariant left-edge hover overlay, native Side Panel styling sync, and Space Theme Studio. | Ready |
+| 1.0.2 | 2026-11-29 | Store package. Includes the 1.0.1 work (Command Bar modes, Ctrl+Tab MRU across Service Worker restarts, Ctrl+G, rebuilt Start Guide, in-extension Guide, Native Messaging CLI bridge) plus a native Side Panel close that slides with Brave instead of snapping shut. | Tagged and attached to the GitHub Release. |
+| 1.0.1 | 2026-11-29 | Prepared, then superseded by 1.0.2 before upload. | Not uploaded. |
+| 1.0.0 | 2026-11-24 | Public release: bilingual EN/JA UI (`_locales` + live switcher), 4-step Start Guide onboarding, Arc-style Unified Command Bar New Tab page (fusing open tabs, Favorites, Space pins, browser History, actions, and Site Search shortcuts), global command support + Raycast Extension, AI-ready `arcline` CLI & Skill, zoom-invariant left-edge hover overlay, native Side Panel styling sync, and Space Theme Studio. | Tagged and published on GitHub Releases. |

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { STORAGE_KEYS, storage } from '../background/storage';
+import { debugWarn } from '../core/debug-log';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { ThemeMode } from '../core/types';
 import { resolveColorScheme, useRootSpaceHue, useSystemDark } from '../shared/appearance';
@@ -37,7 +38,7 @@ export function useAppearance(step: StepId) {
         .then((s) => {
           if (active) setThemeState(s.theme);
         })
-        .catch(() => undefined);
+        .catch(debugWarn('onboarding: settings'));
     };
     sync();
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>) => {

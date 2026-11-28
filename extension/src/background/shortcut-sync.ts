@@ -1,3 +1,4 @@
+import { debugWarn } from '../core/debug-log';
 import type { Settings } from '../core/types';
 import { ensureRoot } from './root';
 
@@ -27,7 +28,9 @@ export async function syncShortcutsToBookmarks(settings: Settings): Promise<void
 
     if (!hasEntries) {
       if (existing) {
-        await chrome.bookmarks.remove(existing.id).catch(() => undefined);
+        await chrome.bookmarks
+          .remove(existing.id)
+          .catch(debugWarn('shortcut-sync: bookmarks.remove'));
       }
       return;
     }

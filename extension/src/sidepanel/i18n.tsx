@@ -8,8 +8,9 @@ import {
   useState,
 } from 'react';
 import { STORAGE_KEYS, storage } from '../background/storage';
-import { DEFAULT_SETTINGS } from '../core/settings';
+import { debugWarn } from '../core/debug-log';
 import { createTranslator, resolveLanguage, type Translator } from '../core/i18n';
+import { DEFAULT_SETTINGS } from '../core/settings';
 import type { Language, LanguagePreference } from '../core/types';
 
 interface I18nValue {
@@ -45,7 +46,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
         .then((s) => {
           if (active) setPreferenceState(s.language);
         })
-        .catch(() => undefined);
+        .catch(debugWarn('i18n: settings'));
     };
     sync();
     const onChanged = (changes: Record<string, chrome.storage.StorageChange>) => {

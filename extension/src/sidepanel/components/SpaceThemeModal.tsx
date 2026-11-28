@@ -1,5 +1,6 @@
 import { Minus, Moon, Plus, Shuffle, Sparkles, Sun, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import type { MessageKey } from '../../core/i18n';
 import {
   ARC_SWATCHES,
   applyHarmonyFromPrimary,
@@ -10,7 +11,6 @@ import {
   pointToOrbitHex,
   sanitizeSpaceTheme,
 } from '../../core/space-theme';
-import type { MessageKey } from '../../core/i18n';
 import type { Space, SpaceAppearance, SpaceHarmonyMode, SpaceTheme } from '../../core/types';
 import { useT } from '../i18n';
 

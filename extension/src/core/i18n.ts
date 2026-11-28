@@ -1,4 +1,3 @@
-import type { Language, LanguagePreference } from './types';
 import { commandBarEn, commandBarJa } from './messages/commandBar';
 import { commonEn, commonJa } from './messages/common';
 import { guideEn, guideJa } from './messages/guide';
@@ -6,6 +5,7 @@ import { onboardingEn, onboardingJa } from './messages/onboarding';
 import { settingsEn, settingsJa } from './messages/settings';
 import { sidebarEn, sidebarJa } from './messages/sidebar';
 import { spacesEn, spacesJa } from './messages/spaces';
+import type { Language, LanguagePreference } from './types';
 
 /**
  * Strongly-typed bilingual dictionary. English is the source of truth for the key set;

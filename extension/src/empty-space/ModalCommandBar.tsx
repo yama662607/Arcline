@@ -54,6 +54,7 @@ export function ModalCommandBar() {
             onExecute={host.execute}
             onNavigate={host.navigate}
             onReady={onReady}
+            listenForHostEscape
           />
         </div>
       )}

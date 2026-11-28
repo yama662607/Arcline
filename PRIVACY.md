@@ -11,7 +11,7 @@ Arcline is a local-only, open-source browser extension for Chrome and Brave. We 
 
 - **Zero external servers**: Arcline makes zero outbound network requests (`fetch`, `XMLHttpRequest`, `WebSocket`, or tracking beacons).
 - **Zero third-party analytics**: Arcline does not use Google Analytics, Sentry, or third-party SDKs.
-- **Minimal local-only edge-hover script**: Arcline runs a lightweight (~4.5 kB gzip) Vanilla JS script (`overlay.js`) on `http://*/*` and `https://*/*` pages solely to detect when your cursor hovers near the left edge of the window and display the local sidebar overlay. It never reads, scrapes, modifies, or transmits webpage contents, form inputs, passwords, or cookies. Left-edge hover can be disabled at any time in Settings.
+- **Minimal local-only edge-hover script**: Arcline runs a Vanilla JS script (`overlay.js`, 10.45 kB gzip in the current 1.0.2 build) on `http://*/*` and `https://*/*` pages solely to detect when your cursor hovers near the left edge of the window and display the local sidebar overlay. It never reads, scrapes, modifies, or transmits webpage contents, form inputs, passwords, or cookies. Left-edge hover can be disabled at any time in Settings.
 
 ## 2. How Data Is Stored Locally
 

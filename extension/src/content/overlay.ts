@@ -1,3 +1,4 @@
+import { debugWarn, initDebugLogging } from '../core/debug-log';
 import { EdgeHoverMachine } from '../core/edge-hover';
 import { completeSettings, DEFAULT_SETTINGS } from '../core/settings';
 import { matchCustomShortcut, matchFavoriteShortcut } from '../core/shortcut-keys';
@@ -27,6 +28,7 @@ import type { Settings } from '../core/types';
   if (window.origin === 'null') return;
   // Bail cleanly if extension APIs are unavailable (e.g. invalidated context during reload)
   if (typeof chrome === 'undefined' || !chrome.runtime?.id) return;
+  initDebugLogging();
   const HOST_ID = 'arcline-overlay-host';
   if (document.getElementById(HOST_ID)) return;
 
@@ -813,7 +815,9 @@ import type { Settings } from '../core/types';
 
   function reportOverlayState(state: 'open' | 'closed'): void {
     if (suppressStateReport || !chrome.runtime?.id) return;
-    chrome.runtime.sendMessage({ arclineOverlayState: state }).catch(() => undefined);
+    chrome.runtime
+      .sendMessage({ arclineOverlayState: state })
+      .catch(debugWarn('overlay: overlay state'));
   }
 
   function mountSidebarIframe(src: string): void {
@@ -906,6 +910,11 @@ import type { Settings } from '../core/types';
 
   let commandBarOpenGraceUntil = 0;
 
+  function postToCommandBar(message: { type: string }): void {
+    if (!cmdIframeEl?.contentWindow || !EXT_ORIGIN) return;
+    cmdIframeEl.contentWindow.postMessage(message, EXT_ORIGIN);
+  }
+
   function openCommandBarModal(): void {
     ensureHostMounted();
     if (!cmdBackdropEl || !COMMAND_BAR_MODAL_URL) return;
@@ -918,15 +927,22 @@ import type { Settings } from '../core/types';
     commandBarOpen = true;
     cmdBackdropEl.classList.add('open');
     applyZoomCompensation();
+    // Reuse the iframe while this tab stays open so history and the sidebar snapshot are not
+    // fetched again. A hidden tab drops the frame (see performTabHiddenUnload) to release RAM.
+    if (cmdIframeEl?.isConnected) {
+      postToCommandBar({ type: 'arcline:command-bar-show' });
+      revealCommandBarFrame();
+      return;
+    }
     void requestFrameToken('modal').then((token) => {
       if (disposed || !commandBarOpen || seq !== commandBarOpenSeq || !cmdBackdropEl || !token) {
         return;
       }
-      const src = `${COMMAND_BAR_MODAL_URL}&t=${Date.now()}#arclineToken=${token}`;
-      if (cmdIframeEl) {
-        cmdIframeEl.remove();
-        cmdIframeEl = null;
+      if (cmdIframeEl?.isConnected) {
+        revealCommandBarFrame();
+        return;
       }
+      const src = `${COMMAND_BAR_MODAL_URL}#arclineToken=${token}`;
       const cmdFrame = document.createElement('iframe');
       cmdFrame.className = 'arcline-cmd-frame';
       cmdFrame.style.colorScheme = 'light';
@@ -970,7 +986,9 @@ import type { Settings } from '../core/types';
     const targetId = explicitTabId ?? switcherItems[switcherIndex]?.id;
     closeTabSwitcher();
     if (targetId !== undefined && chrome.runtime?.id) {
-      chrome.runtime.sendMessage({ arclineSwitchTabId: targetId }).catch(() => undefined);
+      chrome.runtime
+        .sendMessage({ arclineSwitchTabId: targetId })
+        .catch(debugWarn('overlay: switch tab'));
     }
   }
 
@@ -1078,7 +1096,9 @@ import type { Settings } from '../core/types';
           const targetId = data.items[idx]?.id;
           closeTabSwitcher();
           if (targetId !== undefined) {
-            chrome.runtime.sendMessage({ arclineSwitchTabId: targetId }).catch(() => undefined);
+            chrome.runtime
+              .sendMessage({ arclineSwitchTabId: targetId })
+              .catch(debugWarn('overlay: switch tab'));
           }
           return;
         }
@@ -1088,21 +1108,24 @@ import type { Settings } from '../core/types';
         switcherOpen = true;
         renderTabSwitcher();
       })
-      .catch(() => {
+      .catch((err: unknown) => {
+        debugWarn('overlay: tab switcher list')(err);
         if (seq === switcherSeq) switcherLoading = false;
       });
   }
 
-  function closeCommandBarModal(): void {
+  function closeCommandBarModal(destroy = false): void {
     commandBarOpenSeq += 1;
     if (cmdRevealTimer) {
       clearTimeout(cmdRevealTimer);
       cmdRevealTimer = undefined;
     }
-    if (!commandBarOpen) return;
+    if (!commandBarOpen && !destroy) return;
     commandBarOpen = false;
     cmdBackdropEl?.classList.remove('open');
-    if (cmdIframeEl) {
+    cmdIframeEl?.classList.remove('ready');
+    if (!destroy) postToCommandBar({ type: 'arcline:command-bar-hide' });
+    if (destroy && cmdIframeEl) {
       cmdIframeEl.remove();
       cmdIframeEl = null;
     }
@@ -1326,7 +1349,9 @@ import type { Settings } from '../core/types';
     if (commandBarOpen && e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      closeCommandBarModal();
+      // The bar owns Escape priority. Forward the key into the iframe; close only if it is not up yet.
+      if (cmdIframeEl?.contentWindow) postToCommandBar({ type: 'arcline:command-bar-escape' });
+      else closeCommandBarModal();
       return;
     }
     const isCommandBarPage =
@@ -1354,7 +1379,7 @@ import type { Settings } from '../core/types';
       } as const;
       chrome.runtime
         .sendMessage({ arclineTriggerCommand: cmdMap[customAction] })
-        .catch(() => undefined);
+        .catch(debugWarn('overlay: trigger command'));
       return;
     }
     const shortcuts = settings.favoriteShortcuts;
@@ -1363,7 +1388,9 @@ import type { Settings } from '../core/types';
     if (!matchedUrl || !chrome.runtime?.id) return;
     e.preventDefault();
     e.stopPropagation();
-    chrome.runtime.sendMessage({ arclineOpenFavoriteUrl: matchedUrl }).catch(() => undefined);
+    chrome.runtime
+      .sendMessage({ arclineOpenFavoriteUrl: matchedUrl })
+      .catch(debugWarn('overlay: open favorite'));
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
@@ -1452,7 +1479,7 @@ import type { Settings } from '../core/types';
     ctrlHeldNow = false;
     closeTabSwitcher();
     if (Date.now() >= commandBarOpenGraceUntil) {
-      closeCommandBarModal();
+      closeCommandBarModal(true);
     }
     if (machine.isLocked) return;
     suppressStateReport = true;

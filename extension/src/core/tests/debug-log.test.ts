@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { debugWarn, setDebugLogging } from '../debug-log';
+import { debugFallback, debugWarn, setDebugLogging } from '../debug-log';
 
 describe('debugWarn', () => {
   afterEach(() => {
@@ -21,5 +21,14 @@ describe('debugWarn', () => {
     const err = new Error('No tab with id: 5');
     await Promise.reject(err).catch(debugWarn('index: tabs.update'));
     expect(warn).toHaveBeenCalledWith('[Arcline] index: tabs.update', err);
+  });
+
+  it('returns the fallback after logging', async () => {
+    setDebugLogging(true);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await expect(
+      Promise.reject(new Error('missing')).catch(debugFallback('tabs.query', [] as number[])),
+    ).resolves.toEqual([]);
+    expect(warn).toHaveBeenCalledOnce();
   });
 });

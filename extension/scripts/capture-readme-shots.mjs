@@ -316,7 +316,7 @@ function startDemoServer() {
           </style>
         </head>
         <body>
-          <div class="badge">Arcline 1.0.0 · Manifest V3</div>
+          <div class="badge">Arcline 1.0.2 · Manifest V3</div>
           <h1>Arc's Sidebar Craft, Built for Brave &amp; Chrome.</h1>
           <p class="lead">
             Zero-React 4 kB left-edge hover overlay, native Side Panel fallback, fused Command Bar New Tab,

@@ -1,3 +1,4 @@
+import { debugWarn } from '../core/debug-log';
 import { isMacUserAgent } from '../core/platform';
 
 export const ONBOARDING_COMPLETED_KEY = 'arcline:onboardingCompleted';
@@ -129,7 +130,7 @@ export async function openRealCommandBar(): Promise<void> {
   try {
     await chrome.runtime.sendMessage({ arclineTriggerCommand: 'open-command-bar' });
   } catch {
-    await chrome.tabs.create({}).catch(() => undefined);
+    await chrome.tabs.create({}).catch(debugWarn('onboarding: tabs.create'));
   }
 }
 

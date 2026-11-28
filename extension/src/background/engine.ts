@@ -1,6 +1,6 @@
-import { debugWarn } from '../core/debug-log';
 import { mergeArchive, selectTabsToArchive } from '../core/archive';
 import { groupColorForHue, nextHue, resolveSpaceMeta, spaceMetaIdKey } from '../core/colors';
+import { debugFallback, debugWarn } from '../core/debug-log';
 import { isOverlayCapableUrl } from '../core/overlay-continuity';
 import { findFavoriteUrlMatch } from '../core/shortcut-keys';
 import {
@@ -274,7 +274,11 @@ async function deleteBookmarkCascade(windowId: number, id: string): Promise<void
 }
 
 async function importNodesRecursive(parentId: string, nodes: ImportedNode[]): Promise<void> {
-  const existingChildren = await chrome.bookmarks.getChildren(parentId).catch(() => []);
+  const existingChildren = await chrome.bookmarks
+    .getChildren(parentId)
+    .catch(
+      debugFallback('engine: bookmarks.getChildren', [] as chrome.bookmarks.BookmarkTreeNode[]),
+    );
   const existingUrls = new Set(
     existingChildren
       .map((c) => c.url?.trim())

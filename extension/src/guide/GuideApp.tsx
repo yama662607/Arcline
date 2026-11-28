@@ -19,13 +19,12 @@ import {
 import { type ReactNode, useEffect, useState } from 'react';
 import { SITE_SEARCHES } from '../core/command-bar';
 import type { LanguagePreference } from '../core/types';
-import { useI18n } from '../sidepanel/i18n';
 import {
   BRAVE_EXT_SHORTCUTS_URL,
   BRAVE_SHORTCUTS_URL,
   copyText,
-  detectBrave,
   DOC_LINKS,
+  detectBrave,
   FEEDBACK_FORM_URL,
   getCommandKeys,
   isMacPlatform,
@@ -35,6 +34,7 @@ import {
 } from '../onboarding/platform';
 import { Keycaps, Segmented } from '../onboarding/ui';
 import { useAppearance } from '../onboarding/useAppearance';
+import { useI18n } from '../sidepanel/i18n';
 import { cliSkillPrompt, extensionVersion, raycastPrompt } from './agentPrompt';
 import '../onboarding/onboarding.css';
 import './guide.css';

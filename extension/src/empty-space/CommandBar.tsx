@@ -25,6 +25,7 @@ import {
   SEARCH_ENGINE_URLS,
   type SiteSearchId,
 } from '../core/command-bar';
+import { debugFallback } from '../core/debug-log';
 import { IS_MAC } from '../core/platform';
 import { formatShortcutCombo } from '../core/shortcut-keys';
 import type { ArchivedTab, CustomSiteSearch, Settings, SidebarState, Space } from '../core/types';
@@ -131,7 +132,7 @@ async function searchHistory(text: string): Promise<CommandBarHistoryEntry[]> {
   if (typeof chrome === 'undefined' || !chrome.history?.search) return [];
   const entries = await chrome.history
     .search({ text, maxResults: text ? 36 : 16, startTime: Date.now() - HISTORY_WINDOW_MS })
-    .catch(() => [] as chrome.history.HistoryItem[]);
+    .catch(debugFallback('command-bar: history.search', [] as chrome.history.HistoryItem[]));
   return toHistoryEntries(entries);
 }
 
@@ -151,6 +152,12 @@ export interface CommandBarProps {
   onNavigate: (url: string) => Promise<void>;
   /** Called once the first complete frame (tabs, favorites, history) has been painted. */
   onReady?: () => void;
+  /**
+   * Modal iframe only. The overlay content script cannot see keys typed inside this frame, and this
+   * frame cannot see keys typed on the host page. Host-page Escape is forwarded here so the same
+   * priority (help, then query, then cancel) owns every Escape.
+   */
+  listenForHostEscape?: boolean;
 }
 
 /**
@@ -169,6 +176,7 @@ export function CommandBar({
   onExecute,
   onNavigate,
   onReady,
+  listenForHostEscape = false,
 }: CommandBarProps) {
   const t = useT();
   const [query, setQuery] = useState('');
@@ -359,6 +367,33 @@ export function CommandBar({
     setSelectedIdx(0);
   };
 
+  // Help, then the query, then cancel. The input and a host-page forward share this function.
+  const applyEscape = useCallback(() => {
+    if (helpOpen) setHelpOpen(false);
+    else if (query || activeChip) clearQuery();
+    else onCancel();
+  }, [helpOpen, query, activeChip, onCancel]);
+
+  useEffect(() => {
+    if (!listenForHostEscape) return;
+    const onMessage = (event: MessageEvent) => {
+      if (event.source !== window.parent) return;
+      const type = (event.data as { type?: string } | null)?.type;
+      if (type === 'arcline:command-bar-escape') {
+        applyEscape();
+      } else if (type === 'arcline:command-bar-show') {
+        inputRef.current?.focus({ preventScroll: true });
+      } else if (type === 'arcline:command-bar-hide') {
+        setHelpOpen(false);
+        setQuery('');
+        setActiveSiteSearchId(undefined);
+        setSelectedIdx(0);
+      }
+    };
+    window.addEventListener('message', onMessage);
+    return () => window.removeEventListener('message', onMessage);
+  }, [listenForHostEscape, applyEscape]);
+
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const isCtrlOnly = e.ctrlKey && !e.metaKey && !e.altKey;
     if (e.key === 'ArrowDown' || (isCtrlOnly && (e.key === 'n' || e.key === 'N'))) {
@@ -393,9 +428,7 @@ export function CommandBar({
     if (e.key === 'Escape') {
       // Priorities 1-2 of the start page Escape table (see use-dismiss.ts); then cancel.
       e.preventDefault();
-      if (helpOpen) setHelpOpen(false);
-      else if (query || activeChip) clearQuery();
-      else onCancel();
+      applyEscape();
       return;
     }
     if (e.key === 'Enter') {

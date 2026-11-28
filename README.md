@@ -24,7 +24,7 @@ Arcline recreates the signature workflow of **Arc Browser** inside Chrome, Brave
 
 | Capability | What You Get |
 | --- | --- |
-| **Auto-Hide Left-Edge Overlay** | Occupies **0 px** until your cursor dwells on the left edge (`~4.5 kB` gzip Vanilla JS `overlay.js`, zero React overhead on websites). Lazy-loads the sidebar `iframe` on demand, resists cross-monitor fly-bys, stays zoom-invariant across `Cmd+`/`Cmd-`, and unloads idle background tabs automatically. |
+| **Auto-Hide Left-Edge Overlay** | Occupies **0 px** until your cursor dwells on the left edge (`overlay.js` is 10.45 kB gzip of Vanilla JS, zero React overhead on websites). Lazy-loads the sidebar `iframe` on demand, resists cross-monitor fly-bys, stays zoom-invariant across `Cmd+`/`Cmd-`, and unloads idle background tabs automatically. |
 | **Native Side Panel Sync** | On `chrome://`, `brave://`, and restricted pages, falls back cleanly to Chrome's native Side Panel with matching `6 px` margin card styling and width (`Ctrl+B`), closing automatically when returning to normal web pages. |
 | **Arc-Style Unified Command Bar** | Every New Tab (`⌘T`) becomes a keyboard-first fuzzy search bar that fuses **Open Tabs** (`Switch to Tab ↗`), **Favorites**, **Space Pinned Links/Folders**, **Browser History**, **Archived Tabs**, **Quick Actions**, and colored **Site Search chips** (`g `, `gh `, `yt `, `wiki `, `gpt `, `pplx ` + `Tab`). |
 | **Global Favorites & Bookmark Spaces** | Favorites and nested Space folders live natively under `Other Bookmarks / Arcline` — surviving browser restarts, updates, and reinstalls with zero data loss. |
@@ -81,7 +81,7 @@ Because Chromium restricts MV3 extension `suggested_key` global shortcuts to `0-
 Paste this prompt into **Claude Code, Codex, Cursor, Antigravity, or Gemini CLI** to automatically inspect your machine and install Arcline's CLI (`@arcline/cli`), Agent Skill (`skills/arcline`), and Raycast extension (`integrations/raycast`):
 
 ```text
-Install Arcline (1.0.0) CLI, Agent Skill, and Raycast extension from https://github.com/yama662607/Arcline on my machine:
+Install the Arcline CLI (package 1.0.0), Agent Skill, and Raycast extension from https://github.com/yama662607/Arcline on my machine. The extension manifest in this repo is 1.0.2:
 
 1. Inspect my local environment first: OS, Node.js (22+), Bun/pnpm/npm availability, whether Raycast is installed, and which local AI agent skill directories exist.
 2. Install the Arcline Agent Skill using `npx skills add yama662607/Arcline` or `gh skill install yama662607/Arcline` (if neither is available, clone the repo and copy `skills/arcline/` into my detected agent skills directory).
@@ -144,11 +144,11 @@ Requirements: Node.js 22+, `pnpm` 9+, `just` (optional).
 
 ```bash
 pnpm install
-just check            # Biome format/lint + TypeScript 7 typecheck + Vitest (146 tests)
+just check            # Biome format/lint + TypeScript 7 typecheck + Vitest (22 files, 197 tests)
 just build            # MV3 bundle -> extension/dist/ (sidepanel, command bar newtab, onboarding, SW, IIFE overlay.js)
 just check-extension  # Real-browser chrome.developerPrivate 0-error diagnostics + 2x reload
 just e2e              # Real-browser Playwright E2E suite (Brave / Chromium)
-just package          # Validate manifest/_locales/IIFE and build release/arcline-1.0.0-cws.zip
+just package          # Validate manifest/_locales/IIFE and build release/arcline-<manifest.version>-cws.zip (currently 1.0.2)
 node --test packages/arcline-cli/test/cli.test.mjs  # 34 CLI unit tests
 ```
 

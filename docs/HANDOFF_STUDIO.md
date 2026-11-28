@@ -1,9 +1,10 @@
 # Arcline — Mac Studio 引き継ぎドキュメント
 
 **作成日**: 2026-11-24  
+**状態更新**: 2026-11-29（拡張 manifest と GitHub Release は **1.0.2**。直前のタグは `1.0.0`）  
 **ブランチ**: `main`（`origin/main` へ push 済み。今後の新機能開発は `main` から都度ブランチを切って実施）  
-**リポジトリ**: `https://github.com/yama662607/Arcline`（現在 PRIVATE、完成後に OSS 公開予定）  
-**バージョン表記ポリシー**: `v2` 等の表記は一切使わず、素の **Arcline (`1.0.0`)** としてリポジトリ名・アプリ名・フォルダ名・コード全体を統一する  
+**リポジトリ**: `https://github.com/yama662607/Arcline`（公開済み）  
+**バージョン表記ポリシー**: `v2` 表記は入れない。拡張の版は manifest の **1.0.2**。CLI パッケージとポータブル書き出し形式（`format: "arcline"`, `version: "1.0.0"`）は **1.0.0** のまま別管理する。
 **対象ブラウザ**: **Brave Browser**（ネイティブタブ完全 0px 非表示対応）＋ Chrome / Chromium 互換
 
 ---
@@ -17,7 +18,7 @@ Arc Browser の唯一無二のサイドバー体験を、**超軽量・低メモ
 3. **一時タブ（Today）＋自動アーカイブ**: ネイティブ Tab Groups で Space 分離＋MV3 `chrome.alarms` による自動アーカイブ＆検索復元。
 4. **左端ホバー自動表示（オートハイド）＋ネイティブ Side Panel ハイブリッド**:
    - 通常は完全非表示（0px）。
-   - `http(s)://` ページでは超軽量 Vanilla JS（**`3.18 kB gzip`、React ゼロ、ES import ゼロの IIFE**）が左端ホバーを検知し、初回ホバー時のみ拡張オリジン `iframe`（`sidepanel.html?mode=overlay`）を遅延ロードしてすりガラス表示（`backdrop-filter: blur(28px)`）。バックグラウンドタブは 400ms 後に自動アンロードして RAM を解放。
+   - `http(s)://` ページでは Vanilla JS（**現行 `dist/overlay.js` は 36.94 kB、gzip 10.45 kB。React ゼロ、ES import ゼロの IIFE**）が左端ホバーを検知し、初回ホバー時のみ拡張オリジン `iframe`（`sidepanel.html?mode=overlay`）を遅延ロードしてすりガラス表示（`backdrop-filter: blur(28px)`）。バックグラウンドタブは 400ms 後に自動アンロードして RAM を解放。
    - `chrome://`・`brave://`・New Tab ページではネイティブ `chrome.sidePanel` へフォールバック。
 5. **本物の Arc 実画面忠実 UI ＆ パワーアップ版 Space テーマスタジオ**:
    - マットチャコール（`Main`）＋低彩度スモーキーグラデーション＋プロシージャル SVG `feTurbulence` フィルム粒子ノイズ。
@@ -25,7 +26,7 @@ Arc Browser の唯一無二のサイドバー体験を、**超軽量・低メモ
 6. **1 クリック Arc `StorableSidebar.json` インポーター**:
    - Top Apps → Favorites、Spaces（名前・テーマグラデーション・`noiseFactor`・`intensityFactor`・`light/dark`・`iconType`）・ピン留め・フォルダを一括取り込み。空フォルダ・Google 検索 URL・重複 URL・壊れた iOS ローカルパスを自動整理。
 7. **AI 完全自動検証（実機手動デバッグからの脱却）**:
-   - 静的解析 + Vitest + 実機 Brave 158 `chrome.developerPrivate` 0 エラー診断（ライブ reload 2 回）+ Playwright 実マウス E2E（全 11 ケース）+ 本物 `StorableSidebar.json` 自動ビジュアル比較撮影（`just visual-arc`）。
+   - 静的解析 + Vitest（22 files / 197 tests）+ 実機 Brave の `chrome.developerPrivate` 診断（ライブ reload 2 回）+ Playwright 実マウス E2E（3 files / 10 tests）+ 本物 `StorableSidebar.json` 自動ビジュアル比較撮影（`just visual-arc`）。
 
 ---
 
@@ -43,10 +44,10 @@ pnpm install
 just setup-refs
 
 # 3. 全品質ゲート＆実機 Brave 検証を実行
-just check             # Biome format/lint + tsc + Vitest (25 tests)
+just check             # Biome format/lint + tsc + Vitest (22 files, 197 tests)
 just build             # MV3 ビルド -> extension/dist/
 just check-extension   # 実機 Brave 0 エラー診断 + ライブ reload 2 回
-just e2e               # 実機 Brave Playwright E2E (11/11)
+just e2e               # 実機 Brave Playwright E2E (3 files, 10 tests)
 
 # 4. （Mac Studio に Arc の StorableSidebar.json がある場合）実データ比較スクショ撮影
 just visual-arc
@@ -83,10 +84,10 @@ Arcline/
 ├── .github/workflows/ci.yml                  # CI (Biome + tsc + Vitest + Chromium check-extension + E2E)
 └── extension/
     ├── public/
-    │   ├── manifest.json                     # MV3 (version 1.0.0; sidePanel, tabs, tabGroups, bookmarks, storage, alarms, favicon)
+    │   ├── manifest.json                     # MV3 (version 1.0.2; sidePanel, tabs, tabGroups, bookmarks, storage, alarms, favicon, history, nativeMessaging)
     │   └── icons/icon-{16,32,48,128}.png     # 生成アイコン（左サイドバー rail + arc デザイン）
     ├── vite.config.ts                        # Side Panel + Service Worker (ES module)
-    ├── vite.overlay.config.ts                # overlay.js 専用 IIFE ビルド（ES import ゼロ、3.18 kB gzip）
+    ├── vite.overlay.config.ts                # overlay.js 専用 IIFE ビルド（ES import ゼロ、現行 dist は gzip 10.45 kB）
     ├── scripts/
     │   ├── check-extension.mjs               # chrome.developerPrivate 0エラー診断 + ライブ reload 2回
     │   └── visual-arc-compare.mjs            # 本物 StorableSidebar.json 自動インポート＆2x Retina 比較撮影
@@ -164,28 +165,24 @@ Arcline/
 
 ---
 
-## 6. Mac Studio での次の作業候補（優先順）
+## 6. 2026-11-29 時点の状態
 
-1. **実機 Brave での操作感ブラッシュアップ**:
-   - 左端ホバーの感度・アニメーション速度・幅リサイズ・マルチディスプレイ左端エッジでの挙動を実機で確認し微調整。
-   - ドラッグ＆ドロップ（Favorites 並べ替え、ピン留め ↔ フォルダ移動、一時タブ → Favorite / ピン留め、Space アイコンへのドロップ）の実機確認＋必要に応じて視覚的なドロップインジケータ強化。
-2. **UI のさらなる Arc 忠実化（お好みで）**:
-   - Space ヘッダーのダブルクリックリネーム／スペースアイコン変更ピッカー（`Change Space Icon...` で絵文字＋Arc アイコン一覧から選択）。
-   - Space コンテキストメニューに「この Space に新規フォルダ」「Space を JSON エクスポート」等を追加。
-   - トラックパッド横スワイプでの Space 切替（`wheel` 水平ジェスチャー）。
-   - Favorite タイル／ピン留め行でのライブタイトル・未読／音声再生表現のさらなる磨き込み。
-3. **OSS 公開前チェックリスト**:
-   - `git log` に個人情報・トークン・スクショが一切混入していないことを最終確認。
-   - `README.md` にダミーデータ版の綺麗なスクリーンショット／GIF を追加。
-   - `main` の GitHub Actions CI（Linux Chromium 上での `check` + `check-extension` + `e2e`）が緑になることを確認してからリポジトリを Public 化。
+スワイプ、アイコンピッカー、Command Bar のモード分離、ガイドページ、Native Messaging ブリッジは `main` に入っている。公開も済んでいる。
+
+1. **サイドバーと Service Worker**（GitHub [#11](https://github.com/yama662607/Arcline/issues/11)）:
+   - コンテキストメニューは `sidepanel/sidebar-menus.tsx`。新規タブの横取りは `background/command-bar-tabs.ts`。フレームトークンは `background/frame-tokens.ts`。ランタイムメッセージは `background/runtime-routes.ts`。
+   - 許容した失敗は `debugWarn` / `debugFallback` を通す。デバッグログは `chrome.storage.local` の `arcline:debug` が true のときだけ出る。
+2. **Command Bar モーダル**（GitHub [#8](https://github.com/yama662607/Arcline/issues/8)）:
+   - 同じタブのあいだは iframe を使い回す。タブが隠れたときは破棄して RAM を返す。
+   - Escape の優先順位（ヘルプ、クエリ、閉じる）は Command Bar が持つ。ホストページの Escape は iframe へ転送する。
+3. **1.0.2 の公開**:
+   - manifest は `1.0.2`。GitHub Release のタグも `1.0.2`。提出 ZIP は `release/arcline-1.0.2-cws.zip`。
 
 ---
 
-## 7. 最新の検証ステータス（すべて exit code 0）
+## 7. 検証の現状（2026-11-29 にソースと dist を読み直した値）
 
-- `just check`: Biome format/lint 0 errors・0 warnings / TypeScript strict 0 errors / **Vitest 9 files, 31 tests passed**
-- `just build`: `dist/sidepanel.html` + `dist/background.js` (6.49 kB gzip) + **`dist/overlay.js` (4.14 kB gzip, IIFE, ES import 0)**
-- `just check-extension`: 実機 Brave にて `ok: true`（manifestErrors / runtimeErrors / consoleErrors / consoleWarnings / pageErrors すべて 0、ライブ reload 2 回）
-- `just e2e`: 実機 Brave にて **13 / 13 passed**（ウィンドウ中央設定モーダル・二本指横スワイプ＆戻る/進む非競合・サイドバー外展開コンテキストメニュー・Space リネーム＆アイコンピッカー含む）
-- `just visual-arc`: 本物 `StorableSidebar.json` インポート＋2x Retina 比較撮影完了
-- OSS 公開準備: `docs/screenshots/` に 100% 合成ダミーデータによる 2x スクショ 4 枚を整備、`git log` 個人情報／トークン／`v2` 表記ゼロ監査済み
+2026-11-29 に `just check` は成功（format / lint / 型検査 0 件、Vitest **22 files, 197 tests**）。`just check-extension` は Brave で `ok: true`。Playwright E2E は **10 / 10 passed**。`just build` の vite 出力は `overlay.js` 36.94 kB / gzip 10.45 kB（ES `import` なし）、`background.js` 96.16 kB / gzip 24.18 kB。
+
+- Playwright E2E: **3 files, 10 tests**（`edge-hover.spec.ts` 3、`sidebar-workflows.spec.ts` 3、`resilience.spec.ts` 4）。
+- CLI: `packages/arcline-cli/test/cli.test.mjs` と `bridge.test.mjs`。CI は `node --test packages/arcline-cli/test/*.test.mjs`。

@@ -20,11 +20,11 @@
 
 ## 主な機能とできること
 
-**Arcline (`1.0.0`)** は、Arc Browser の生産性とデザイン性を、メモリ軽量・テレメトリゼロ・ローカル完結の Chrome / Brave MV3 拡張機能として再現したプロジェクトです。
+**Arcline（拡張 `1.0.2`）** は、Arc Browser の生産性とデザイン性を、メモリ軽量・テレメトリゼロ・ローカル完結の Chrome / Brave MV3 拡張機能として再現したプロジェクトです。CLI パッケージは `1.0.0` です。
 
 | 機能 | できること |
 | --- | --- |
-| **左端ホバー自動表示オーバーレイ** | 普段は幅 **0px** で画面を一切邪魔せず、左端にカーソルを当てた瞬間だけすりガラスのサイドバーが出現。Web ページ側には React を一切読ませない超軽量 `overlay.js`（約 `4.5 kB` gzip）を採用し、`Cmd+` / `Cmd-` ズーム時でも UI サイズ不変・非アクティブタブでは自動メモリ解放を行います。 |
+| **左端ホバー自動表示オーバーレイ** | 普段は幅 **0px** で画面を一切邪魔せず、左端にカーソルを当てた瞬間だけすりガラスのサイドバーが出現。Web ページ側には React を一切読ませない `overlay.js`（gzip `10.45 kB`）を採用し、`Cmd+` / `Cmd-` ズーム時でも UI サイズ不変・非アクティブタブでは自動メモリ解放を行います。 |
 | **制限ページとのシームレス連携** | `brave://extensions` などの拡張スクリプト注入不可ページへタブ・Space を移動した際は、自動的に同サイズ（幅・6px マージン・角丸カード）のネイティブ Side Panel へ切り替わります（Web ページへ戻ると自動クローズ）。 |
 | **Arc 風・統合コマンドバー新規タブ (`⌘T`)** | 新規タブを開くたびに、**開いているタブ（タブに切替 ↗）**・**全 Space 共通 Favorites**・**Space 別ピン留め/フォルダ**・**閲覧履歴**・**アーカイブ**・**クイックアクション**・**サイト内検索チップ（`g `, `gh `, `yt `, `wiki `, `gpt `, `pplx ` + `Tab`）** を 1 か所でファジー検索できます。 |
 | **Favorites & Bookmark 同期 Spaces** | お気に入りと Space ごとのネストフォルダは標準ブックマーク（`その他のブックマーク / Arcline`）へ直接保存されるため、再起動やアップデートでもリンクが一切失われません。 |
@@ -82,7 +82,7 @@ npm install && npm run build
 **Claude Code / Codex / Cursor / Antigravity / Gemini CLI** に以下のプロンプトをそのまま貼り付けるだけで、環境を確認しながら Arcline の CLI（`@arcline/cli`）・Agent Skill（`skills/arcline`）・Raycast 拡張（`integrations/raycast`）をまとめて安全に導入できます。
 
 ```text
-https://github.com/yama662607/Arcline の Arcline (1.0.0) CLI・Agent Skill・Raycast 拡張をこの環境に一括導入してください。
+https://github.com/yama662607/Arcline の Arcline CLI（パッケージ 1.0.0）・Agent Skill・Raycast 拡張をこの環境に一括導入してください。拡張の manifest は 1.0.2 です。
 
 1. まずローカル環境を確認してください（OS、Node.js 22+ / Bun / pnpm / npm の有無、Raycast のインストール状況、利用中の AI エージェントのスキル配置先ディレクトリ）。
 2. 標準ツール（`npx skills add yama662607/Arcline` または `gh skill install yama662607/Arcline`）で Arcline Agent Skill を導入してください。どちらも使えない場合はリポジトリをクローンし、`skills/arcline/` を検出したスキル配置先へコピーしてください。
@@ -142,11 +142,11 @@ arcline export --out arcline-context.json --json
 
 ```bash
 pnpm install
-just check            # Biome format/lint + TypeScript 7 型チェック + Vitest (146 tests)
+just check            # Biome format/lint + TypeScript 7 型チェック + Vitest (22 files, 197 tests)
 just build            # 本番 MV3 ビルド -> extension/dist/
 just check-extension  # 実機 Brave 0エラー診断＋ライブ reload 2回
 just e2e              # 実機 Playwright E2E テスト一式
-just package          # Chrome Web Store 提出用 ZIP (release/arcline-1.0.0-cws.zip) を生成・検証
+just package          # Chrome Web Store 提出用 ZIP (release/arcline-<manifest.version>-cws.zip、現在は 1.0.2) を生成・検証
 node --test packages/arcline-cli/test/cli.test.mjs  # CLI ユニットテスト (34 tests)
 ```
 

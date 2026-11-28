@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SITE_SEARCHES } from '../../core/command-bar';
+import { debugWarn } from '../../core/debug-log';
 import type { MessageKey } from '../../core/i18n';
+import { IS_MAC } from '../../core/platform';
 import { sanitizeCustomSiteSearch } from '../../core/settings';
 import {
   formatShortcutCombo,
@@ -37,7 +39,6 @@ import {
 } from '../../onboarding/platform';
 import { useT } from '../i18n';
 import { Favicon } from './Favicon';
-import { IS_MAC } from '../../core/platform';
 
 const CUSTOM_ACTION_ROWS: ReadonlyArray<{
   action: CustomCommandAction;
@@ -142,7 +143,7 @@ export function ShortcutSettingsPanel({
           }
           setBrowserCommands(map);
         })
-        .catch(() => undefined);
+        .catch(debugWarn('shortcuts: commands.getAll'));
     };
     loadCommands();
     // Pick up changes made in the browser's shortcut page as soon as the user comes back.

@@ -23,7 +23,7 @@ export function initDebugLogging(): void {
   void chrome.storage.local
     .get(DEBUG_STORAGE_KEY)
     .then((res) => setDebugLogging(res[DEBUG_STORAGE_KEY] === true))
-    .catch(() => undefined);
+    .catch(debugWarn('debug-log: read flag'));
   chrome.storage.onChanged?.addListener((changes, area) => {
     if (area === 'local' && DEBUG_STORAGE_KEY in changes) {
       setDebugLogging(changes[DEBUG_STORAGE_KEY]?.newValue === true);
@@ -39,5 +39,13 @@ export function debugWarn(label: string): (err: unknown) => undefined {
   return (err) => {
     if (enabled) console.warn(`[Arcline] ${label}`, err);
     return undefined;
+  };
+}
+
+/** Logs like {@link debugWarn}, then returns `fallback` so the caller keeps its recovery value. */
+export function debugFallback<T>(label: string, fallback: T): (err: unknown) => T {
+  return (err) => {
+    debugWarn(label)(err);
+    return fallback;
   };
 }

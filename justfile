@@ -112,7 +112,7 @@ debug-browser port="9222": build
       --disable-features=BraveRewards,BraveWallet,BraveNews,BraveVPN \
       https://example.com
 
-# Package clean Chrome Web Store submission ZIP into release/arcline-1.0.0-cws.zip
+# Package clean Chrome Web Store submission ZIP into release/arcline-<manifest.version>-cws.zip
 package: build
     @echo "📦 Packaging Chrome Web Store ZIP..."
     {{pm}} --dir extension run package:cws
