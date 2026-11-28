@@ -26,6 +26,10 @@ export const settingsEn = {
   'settings.startGuide.label': 'Start Guide',
   'settings.startGuide.description': 'Replay the Arcline introduction and setup tips.',
   'settings.startGuide.open': 'Open Start Guide',
+  'settings.guide.label': 'Guide',
+  'settings.guide.description':
+    'How everything works, plus the AI tools (CLI & Skill) and Raycast extension.',
+  'settings.guide.open': 'Open Guide',
 
   // General: appearance & toggles
   'settings.theme.label': 'Appearance',
@@ -138,6 +142,15 @@ export const settingsEn = {
 
   // Shortcuts tab
   'settings.shortcuts.customTitle': 'Arcline Shortcuts (Custom)',
+  'settings.shortcuts.keysTitle': 'Keyboard shortcuts',
+  'settings.shortcuts.keysHint':
+    'These work on every page. To change one, open the browser’s shortcut settings.',
+  'settings.shortcuts.change': 'Change',
+  'settings.shortcuts.viaNewTab': 'Opens via New Tab — make it instant',
+  'settings.shortcuts.extraTitle': 'Extra keys for web pages (advanced)',
+  'settings.shortcuts.extraHint':
+    'On top of the shortcuts above, add keys that only work while you’re on a web page—handy for combinations the browser won’t accept.',
+  'settings.shortcuts.otherTitle': 'Other controls',
   'settings.shortcuts.customHint':
     'Click a key box and press any combo to customize directly inside Arcline. Works on all webpages.',
   'settings.shortcuts.browserTitle': 'Browser Extension Shortcuts',
@@ -148,8 +161,7 @@ export const settingsEn = {
   'settings.shortcuts.notSet': 'Not set',
   'settings.shortcuts.openCommandBar': 'Open Command Bar',
   'settings.shortcuts.toggleSidebar': 'Open / close the sidebar',
-  'settings.shortcuts.toggleSidebarNote':
-    'macOS: Control+Shift+B (avoids ⌃B / ⌘B) · Windows/Linux: Alt+Shift+B',
+  'settings.shortcuts.toggleSidebarNote': 'macOS: Control+G · Windows/Linux: Alt+Shift+B',
   'settings.shortcuts.nextSpace': 'Next Space',
   'settings.shortcuts.previousSpace': 'Previous Space',
   'settings.shortcuts.switchSpace': 'Switch to the previous / next Space',
@@ -222,6 +234,10 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.startGuide.label': 'スタートガイド',
   'settings.startGuide.description': 'Arcline の紹介とセットアップのヒントをもう一度表示します。',
   'settings.startGuide.open': 'スタートガイドを開く',
+  'settings.guide.label': '使い方',
+  'settings.guide.description':
+    'すべての機能の使い方と、AI 連携ツール（CLI・Skill）や Raycast 拡張の導入方法。',
+  'settings.guide.open': '使い方を開く',
 
   'settings.theme.label': '外観テーマ',
   'settings.theme.system': 'システム',
@@ -327,6 +343,15 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.import.errorFailed': 'インポートに失敗しました。',
 
   'settings.shortcuts.customTitle': 'Arcline ショートカット（カスタム設定）',
+  'settings.shortcuts.keysTitle': 'キーボードショートカット',
+  'settings.shortcuts.keysHint':
+    'どのページでも使えます。変更はブラウザのショートカット設定で行います。',
+  'settings.shortcuts.change': '変更する',
+  'settings.shortcuts.viaNewTab': '新しいタブ経由で開きます — すぐ開く設定',
+  'settings.shortcuts.extraTitle': 'Web ページ上だけの追加キー（上級）',
+  'settings.shortcuts.extraHint':
+    '上のショートカットとは別に、Web ページを見ているときだけ効くキーを追加できます。ブラウザで割り当てられない組み合わせを使いたいときに便利です。',
+  'settings.shortcuts.otherTitle': 'そのほかの操作',
   'settings.shortcuts.customHint':
     'キー欄をクリックして任意のキーを押すと、Arcline の設定画面から直接変更できます（全 Web ページで動作）。',
   'settings.shortcuts.browserTitle': 'ブラウザ拡張ショートカット',
@@ -337,8 +362,7 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.shortcuts.notSet': '未設定',
   'settings.shortcuts.openCommandBar': 'コマンドバーを開く',
   'settings.shortcuts.toggleSidebar': 'サイドバーを開く / 閉じる',
-  'settings.shortcuts.toggleSidebarNote':
-    'macOS: Control+Shift+B（⌃B / ⌘B と競合しません）· Win/Linux: Alt+Shift+B',
+  'settings.shortcuts.toggleSidebarNote': 'macOS: Control+G · Win/Linux: Alt+Shift+B',
   'settings.shortcuts.nextSpace': '次の Space へ移動',
   'settings.shortcuts.previousSpace': '前の Space へ移動',
   'settings.shortcuts.switchSpace': '前後の Space へ切替',
