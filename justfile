@@ -9,7 +9,7 @@ default: check
 # Environment setup
 setup:
     @echo "📦 Installing dependencies..."
-    {{pm}} install
+    {{pm}} install --frozen-lockfile
     @echo "✅ Setup complete! Run 'just check' to verify."
 
 # Shallow-clone local OSS reference repositories into gitignored refs/
@@ -24,8 +24,19 @@ setup-refs:
     @echo "✅ Reference repositories ready in refs/."
 
 # Full read-only CI gate
-check: fmt-check lint typecheck test
+check: deps-check fmt-check lint typecheck test
     @echo "✅ All quality checks passed!"
+
+# Fail fast when installed tooling drifted from pnpm-lock.yaml (stale node_modules)
+deps-check:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    locked=$(grep -m1 -oE "'@biomejs/biome@[0-9]+\.[0-9]+\.[0-9]+'" pnpm-lock.yaml | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+    installed=$(node -p "require('./extension/node_modules/@biomejs/biome/package.json').version" 2>/dev/null || echo missing)
+    if [ "$locked" != "$installed" ]; then
+      echo "❌ node_modules is out of sync with pnpm-lock.yaml (biome locked=$locked installed=$installed). Run 'just setup'."
+      exit 1
+    fi
 
 # Auto-fix formatting and lint issues
 fix: fmt lint-fix
