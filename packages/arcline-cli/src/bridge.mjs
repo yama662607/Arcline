@@ -214,8 +214,9 @@ function callBridgeOnce(method, params = {}, { timeoutMs = 8000 } = {}) {
       const line = buf.slice(0, nl).trim();
       try {
         const resp = JSON.parse(line);
-        if (resp.ok && resp.data !== undefined) finish(null, resp.data);
-        else if (resp.ok) finish(new CliError('BRIDGE_RECONNECTING', `Empty bridge response on ${method}.`));
+        // A successful void result is still a success: never turn it into a retryable error,
+        // or a write that already ran would be re-sent.
+        if (resp.ok) finish(null, resp.data ?? null);
         else finish(new CliError(resp.error?.code || 'BRIDGE_ERROR', resp.error?.message || `Bridge error on ${method}`));
       } catch (e) {
         finish(new CliError('BRIDGE_PROTOCOL', `Invalid bridge response: ${e.message}`));
@@ -237,6 +238,25 @@ function callBridgeOnce(method, params = {}, { timeoutMs = 8000 } = {}) {
   });
 }
 
+/**
+ * Methods that never mutate browser state. Only these are re-sent after the bridge dropped a
+ * request mid-flight: a write may already have been applied by the extension before the
+ * connection closed, so re-sending it could duplicate pins, Spaces, folders, etc.
+ */
+export const READ_ONLY_BRIDGE_METHODS = new Set([
+  'ping',
+  'spaces.list',
+  'space.tree',
+  'bookmarks.tree',
+  'siteSearch.list',
+]);
+
+const TRANSIENT_BRIDGE_CODES = new Set(['BRIDGE_RECONNECTING', 'BRIDGE_CLOSED']);
+
+export function isRetryableBridgeFailure(method, err) {
+  return TRANSIENT_BRIDGE_CODES.has(err?.code) && READ_ONLY_BRIDGE_METHODS.has(method);
+}
+
 export async function callBridge(method, params = {}, options = {}) {
   const maxAttempts = options.retries ?? 3;
   let lastErr;
@@ -245,8 +265,13 @@ export async function callBridge(method, params = {}, options = {}) {
       return await callBridgeOnce(method, params, options);
     } catch (err) {
       lastErr = err;
-      const retryable = err?.code === 'BRIDGE_RECONNECTING' || err?.code === 'BRIDGE_CLOSED';
-      if (!retryable || attempt >= maxAttempts) throw err;
+      if (TRANSIENT_BRIDGE_CODES.has(err?.code) && !READ_ONLY_BRIDGE_METHODS.has(method)) {
+        throw new CliError(
+          err.code,
+          `${err.message} The change may or may not have been applied; verify (e.g. \`arcline tree --live\`) before retrying.`,
+        );
+      }
+      if (!isRetryableBridgeFailure(method, err) || attempt >= maxAttempts) throw err;
       await new Promise((r) => setTimeout(r, 250 * attempt));
     }
   }
