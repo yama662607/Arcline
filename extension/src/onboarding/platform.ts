@@ -1,3 +1,5 @@
+import { isMacUserAgent } from '../core/platform';
+
 export const ONBOARDING_COMPLETED_KEY = 'arcline:onboardingCompleted';
 
 export type HostPlatform = 'mac' | 'windows' | 'linux';
@@ -40,7 +42,7 @@ interface BraveNavigator extends Navigator {
 
 export function detectPlatform(): HostPlatform {
   const ua = `${navigator.userAgent} ${navigator.platform}`;
-  if (/Macintosh|Mac OS X|MacIntel/i.test(ua)) return 'mac';
+  if (isMacUserAgent(ua)) return 'mac';
   if (/Win32|Win64|Windows|WOW64/i.test(ua)) return 'windows';
   return 'linux';
 }
