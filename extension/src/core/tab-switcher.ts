@@ -61,3 +61,49 @@ export function stepSwitcherIndex(current: number, delta: number, count: number)
   if (count <= 0) return 0;
   return (((current + delta) % count) + count) % count;
 }
+
+interface SeedableTab {
+  id?: number;
+  windowId?: number;
+  active?: boolean;
+  lastAccessed?: number;
+}
+
+/**
+ * Rebuilds per-window MRU lists from `tab.lastAccessed` after a Service Worker cold start, when the
+ * in-memory history recorded by `onActivated` has been lost. The active tab always comes first.
+ */
+export function seedMruFromTabs(tabs: readonly SeedableTab[], maxSize = 24): Map<number, number[]> {
+  const byWindow = new Map<number, SeedableTab[]>();
+  for (const t of tabs) {
+    if (t.id === undefined || t.windowId === undefined) continue;
+    const list = byWindow.get(t.windowId) ?? [];
+    list.push(t);
+    byWindow.set(t.windowId, list);
+  }
+  const result = new Map<number, number[]>();
+  for (const [windowId, list] of byWindow) {
+    const ordered = [...list].sort((a, b) => {
+      if (a.active !== b.active) return a.active ? -1 : 1;
+      return (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0);
+    });
+    result.set(
+      windowId,
+      ordered.slice(0, maxSize).map((t) => t.id as number),
+    );
+  }
+  return result;
+}
+
+/**
+ * Merges a seeded MRU list behind activations already recorded live (events that raced ahead of
+ * the async seed), keeping the live order authoritative.
+ */
+export function mergeMru(
+  live: readonly number[],
+  seeded: readonly number[],
+  maxSize = 24,
+): number[] {
+  const seen = new Set(live);
+  return [...live, ...seeded.filter((id) => !seen.has(id))].slice(0, maxSize);
+}
