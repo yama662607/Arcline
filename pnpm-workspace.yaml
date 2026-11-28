@@ -1,3 +1,8 @@
 packages:
   - 'extension'
   - 'packages/*'
+
+# Their postinstall scripts only verify/fetch native binaries that already ship as optional deps.
+ignoredBuiltDependencies:
+  - '@swc/core'
+  - esbuild
