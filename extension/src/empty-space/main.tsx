@@ -33,7 +33,7 @@ import { IS_MAC } from '../core/platform';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import { formatShortcutCombo } from '../core/shortcut-keys';
 import { isSafeNavigableUrl } from '../core/snapshot';
-import { buildSpaceBackgroundCss, primaryHueFromTheme } from '../core/space-theme';
+import { buildSpaceBackgroundCss } from '../core/space-theme';
 import type { ArchivedTab, CustomSiteSearch, Settings, SidebarState, Space } from '../core/types';
 import { resolveEffectiveWallpaper, WALLPAPER_VERSION_KEY } from '../core/wallpapers';
 import {
@@ -49,6 +49,12 @@ import { Favicon } from '../sidepanel/components/Favicon';
 import { WallpaperSettingsCard } from '../sidepanel/components/WallpaperSettingsCard';
 import { I18nProvider, useT } from '../sidepanel/i18n';
 import '../sidepanel/styles.css';
+import {
+  resolveColorScheme,
+  spaceHueOf,
+  useRootSpaceHue,
+  useSystemDark,
+} from '../shared/appearance';
 
 // Prevent Chromium's iframe color-scheme mismatch rule from painting an opaque canvas over
 // light-mode host webpages when OS Dark Mode is active. Both the parent <iframe class="arcline-cmd-frame">
@@ -161,9 +167,7 @@ function EmptySpaceCanvas() {
   const [wallpaperVersion, setWallpaperVersion] = useState(0);
   const [wallpaperMenuOpen, setWallpaperMenuOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [systemDark, setSystemDark] = useState(
-    () => window.matchMedia('(prefers-color-scheme: dark)').matches,
-  );
+  const systemDark = useSystemDark();
 
   const inputRef = useRef<HTMLInputElement>(null);
   const cardRef = useRef<HTMLElement>(null);
@@ -175,13 +179,6 @@ function EmptySpaceCanvas() {
   const resetPointerHover = useCallback(() => {
     pointerHoverEnabledRef.current = false;
     lastPointerPosRef.current = null;
-  }, []);
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
   }, []);
 
   const refreshTabsAndArchive = useCallback(async () => {
@@ -568,32 +565,16 @@ function EmptySpaceCanvas() {
   }, [isModal, space?.id, wallpaperVersion]);
 
   const activeTheme = space?.theme;
-  const resolvedScheme: 'light' | 'dark' =
-    activeTheme?.appearance === 'light'
-      ? 'light'
-      : activeTheme?.appearance === 'dark'
-        ? 'dark'
-        : settings.theme === 'light'
-          ? 'light'
-          : settings.theme === 'dark'
-            ? 'dark'
-            : systemDark
-              ? 'dark'
-              : 'light';
+  const resolvedScheme = resolveColorScheme(activeTheme?.appearance, settings.theme, systemDark);
+  const spaceHue = spaceHueOf(activeTheme, space?.hue);
+  useRootSpaceHue(spaceHue);
 
   useEffect(() => {
-    const hue = activeTheme ? primaryHueFromTheme(activeTheme) : (space?.hue ?? -1);
-    if (isNeutralHue(hue)) {
-      document.documentElement.setAttribute('data-neutral', 'true');
-    } else {
-      document.documentElement.removeAttribute('data-neutral');
-      document.documentElement.style.setProperty('--space-hue', String(hue));
-    }
     document.documentElement.setAttribute('data-theme', resolvedScheme);
     if (space?.name) {
       document.title = `${space.name} — Arcline`;
     }
-  }, [activeTheme, space?.hue, space?.name, resolvedScheme]);
+  }, [space?.name, resolvedScheme]);
 
   const actionLabels = useMemo(
     () => ({
@@ -863,7 +844,6 @@ function EmptySpaceCanvas() {
     }
   };
 
-  const spaceHue = activeTheme ? primaryHueFromTheme(activeTheme) : (space?.hue ?? -1);
   const hasAccentHue = !isNeutralHue(spaceHue);
   const primaryHex = activeTheme?.nodes?.[0]?.hex;
   // Authentic Arc Command Bar surface: deep matte obsidian charcoal with macOS floating-panel

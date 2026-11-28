@@ -70,6 +70,12 @@ import { SpaceSwitcher } from './components/SpaceSwitcher';
 import { SpaceThemeModal } from './components/SpaceThemeModal';
 import { TemporaryTabs } from './components/TemporaryTabs';
 import { useT } from './i18n';
+import {
+  resolveColorScheme,
+  spaceHueOf,
+  useRootSpaceHue,
+  useSystemDark,
+} from '../shared/appearance';
 
 interface QuickSearchHit {
   key: string;
@@ -154,11 +160,6 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [swipe, setSwipe] = useState<SpaceSwipeSnapshot>(IDLE_SWIPE);
   const [spaceAnimDir, setSpaceAnimDir] = useState<'left' | 'right' | null>(null);
-  const [systemDark, setSystemDark] = useState(() =>
-    typeof window !== 'undefined'
-      ? window.matchMedia('(prefers-color-scheme: dark)').matches
-      : true,
-  );
 
   const shellRef = useRef<HTMLDivElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
@@ -349,13 +350,6 @@ export function App() {
     };
   }, [applyRestoredScrollTop, flushScrollTop, query, scrollKey, state.spaces.length]);
 
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
-
   // Sync sidebar width CSS token with host overlay metrics
   useEffect(() => {
     document.documentElement.style.setProperty('--arcline-sidebar-w', `${hostSidebarWidth}px`);
@@ -471,29 +465,12 @@ export function App() {
   const activeSpace: Space | undefined = state.spaces[activeSpaceIndex] ?? state.spaces[0];
 
   const activeTheme = previewTheme ?? activeSpace?.theme;
-  const resolvedScheme: 'light' | 'dark' =
-    activeTheme?.appearance === 'light'
-      ? 'light'
-      : activeTheme?.appearance === 'dark'
-        ? 'dark'
-        : settings.theme === 'light'
-          ? 'light'
-          : settings.theme === 'dark'
-            ? 'dark'
-            : systemDark
-              ? 'dark'
-              : 'light';
+  const systemDark = useSystemDark();
+  const resolvedScheme = resolveColorScheme(activeTheme?.appearance, settings.theme, systemDark);
+  const spaceHue = spaceHueOf(activeTheme, activeSpace?.hue);
 
-  // Sync space hue (including neutral charcoal) & per-Space appearance override to :root
-  useEffect(() => {
-    const hue = activeTheme ? primaryHueFromTheme(activeTheme) : (activeSpace?.hue ?? -1);
-    if (isNeutralHue(hue)) {
-      document.documentElement.setAttribute('data-neutral', 'true');
-    } else {
-      document.documentElement.removeAttribute('data-neutral');
-      document.documentElement.style.setProperty('--space-hue', String(hue));
-    }
-  }, [activeSpace?.hue, activeTheme]);
+  // Sync space hue (including neutral charcoal) to :root
+  useRootSpaceHue(spaceHue);
 
   useEffect(() => {
     if (activeTheme?.appearance === 'light' || activeTheme?.appearance === 'dark') {
@@ -504,7 +481,7 @@ export function App() {
       document.documentElement.setAttribute('data-theme', settings.theme);
     }
     if (isOverlay && window.parent !== window) {
-      const hue = activeTheme ? primaryHueFromTheme(activeTheme) : (activeSpace?.hue ?? -1);
+      const hue = spaceHue;
       const backdrop = activeTheme
         ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, true)
         : isNeutralHue(hue)
@@ -519,7 +496,7 @@ export function App() {
         '*',
       );
     }
-  }, [settings.theme, activeTheme, activeSpace?.hue, isOverlay, resolvedScheme]);
+  }, [settings.theme, activeTheme, spaceHue, isOverlay, resolvedScheme]);
 
   const runCmd = useCallback(
     async <T = unknown>(cmd: Parameters<typeof sendCommand>[0]): Promise<T> => {
