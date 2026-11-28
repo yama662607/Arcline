@@ -14,6 +14,7 @@ export default defineConfig({
       input: {
         sidepanel: resolve(import.meta.dirname, 'sidepanel.html'),
         emptySpace: resolve(import.meta.dirname, 'empty-space.html'),
+        commandBar: resolve(import.meta.dirname, 'command-bar.html'),
         onboarding: resolve(import.meta.dirname, 'onboarding.html'),
       },
       output: {

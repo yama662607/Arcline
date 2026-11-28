@@ -44,7 +44,7 @@
     {
       "resources": [
         "sidepanel.html",
-        "empty-space.html",
+        "command-bar.html",
         "assets/*",
         "icons/*"
       ],
