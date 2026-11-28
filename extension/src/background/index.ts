@@ -415,139 +415,142 @@ function canPopupCommandBarOnUrl(url?: string): boolean {
   return Boolean(url && (isOverlayCapableUrl(url) || url.includes('/empty-space.html')));
 }
 
+function markTransientNewTab(tabId: number): void {
+  transientNewTabIds.add(tabId);
+  setTimeout(() => transientNewTabIds.delete(tabId), 2000);
+}
+
+/** Prefers the last content tab seen in this window, falling back to Chromium's opener. */
+function resolveReturnTabId(
+  windowId: number,
+  createdTabId: number,
+  openerTabId: number | undefined,
+): number | undefined {
+  const cached = lastContentTabByWindow.get(windowId)?.tabId;
+  return cached !== undefined && cached !== createdTabId ? cached : openerTabId;
+}
+
+/**
+ * Replaces the native `chrome://newtab` tab with a fresh Command Bar tab, so Brave never renders its
+ * NTP / Customize bar and keyboard focus lands in the Command Bar. If creating the new tab fails,
+ * navigates the NTP tab itself instead.
+ */
+function replaceWithCommandBarTab(
+  windowId: number,
+  createdTabId: number,
+  returnTabId: number | undefined,
+  { linkOpener = true }: { linkOpener?: boolean } = {},
+): Promise<void> {
+  const targetUrl = buildCommandBarTabUrl(returnTabId, createdTabId);
+  const opener =
+    linkOpener && returnTabId !== undefined && returnTabId !== createdTabId
+      ? { openerTabId: returnTabId }
+      : {};
+  return chrome.tabs
+    .create({ windowId, url: targetUrl, active: true, ...opener })
+    .then(() => chrome.tabs.remove(createdTabId).catch(() => undefined))
+    .catch(() => chrome.tabs.update(createdTabId, { url: targetUrl }).catch(() => undefined))
+    .then(() => undefined);
+}
+
+/**
+ * Popup mode: closes the NTP tab, re-activates the previous webpage and opens the Command Bar modal
+ * over it. Falls back to a Command Bar tab when that page's content script is not ready.
+ */
+function popupCommandBarOver(windowId: number, prevTabId: number, createdTabId: number): void {
+  void chrome.tabs.update(prevTabId, { active: true }).catch(() => undefined);
+  void chrome.tabs.remove(createdTabId).catch(() => undefined);
+  void chrome.tabs.sendMessage(prevTabId, { arclineCommandBar: 'open' }).catch(() => {
+    void chrome.tabs
+      .create({
+        windowId,
+        url: chrome.runtime.getURL('empty-space.html?commandBar=1'),
+        active: true,
+      })
+      .catch(() => undefined);
+  });
+}
+
+/** Opener tab if it is a returnable webpage in the same window, else the most recently used one. */
+async function findReturnableTab(
+  windowId: number,
+  createdTabId: number,
+  openerTabId: number | undefined,
+): Promise<chrome.tabs.Tab | undefined> {
+  let prevTab: chrome.tabs.Tab | undefined;
+  if (openerTabId !== undefined && openerTabId !== createdTabId) {
+    prevTab = await chrome.tabs.get(openerTabId).catch(() => undefined);
+  }
+  if (
+    prevTab &&
+    prevTab.windowId === windowId &&
+    isReturnableContentUrl(prevTab.url ?? prevTab.pendingUrl)
+  ) {
+    return prevTab;
+  }
+  const allTabs = await chrome.tabs.query({ windowId }).catch(() => []);
+  return (
+    allTabs
+      .filter(
+        (t) =>
+          t.id !== undefined &&
+          t.id !== createdTabId &&
+          isReturnableContentUrl(t.url ?? t.pendingUrl),
+      )
+      .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0] ?? prevTab
+  );
+}
+
+/** Cmd+T handling once the Service Worker has to consult storage (cold start / cache miss). */
+async function handleNativeNewTabSlow(tab: chrome.tabs.Tab, createdTabId: number): Promise<void> {
+  const winId = tab.windowId;
+  const settings = await storage.getSettings();
+  cachedCommandBarOpenMode = settings.commandBarOpenMode;
+  if (settings.commandBarOpenMode === 'newtab') {
+    await replaceWithCommandBarTab(
+      winId,
+      createdTabId,
+      resolveReturnTabId(winId, createdTabId, tab.openerTabId),
+    );
+    return;
+  }
+  const prevTab = await findReturnableTab(winId, createdTabId, tab.openerTabId);
+  const prevUrl = prevTab?.url ?? prevTab?.pendingUrl;
+  if (!prevTab?.id || !prevUrl || !canPopupCommandBarOnUrl(prevUrl)) {
+    transientNewTabIds.delete(createdTabId);
+    await replaceWithCommandBarTab(winId, createdTabId, prevTab?.id, { linkOpener: false });
+    return;
+  }
+  lastContentTabByWindow.set(winId, { tabId: prevTab.id, url: prevUrl });
+  popupCommandBarOver(winId, prevTab.id, createdTabId);
+}
+
 chrome.tabs.onCreated.addListener((tab) => {
   const initialUrl = tab.pendingUrl ?? tab.url;
   if (tab.id !== undefined && tab.active && isNativeNewTabUrl(initialUrl)) {
     const createdTabId = tab.id;
     const winId = tab.windowId;
+    markTransientNewTab(createdTabId);
+    // Fast synchronous paths (0 IPC roundtrips before acting) minimize visual flicker on Cmd+T.
     if (cachedCommandBarOpenMode === 'newtab') {
-      const cachedReturnId = lastContentTabByWindow.get(winId)?.tabId;
-      const returnTabId =
-        cachedReturnId !== undefined && cachedReturnId !== createdTabId
-          ? cachedReturnId
-          : tab.openerTabId;
-      const targetUrl = buildCommandBarTabUrl(returnTabId, createdTabId);
-      transientNewTabIds.add(createdTabId);
-      setTimeout(() => transientNewTabIds.delete(createdTabId), 2000);
-      // Create a fresh non-NTP tab and remove the chrome://newtab/ tab so Brave never renders
-      // its native NTP / Customize bar and focuses the Command Bar directly.
-      void chrome.tabs
-        .create({
-          windowId: winId,
-          url: targetUrl,
-          active: true,
-          ...(returnTabId !== undefined && returnTabId !== createdTabId
-            ? { openerTabId: returnTabId }
-            : {}),
-        })
-        .then(() => chrome.tabs.remove(createdTabId).catch(() => undefined))
-        .catch(() => {
-          void chrome.tabs.update(createdTabId, { url: targetUrl }).catch(() => undefined);
-        });
+      void replaceWithCommandBarTab(
+        winId,
+        createdTabId,
+        resolveReturnTabId(winId, createdTabId, tab.openerTabId),
+      );
       return;
     }
     const cachedPrev = lastContentTabByWindow.get(winId);
-    // Fast synchronous path (0 IPC roundtrips before switching back): minimizes visual flicker on Cmd+T.
     if (
       cachedPrev &&
       cachedPrev.tabId !== createdTabId &&
       canPopupCommandBarOnUrl(cachedPrev.url)
     ) {
-      transientNewTabIds.add(createdTabId);
-      setTimeout(() => transientNewTabIds.delete(createdTabId), 2000);
-      const prevTabId = cachedPrev.tabId;
-      void chrome.tabs.update(prevTabId, { active: true }).catch(() => undefined);
-      void chrome.tabs.remove(createdTabId).catch(() => undefined);
-      void chrome.tabs.sendMessage(prevTabId, { arclineCommandBar: 'open' }).catch(() => {
-        // Content script not ready (e.g. tab loaded before extension install); fall back to Command Bar tab
-        void chrome.tabs
-          .create({
-            windowId: winId,
-            url: chrome.runtime.getURL('empty-space.html?commandBar=1'),
-            active: true,
-          })
-          .catch(() => undefined);
-      });
+      popupCommandBarOver(winId, cachedPrev.tabId, createdTabId);
       return;
     }
-    // Cold-start fallback when Service Worker just woke up or Brave omitted openerTabId on Cmd+T
-    transientNewTabIds.add(createdTabId);
-    setTimeout(() => transientNewTabIds.delete(createdTabId), 2000);
-    void (async () => {
-      try {
-        const settings = await storage.getSettings();
-        cachedCommandBarOpenMode = settings.commandBarOpenMode;
-        if (settings.commandBarOpenMode === 'newtab') {
-          const cachedReturnId = lastContentTabByWindow.get(winId)?.tabId;
-          const fallbackReturnId =
-            cachedReturnId !== undefined && cachedReturnId !== createdTabId
-              ? cachedReturnId
-              : tab.openerTabId;
-          const targetUrl = buildCommandBarTabUrl(fallbackReturnId, createdTabId);
-          await chrome.tabs
-            .create({
-              windowId: winId,
-              url: targetUrl,
-              active: true,
-              ...(fallbackReturnId !== undefined && fallbackReturnId !== createdTabId
-                ? { openerTabId: fallbackReturnId }
-                : {}),
-            })
-            .then(() => chrome.tabs.remove(createdTabId).catch(() => undefined))
-            .catch(() =>
-              chrome.tabs.update(createdTabId, { url: targetUrl }).catch(() => undefined),
-            );
-          return;
-        }
-        let prevTab: chrome.tabs.Tab | undefined;
-        if (tab.openerTabId !== undefined && tab.openerTabId !== createdTabId) {
-          prevTab = await chrome.tabs.get(tab.openerTabId).catch(() => undefined);
-        }
-        if (
-          !prevTab ||
-          prevTab.windowId !== winId ||
-          !isReturnableContentUrl(prevTab.url ?? prevTab.pendingUrl)
-        ) {
-          const allTabs = await chrome.tabs.query({ windowId: winId }).catch(() => []);
-          prevTab =
-            allTabs
-              .filter(
-                (t) =>
-                  t.id !== undefined &&
-                  t.id !== createdTabId &&
-                  isReturnableContentUrl(t.url ?? t.pendingUrl),
-              )
-              .sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0))[0] ?? prevTab;
-        }
-        const prevUrl = prevTab?.url ?? prevTab?.pendingUrl;
-        if (!prevTab?.id || !prevUrl || !canPopupCommandBarOnUrl(prevUrl)) {
-          transientNewTabIds.delete(createdTabId);
-          const targetUrl = buildCommandBarTabUrl(prevTab?.id, createdTabId);
-          await chrome.tabs
-            .create({ windowId: winId, url: targetUrl, active: true })
-            .then(() => chrome.tabs.remove(createdTabId).catch(() => undefined))
-            .catch(() =>
-              chrome.tabs.update(createdTabId, { url: targetUrl }).catch(() => undefined),
-            );
-          return;
-        }
-        const prevId = prevTab.id;
-        lastContentTabByWindow.set(winId, { tabId: prevId, url: prevUrl });
-        void chrome.tabs.update(prevId, { active: true }).catch(() => undefined);
-        void chrome.tabs.remove(createdTabId).catch(() => undefined);
-        void chrome.tabs.sendMessage(prevId, { arclineCommandBar: 'open' }).catch(() => {
-          void chrome.tabs
-            .create({
-              windowId: winId,
-              url: chrome.runtime.getURL('empty-space.html?commandBar=1'),
-              active: true,
-            })
-            .catch(() => undefined);
-        });
-      } catch {
-        transientNewTabIds.delete(createdTabId);
-      }
-    })();
+    // Cold-start fallback when the Service Worker just woke up or Brave omitted openerTabId
+    handleNativeNewTabSlow(tab, createdTabId).catch(() => transientNewTabIds.delete(createdTabId));
     return;
   }
   if (tab.id !== undefined) {
