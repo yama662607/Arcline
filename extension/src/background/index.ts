@@ -1,4 +1,5 @@
 import { debugWarn, initDebugLogging } from '../core/debug-log';
+import { routeNewTabCommandBar } from '../core/new-tab-routing';
 import { isOverlayCapableUrl, OverlayContinuityTracker } from '../core/overlay-continuity';
 import { completeSettings } from '../core/settings';
 import {
@@ -534,6 +535,16 @@ async function handleNativeNewTabSlow(tab: chrome.tabs.Tab, createdTabId: number
     );
     return;
   }
+  const beforeId = lastActiveTabByWindow.get(winId) ?? tab.openerTabId;
+  if (beforeId !== undefined && beforeId !== createdTabId) {
+    const before = await chrome.tabs.get(beforeId).catch(() => undefined);
+    const beforeUrl = before?.url ?? before?.pendingUrl;
+    if (before && before.windowId === winId && beforeUrl && !canPopupCommandBarOnUrl(beforeUrl)) {
+      transientNewTabIds.delete(createdTabId);
+      await replaceWithCommandBarTab(winId, createdTabId, beforeId);
+      return;
+    }
+  }
   const prevTab = await findReturnableTab(winId, createdTabId, tab.openerTabId);
   const prevUrl = prevTab?.url ?? prevTab?.pendingUrl;
   if (!prevTab?.id || !prevUrl || !canPopupCommandBarOnUrl(prevUrl)) {
@@ -561,12 +572,22 @@ chrome.tabs.onCreated.addListener((tab) => {
       return;
     }
     const cachedPrev = lastContentTabByWindow.get(winId);
-    if (
-      cachedPrev &&
-      cachedPrev.tabId !== createdTabId &&
-      canPopupCommandBarOnUrl(cachedPrev.url)
-    ) {
-      popupCommandBarOver(winId, cachedPrev.tabId, createdTabId);
+    const route = routeNewTabCommandBar({
+      createdTabId,
+      previousActiveTabId: lastActiveTabByWindow.get(winId),
+      lastOverlayTab: cachedPrev && {
+        tabId: cachedPrev.tabId,
+        canPopup: canPopupCommandBarOnUrl(cachedPrev.url),
+      },
+    });
+    if (route.kind === 'popup') {
+      popupCommandBarOver(winId, route.tabId, createdTabId);
+      return;
+    }
+    if (route.kind === 'inPlace') {
+      // brave://, chrome:// etc. can't host the popup: open the Command Bar tab right here
+      // (Esc returns to that page) rather than jumping to another tab to show a popup.
+      void replaceWithCommandBarTab(winId, createdTabId, route.returnTabId);
       return;
     }
     // Cold-start fallback when the Service Worker just woke up or Brave omitted openerTabId
