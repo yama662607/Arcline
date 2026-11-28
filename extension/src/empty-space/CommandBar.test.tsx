@@ -1,0 +1,113 @@
+import { act, createRef } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { CommandBarTab } from '../core/command-bar';
+import { EMPTY_STATE } from '../core/derive';
+import { DEFAULT_SETTINGS } from '../core/settings';
+import { CommandBar } from './CommandBar';
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+const TABS: CommandBarTab[] = [
+  { id: 1, windowId: 1, title: 'Alpha docs', url: 'https://alpha.example/', active: true },
+  { id: 2, windowId: 1, title: 'Beta board', url: 'https://beta.example/' },
+];
+
+describe('CommandBar keyboard', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+  const onCancel = vi.fn();
+  const onExecute = vi.fn(async () => undefined);
+  const onNavigate = vi.fn(async () => undefined);
+
+  beforeEach(async () => {
+    Object.defineProperty(globalThis, 'chrome', {
+      configurable: true,
+      value: { history: { search: async () => [] } },
+    });
+    onCancel.mockClear();
+    onExecute.mockClear();
+    onNavigate.mockClear();
+    container = document.createElement('div');
+    document.body.append(container);
+    root = createRoot(container);
+    await act(async () => {
+      root.render(
+        <CommandBar
+          windowId={1}
+          state={EMPTY_STATE}
+          space={undefined}
+          settings={DEFAULT_SETTINGS}
+          openTabs={TABS}
+          archived={[]}
+          cardRef={createRef<HTMLElement>()}
+          onCancel={onCancel}
+          onExecute={onExecute}
+          onNavigate={onNavigate}
+        />,
+      );
+    });
+    // Initial history fetch resolves, then the card renders
+    await act(async () => {
+      await Promise.resolve();
+    });
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  const input = () => {
+    const el = container.querySelector<HTMLInputElement>('input[role="combobox"]');
+    if (!el) throw new Error('Command Bar input not rendered');
+    return el;
+  };
+  const press = async (key: string) => {
+    await act(async () => {
+      input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+    });
+  };
+  const type = async (text: string) => {
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+      setter?.call(input(), text);
+      input().dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+
+  it('Escape closes help first, then clears the query, and only then cancels', async () => {
+    await act(async () => {
+      container.querySelector<HTMLButtonElement>('[data-testid="command-bar-help-btn"]')?.click();
+    });
+    await type('beta');
+    expect(container.querySelector('[data-testid="command-bar-help-panel"]')).not.toBeNull();
+
+    await press('Escape');
+    expect(container.querySelector('[data-testid="command-bar-help-panel"]')).toBeNull();
+    expect(input().value).toBe('beta');
+    expect(onCancel).not.toHaveBeenCalled();
+
+    await press('Escape');
+    expect(input().value).toBe('');
+    expect(onCancel).not.toHaveBeenCalled();
+
+    await press('Escape');
+    expect(onCancel).toHaveBeenCalledTimes(1);
+  });
+
+  it('moves aria-activedescendant with the arrow keys and executes the highlighted row', async () => {
+    const first = input().getAttribute('aria-activedescendant');
+    expect(first).toBeTruthy();
+    expect(
+      container.querySelector(`#${CSS.escape(first ?? '')}`)?.getAttribute('aria-selected'),
+    ).toBe('true');
+
+    await press('ArrowDown');
+    const second = input().getAttribute('aria-activedescendant');
+    expect(second).not.toBe(first);
+
+    await press('Enter');
+    expect(onExecute.mock.calls.length + onNavigate.mock.calls.length).toBe(1);
+  });
+});
