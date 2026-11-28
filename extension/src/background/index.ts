@@ -181,7 +181,7 @@ async function bootstrap(recover: boolean): Promise<void> {
   await engine.reconcileAll({ recover });
   const tabs = await chrome.tabs.query({});
   const tabIds = tabs.map((t) => t.id).filter((id): id is number => id !== undefined);
-  await stampTabActivity(tabIds);
+  await engine.enqueue(() => stampTabActivity(tabIds));
   await chrome.alarms.create(AUTO_ARCHIVE_ALARM, { periodInMinutes: 30 });
   const settings = await storage.getSettings();
   cachedCommandBarOpenMode = settings.commandBarOpenMode;
@@ -192,9 +192,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'sync') {
     const smKeys = Object.keys(changes).filter((k) => k.startsWith(SPACE_META_SYNC_PREFIX));
     if (smKeys.length === 0) return;
-    void chrome.storage.local
-      .get(STORAGE_KEYS.spaceMeta)
-      .then((res) => {
+    // Read-modify-write of spaceMeta: serialize with Engine writes to avoid lost updates.
+    void engine
+      .enqueue(async () => {
+        const res = await chrome.storage.local.get(STORAGE_KEYS.spaceMeta);
         const current = {
           ...((res[STORAGE_KEYS.spaceMeta] as Record<string, unknown> | undefined) ?? {}),
         };
@@ -205,7 +206,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
           if (nextVal && typeof nextVal === 'object') current[name] = nextVal;
           else delete current[name];
         }
-        return chrome.storage.local.set({ [STORAGE_KEYS.spaceMeta]: current });
+        await chrome.storage.local.set({ [STORAGE_KEYS.spaceMeta]: current });
       })
       .catch(() => undefined);
     return;
@@ -550,7 +551,8 @@ chrome.tabs.onCreated.addListener((tab) => {
     return;
   }
   if (tab.id !== undefined) {
-    stampTabActivity([tab.id]).catch(() => undefined);
+    const createdId = tab.id;
+    engine.enqueue(() => stampTabActivity([createdId])).catch(() => undefined);
     updateActionHintForTab(tab.id, initialUrl);
   }
   engine.scheduleReconcile(tab.windowId);
