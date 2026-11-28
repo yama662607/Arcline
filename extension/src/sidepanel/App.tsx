@@ -30,34 +30,21 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { isNeutralHue } from '../core/colors';
-import { EMPTY_STATE, patchLiveTab } from '../core/derive';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import { matchFavoriteShortcut } from '../core/shortcut-keys';
 import { SpaceSwipeMachine, type SpaceSwipeSnapshot } from '../core/space-swipe';
 import { buildSpaceBackgroundCss, primaryHueFromTheme } from '../core/space-theme';
 import type {
-  ArchivedTab,
   Favorite,
   ImportedSidebar,
   LiveTab,
   PinnedFolder,
   PinnedNode,
   PinnedTab,
-  Settings,
-  SidebarState,
   Space,
   SpaceTheme,
 } from '../core/types';
-import {
-  getCurrentWindowId,
-  loadArchivedTabs,
-  loadSettings,
-  loadSidebarState,
-  saveSettings,
-  sendCommand,
-  subscribeToWindowUpdates,
-  toggleFolderOpen,
-} from './api';
+import { saveSettings, sendCommand, toggleFolderOpen } from './api';
 import { ArchiveFan } from './components/ArchiveFan';
 import { ContextMenu, type ContextMenuItem, type ContextMenuState } from './components/ContextMenu';
 import { Favicon } from './components/Favicon';
@@ -76,6 +63,8 @@ import {
   useRootSpaceHue,
   useSystemDark,
 } from '../shared/appearance';
+import { useSidebarData } from '../shared/use-sidebar-data';
+import { useScrollRestore } from './hooks/use-scroll-restore';
 
 interface QuickSearchHit {
   key: string;
@@ -124,8 +113,6 @@ function isInsideOverflowingHScroll(target: EventTarget | null): boolean {
   return scroller.scrollWidth > scroller.clientWidth + 2;
 }
 
-const SIDEBAR_SCROLL_STORAGE_KEY = 'arcline:sidebarScroll';
-
 function isRestrictedTabUrl(url?: string): boolean {
   if (!url) return false;
   if (/^https?:\/\//i.test(url)) {
@@ -141,10 +128,9 @@ type DialogState =
 
 export function App() {
   const t = useT();
-  const [windowId, setWindowId] = useState<number | null>(null);
-  const [state, setState] = useState<SidebarState>(EMPTY_STATE);
-  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
-  const [archivedTabs, setArchivedTabs] = useState<ArchivedTab[]>([]);
+  const { windowId, state, setState, settings, setSettings, archivedTabs, reload } = useSidebarData(
+    { reconcileOnMount: true },
+  );
   const [query, setQuery] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
   const [selectedHitIdx, setSelectedHitIdx] = useState(0);
@@ -181,9 +167,6 @@ export function App() {
   const searchInputRef = useRef<HTMLInputElement>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const spaceAnimTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const scrollSaveTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const scrollRestoringRef = useRef(false);
-  const lastUserScrollAtRef = useRef(0);
   const swipeMachineRef = useRef<SpaceSwipeMachine | null>(null);
 
   const isOverlay = useMemo(
@@ -255,115 +238,18 @@ export function App() {
     return () => {
       if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
       if (spaceAnimTimerRef.current) clearTimeout(spaceAnimTimerRef.current);
-      if (scrollSaveTimerRef.current) clearTimeout(scrollSaveTimerRef.current);
     };
   }, []);
 
   const scrollKey =
     windowId !== null && state.activeSpaceId ? `${windowId}:${state.activeSpaceId}` : null;
 
-  const persistScrollTop = useCallback((key: string, top: number) => {
-    if (typeof chrome === 'undefined' || !chrome.storage?.session) return;
-    const clamped = Math.max(0, Math.round(top));
-    void chrome.storage.session
-      .get(SIDEBAR_SCROLL_STORAGE_KEY)
-      .then((res) => {
-        const current =
-          (res[SIDEBAR_SCROLL_STORAGE_KEY] as Record<string, number> | undefined) ?? {};
-        if (current[key] === clamped) return;
-        return chrome.storage.session.set({
-          [SIDEBAR_SCROLL_STORAGE_KEY]: { ...current, [key]: clamped },
-        });
-      })
-      .catch(() => undefined);
-  }, []);
-
-  const applyRestoredScrollTop = useCallback((top: number) => {
-    const el = mainScrollRef.current;
-    if (!el) return;
-    const clamped = Math.max(0, Math.round(top));
-    if (Math.abs(el.scrollTop - clamped) <= 1) return;
-    scrollRestoringRef.current = true;
-    el.scrollTop = clamped;
-    requestAnimationFrame(() => {
-      if (mainScrollRef.current && Math.abs(mainScrollRef.current.scrollTop - clamped) > 1) {
-        mainScrollRef.current.scrollTop = clamped;
-      }
-      scrollRestoringRef.current = false;
-    });
-  }, []);
-
-  const flushScrollTop = useCallback(() => {
-    if (!scrollKey || !mainScrollRef.current || query.trim()) return;
-    if (scrollSaveTimerRef.current) {
-      clearTimeout(scrollSaveTimerRef.current);
-      scrollSaveTimerRef.current = undefined;
-    }
-    persistScrollTop(scrollKey, mainScrollRef.current.scrollTop);
-  }, [persistScrollTop, query, scrollKey]);
-
-  const handleMainScroll = useCallback(() => {
-    if (scrollRestoringRef.current || !scrollKey || !mainScrollRef.current || query.trim()) return;
-    lastUserScrollAtRef.current = Date.now();
-    const top = mainScrollRef.current.scrollTop;
-    if (scrollSaveTimerRef.current) clearTimeout(scrollSaveTimerRef.current);
-    scrollSaveTimerRef.current = setTimeout(() => {
-      scrollSaveTimerRef.current = undefined;
-      persistScrollTop(scrollKey, top);
-    }, 60);
-  }, [persistScrollTop, query, scrollKey]);
-
-  // Restore saved scroll position per (windowId, spaceId) on mount, space switch, and tab return
-  useEffect(() => {
-    if (!scrollKey || state.spaces.length === 0 || query.trim()) return;
-    if (typeof chrome === 'undefined' || !chrome.storage?.session) return;
-    let active = true;
-    const restoreFromSession = () => {
-      void chrome.storage.session
-        .get(SIDEBAR_SCROLL_STORAGE_KEY)
-        .then((res) => {
-          if (!active) return;
-          const map = res[SIDEBAR_SCROLL_STORAGE_KEY] as Record<string, number> | undefined;
-          const saved = map?.[scrollKey];
-          if (typeof saved === 'number' && Number.isFinite(saved)) {
-            applyRestoredScrollTop(saved);
-          }
-        })
-        .catch(() => undefined);
-    };
-
-    restoreFromSession();
-
-    const onVisibilityChange = () => {
-      if (document.visibilityState === 'visible') {
-        restoreFromSession();
-      } else {
-        flushScrollTop();
-      }
-    };
-    const onStorageChange = (
-      changes: Record<string, chrome.storage.StorageChange>,
-      areaName: string,
-    ) => {
-      if (areaName !== 'session' || !(SIDEBAR_SCROLL_STORAGE_KEY in changes)) return;
-      if (Date.now() - lastUserScrollAtRef.current < 150) return;
-      const map = changes[SIDEBAR_SCROLL_STORAGE_KEY]?.newValue as
-        | Record<string, number>
-        | undefined;
-      const nextTop = map?.[scrollKey];
-      if (typeof nextTop === 'number' && Number.isFinite(nextTop)) {
-        applyRestoredScrollTop(nextTop);
-      }
-    };
-
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    chrome.storage.onChanged?.addListener(onStorageChange);
-    return () => {
-      active = false;
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-      chrome.storage.onChanged?.removeListener(onStorageChange);
-    };
-  }, [applyRestoredScrollTop, flushScrollTop, query, scrollKey, state.spaces.length]);
+  const { handleMainScroll, flushScrollTop } = useScrollRestore({
+    scrollRef: mainScrollRef,
+    scrollKey,
+    paused: Boolean(query.trim()),
+    ready: state.spaces.length > 0,
+  });
 
   // Sync sidebar width CSS token with host overlay metrics
   useEffect(() => {
@@ -431,47 +317,6 @@ export function App() {
     };
   }, [isOverlay]);
 
-  const reload = useCallback(async (winId: number) => {
-    try {
-      const next = await loadSidebarState(winId);
-      setState(next);
-    } catch (error) {
-      console.warn('[Arcline] loadSidebarState failed', error);
-    }
-  }, []);
-
-  useEffect(() => {
-    let cleanup: (() => void) | undefined;
-    let active = true;
-
-    (async () => {
-      const [winId, loadedSettings, loadedArchive] = await Promise.all([
-        getCurrentWindowId(),
-        loadSettings(),
-        loadArchivedTabs(),
-      ]);
-      if (!active) return;
-      setWindowId(winId);
-      setSettings(loadedSettings);
-      setArchivedTabs(loadedArchive);
-      await sendCommand({ type: 'reconcile', windowId: winId, recover: true }).catch(
-        () => undefined,
-      );
-      await reload(winId);
-      cleanup = subscribeToWindowUpdates(winId, {
-        onReload: () => void reload(winId),
-        onTabPatch: (tabId, patch) => setState((prev) => patchLiveTab(prev, tabId, patch)),
-        onSettingsChange: () => void loadSettings().then(setSettings),
-        onArchiveChange: () => void loadArchivedTabs().then(setArchivedTabs),
-      });
-    })();
-
-    return () => {
-      active = false;
-      cleanup?.();
-    };
-  }, [reload]);
-
   const activeSpaceIndex = useMemo(() => {
     const idx = state.spaces.findIndex((s) => s.id === state.activeSpaceId);
     return Math.max(idx, 0);
@@ -516,7 +361,7 @@ export function App() {
   const runCmd = useCallback(
     async <T = unknown>(cmd: Parameters<typeof sendCommand>[0]): Promise<T> => {
       const result = await sendCommand<T>(cmd);
-      if (windowId !== null) await reload(windowId);
+      await reload();
       return result;
     },
     [windowId, reload],
