@@ -102,3 +102,77 @@ test('generated bridge launcher boots under minimal launchd PATH (/usr/bin:/bin)
   child.kill();
   fs.rmSync(tmpDir, { recursive: true, force: true });
 });
+
+async function withFakeBridge(onRequest, fn) {
+  const net = await import('node:net');
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arcline-fake-bridge-'));
+  const socketPath = path.join(tmpDir, 'bridge.sock');
+  const prevEnv = process.env.ARCLINE_BRIDGE_SOCKET;
+  process.env.ARCLINE_BRIDGE_SOCKET = socketPath;
+  const received = [];
+  const server = net.createServer((socket) => {
+    let buf = '';
+    socket.setEncoding('utf8');
+    socket.on('data', (chunk) => {
+      buf += chunk;
+      const nl = buf.indexOf('\n');
+      if (nl < 0) return;
+      const req = JSON.parse(buf.slice(0, nl));
+      received.push(req.method);
+      onRequest(req, socket);
+    });
+  });
+  await new Promise((resolve) => server.listen(socketPath, resolve));
+  try {
+    await fn(received);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    if (prevEnv === undefined) delete process.env.ARCLINE_BRIDGE_SOCKET;
+    else process.env.ARCLINE_BRIDGE_SOCKET = prevEnv;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+test('write methods are never re-sent after the bridge drops a request mid-flight', async () => {
+  // Simulates the extension applying the write and the port closing before the response arrives.
+  await withFakeBridge(
+    (_req, socket) => socket.end(),
+    async (received) => {
+      await assert.rejects(callBridge('pin.add', { space: 'Main', url: 'https://example.com' }), (err) => {
+        assert.equal(err.code, 'BRIDGE_CLOSED');
+        assert.match(err.message, /may or may not have been applied/);
+        return true;
+      });
+      assert.deepEqual(received, ['pin.add']);
+    },
+  );
+});
+
+test('read-only methods are retried after a transient bridge drop', async () => {
+  let calls = 0;
+  await withFakeBridge(
+    (req, socket) => {
+      calls += 1;
+      if (calls < 3) {
+        socket.end();
+        return;
+      }
+      socket.end(`${JSON.stringify({ id: req.id, ok: true, data: [{ id: 's1' }] })}\n`);
+    },
+    async (received) => {
+      const res = await callBridge('spaces.list');
+      assert.deepEqual(res, [{ id: 's1' }]);
+      assert.deepEqual(received, ['spaces.list', 'spaces.list', 'spaces.list']);
+    },
+  );
+});
+
+test('a successful void response resolves to null without re-sending', async () => {
+  await withFakeBridge(
+    (req, socket) => socket.end(`${JSON.stringify({ id: req.id, ok: true })}\n`),
+    async (received) => {
+      assert.equal(await callBridge('pin.delete', { id: '42' }), null);
+      assert.deepEqual(received, ['pin.delete']);
+    },
+  );
+});
