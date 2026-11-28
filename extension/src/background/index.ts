@@ -178,8 +178,8 @@ function updateActionHintForTab(tabId: number, url?: string): void {
     .setTitle({
       tabId,
       title: capable
-        ? 'Open Arcline Side Panel (⌃⇧B / Alt+Shift+B)'
-        : 'Arcline — Press ⌃⇧B (Alt+Shift+B) or click to open Side Panel on internal pages',
+        ? 'Open Arcline Side Panel (⌃G / Alt+Shift+B)'
+        : 'Arcline — Press ⌃G (Alt+Shift+B) or click to open Side Panel on internal pages',
     })
     .catch(debugWarn('index: action.setTitle'));
 }
@@ -620,7 +620,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
         isAutoFallback,
       );
       // Only auto-close the native Side Panel if it was opened as a temporary auto-fallback for a
-      // restricted page — when the user docked it with Ctrl+Shift+B / Dock button, keep it open!
+      // restricted page — when the user docked it with the toggle shortcut / Dock button, keep it open!
       if (shouldCloseNativeSidePanel && nativeSidePanelMode === 'auto-fallback') {
         autoFallbackRequestedUntil = 0;
         void closeNativeSidePanel().then(() => {

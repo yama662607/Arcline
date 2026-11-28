@@ -69,7 +69,7 @@
     "toggle-sidebar": {
       "suggested_key": {
         "default": "Alt+Shift+B",
-        "mac": "MacCtrl+Shift+B"
+        "mac": "MacCtrl+G"
       },
       "description": "__MSG_cmdToggleSidebar__"
     },

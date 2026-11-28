@@ -1,4 +1,15 @@
-import { Check, ExternalLink, Keyboard, Pencil, Plus, Search, Star, Trash2, X } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  ExternalLink,
+  Keyboard,
+  Pencil,
+  Plus,
+  Search,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { SITE_SEARCHES } from '../../core/command-bar';
 import type { MessageKey } from '../../core/i18n';
@@ -17,10 +28,12 @@ import type {
 } from '../../core/types';
 import {
   BRAVE_EXT_SHORTCUTS_URL,
-  BRAVE_SHORTCUTS_URL,
   detectBrave,
+  guideUrl,
+  newTabKeys,
   openBrowserPage,
   SHORTCUTS_URL,
+  shortcutToKeys,
 } from '../../onboarding/platform';
 import { useT } from '../i18n';
 import { Favicon } from './Favicon';
@@ -58,6 +71,38 @@ const CUSTOM_ACTION_ROWS: ReadonlyArray<{
   },
 ];
 
+/** Fixed controls that can't be rebound, so they never duplicate the list above. */
+const OTHER_CONTROLS: ReadonlyArray<{ label: MessageKey; keys: (mac: boolean) => string[] }> = [
+  { label: 'settings.shortcuts.swipe', keys: () => ['settings.shortcuts.swipeKey'] },
+  { label: 'settings.shortcuts.search', keys: (mac) => (mac ? ['⌘', 'K'] : ['Ctrl', 'K']) },
+  { label: 'settings.shortcuts.escape', keys: () => ['Esc'] },
+];
+
+function KeyCombo({ keys }: { keys: string[] }) {
+  return (
+    <span className="flex shrink-0 items-center gap-1" role="img" aria-label={keys.join(' + ')}>
+      {keys.map((k, i) => (
+        <kbd
+          key={`${k}-${i}`}
+          className="rounded-md border px-1.5 py-0.5 font-mono text-[11px]"
+          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-surface)' }}
+        >
+          {k}
+        </kbd>
+      ))}
+    </span>
+  );
+}
+
+function openGuide(section: string) {
+  const url = guideUrl(section);
+  try {
+    void chrome.tabs.create({ url });
+  } catch {
+    window.open(url, '_blank', 'noopener');
+  }
+}
+
 interface ShortcutSettingsPanelProps {
   settings: Settings;
   favorites: readonly Favorite[];
@@ -85,7 +130,8 @@ export function ShortcutSettingsPanel({
     void detectBrave().then((b) => {
       if (active) setIsBrave(b);
     });
-    if (typeof chrome !== 'undefined' && chrome.commands?.getAll) {
+    const loadCommands = () => {
+      if (typeof chrome === 'undefined' || !chrome.commands?.getAll) return;
       void chrome.commands
         .getAll()
         .then((list) => {
@@ -97,9 +143,13 @@ export function ShortcutSettingsPanel({
           setBrowserCommands(map);
         })
         .catch(() => undefined);
-    }
+    };
+    loadCommands();
+    // Pick up changes made in the browser's shortcut page as soon as the user comes back.
+    window.addEventListener('focus', loadCommands);
     return () => {
       active = false;
+      window.removeEventListener('focus', loadCommands);
     };
   }, []);
 
@@ -249,7 +299,7 @@ export function ShortcutSettingsPanel({
 
   return (
     <div className="flex flex-col gap-3">
-      {/* Editable In-App Arcline Shortcuts + Live Browser Shortcuts */}
+      {/* 1. The shortcuts that work everywhere: the browser's own bindings, read live */}
       <section
         className="arcline-settings-card flex flex-col gap-2.5"
         data-testid="custom-shortcuts-section"
@@ -257,102 +307,158 @@ export function ShortcutSettingsPanel({
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             <Keyboard size={13} style={{ color: 'var(--accent)' }} aria-hidden="true" />
-            <div className="text-[12.5px] font-semibold">{t('settings.shortcuts.customTitle')}</div>
+            <div className="text-[12.5px] font-semibold">{t('settings.shortcuts.keysTitle')}</div>
           </div>
-          <div className="flex items-center gap-1.5">
-            {isBrave && (
-              <button
-                type="button"
-                onClick={() => void openBrowserPage(BRAVE_SHORTCUTS_URL)}
-                className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-medium transition-colors hover:bg-[var(--bg-hover)]"
-                style={{ borderColor: 'var(--border-subtle)' }}
-              >
-                <ExternalLink size={11} aria-hidden="true" />
-                <span>{t('settings.shortcuts.openBraveShortcuts')}</span>
-              </button>
-            )}
-            <button
-              type="button"
-              data-testid="open-browser-shortcuts-btn"
-              onClick={() =>
-                void openBrowserPage(isBrave ? BRAVE_EXT_SHORTCUTS_URL : SHORTCUTS_URL)
-              }
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-medium transition-colors hover:bg-[var(--bg-hover)]"
-              style={{ borderColor: 'var(--border-subtle)' }}
-            >
-              <ExternalLink size={11} aria-hidden="true" />
-              <span>{t('settings.shortcuts.openBrowserShortcuts')}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            data-testid="open-browser-shortcuts-btn"
+            onClick={() => void openBrowserPage(isBrave ? BRAVE_EXT_SHORTCUTS_URL : SHORTCUTS_URL)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-[10.5px] font-medium transition-colors hover:bg-[var(--bg-hover)]"
+            style={{ borderColor: 'var(--border-subtle)' }}
+          >
+            <ExternalLink size={11} aria-hidden="true" />
+            <span>{t('settings.shortcuts.change')}</span>
+          </button>
         </div>
         <p className="m-0 text-[11px] leading-[1.5]" style={{ color: 'var(--text-muted)' }}>
-          {t('settings.shortcuts.customHint')}
+          {t('settings.shortcuts.keysHint')}
         </p>
 
-        <div className="flex flex-col gap-1.5">
+        <div
+          className="flex flex-col divide-y divide-[var(--border-subtle)] rounded-lg border"
+          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}
+        >
           {CUSTOM_ACTION_ROWS.map((row) => {
-            const customCombo = settings.customShortcuts?.[row.action];
-            const browserKey = browserCommands[row.commandName];
-            const isRecording = recordingAction === row.action;
+            const keys = shortcutToKeys(browserCommands[row.commandName] ?? '');
+            // ⌘T always reaches the Command Bar through the New Tab page, even unassigned.
+            const viaNewTab = row.commandName === 'open-command-bar' && keys.length === 0;
+            const shown = viaNewTab ? newTabKeys(IS_MAC) : keys;
             return (
               <div
                 key={row.action}
-                className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5"
-                style={{
-                  borderColor: 'var(--border-subtle)',
-                  backgroundColor: 'var(--bg-canvas)',
-                }}
+                className="flex items-center justify-between gap-3 px-2.5 py-2"
+                data-testid={`browser-shortcut-${row.action}`}
               >
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0">
                   <div className="truncate text-[12px] font-medium">{t(row.labelKey)}</div>
-                  {browserKey && (
-                    <div className="text-[10px]" style={{ color: 'var(--text-muted)' }}>
-                      Browser: <kbd className="font-mono">{browserKey}</kbd>
-                    </div>
-                  )}
-                </div>
-                <div className="flex items-center gap-1">
-                  <button
-                    type="button"
-                    data-testid={`custom-shortcut-${row.action}`}
-                    onClick={() => setRecordingAction(isRecording ? null : row.action)}
-                    onBlur={() => {
-                      if (isRecording) setRecordingAction(null);
-                    }}
-                    onKeyDown={(e) => {
-                      if (isRecording) handleRecordActionKeyDown(row.action, e);
-                    }}
-                    className="h-7 min-w-[88px] cursor-pointer rounded-md border px-2 font-mono text-[11px] transition-colors outline-none"
-                    style={{
-                      borderColor: isRecording ? 'var(--accent)' : 'var(--border-subtle)',
-                      backgroundColor: isRecording
-                        ? 'color-mix(in oklch, var(--accent) 14%, var(--bg-surface))'
-                        : 'var(--bg-surface)',
-                      color:
-                        isRecording || customCombo ? 'var(--text-primary)' : 'var(--text-muted)',
-                    }}
-                  >
-                    {isRecording
-                      ? t('settings.favShortcuts.recording')
-                      : customCombo
-                        ? formatShortcutCombo(customCombo, IS_MAC)
-                        : t('settings.favShortcuts.keyPlaceholder')}
-                  </button>
-                  {customCombo && !isRecording && (
+                  {viaNewTab && (
                     <button
                       type="button"
-                      onClick={() => updateCustomShortcut(row.action, '')}
-                      aria-label={`Clear ${row.action}`}
-                      className="flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--bg-hover)]"
+                      onClick={() => openGuide('flicker')}
+                      className="cursor-pointer border-0 bg-transparent p-0 text-[10.5px] underline underline-offset-2"
                       style={{ color: 'var(--text-muted)' }}
                     >
-                      <X size={11} />
+                      {t('settings.shortcuts.viaNewTab')}
                     </button>
                   )}
                 </div>
+                {shown.length > 0 ? (
+                  <KeyCombo keys={shown} />
+                ) : (
+                  <span className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    {t('settings.shortcuts.notSet')}
+                  </span>
+                )}
               </div>
             );
           })}
+        </div>
+
+        {/* Advanced: extra keys the page-level overlay listens for (web pages only) */}
+        <details className="group">
+          <summary
+            className="flex cursor-pointer list-none items-center justify-between gap-2 text-[11.5px] font-medium [&::-webkit-details-marker]:hidden"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            <span>{t('settings.shortcuts.extraTitle')}</span>
+            <ChevronDown
+              size={13}
+              className="transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+          <div className="flex flex-col gap-1.5 pt-2">
+            <p className="m-0 text-[11px] leading-[1.5]" style={{ color: 'var(--text-muted)' }}>
+              {t('settings.shortcuts.extraHint')}
+            </p>
+            {CUSTOM_ACTION_ROWS.map((row) => {
+              const customCombo = settings.customShortcuts?.[row.action];
+              const isRecording = recordingAction === row.action;
+              return (
+                <div
+                  key={row.action}
+                  className="flex items-center gap-2 rounded-lg border px-2.5 py-1.5"
+                  style={{
+                    borderColor: 'var(--border-subtle)',
+                    backgroundColor: 'var(--bg-canvas)',
+                  }}
+                >
+                  <div className="min-w-0 flex-1 truncate text-[12px] font-medium">
+                    {t(row.labelKey)}
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <button
+                      type="button"
+                      data-testid={`custom-shortcut-${row.action}`}
+                      onClick={() => setRecordingAction(isRecording ? null : row.action)}
+                      onBlur={() => {
+                        if (isRecording) setRecordingAction(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (isRecording) handleRecordActionKeyDown(row.action, e);
+                      }}
+                      className="h-7 min-w-[88px] cursor-pointer rounded-md border px-2 font-mono text-[11px] transition-colors outline-none"
+                      style={{
+                        borderColor: isRecording ? 'var(--accent)' : 'var(--border-subtle)',
+                        backgroundColor: isRecording
+                          ? 'color-mix(in oklch, var(--accent) 14%, var(--bg-surface))'
+                          : 'var(--bg-surface)',
+                        color:
+                          isRecording || customCombo ? 'var(--text-primary)' : 'var(--text-muted)',
+                      }}
+                    >
+                      {isRecording
+                        ? t('settings.favShortcuts.recording')
+                        : customCombo
+                          ? formatShortcutCombo(customCombo, IS_MAC)
+                          : t('settings.favShortcuts.keyPlaceholder')}
+                    </button>
+                    {customCombo && !isRecording && (
+                      <button
+                        type="button"
+                        onClick={() => updateCustomShortcut(row.action, '')}
+                        aria-label={`Clear ${row.action}`}
+                        className="flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--bg-hover)]"
+                        style={{ color: 'var(--text-muted)' }}
+                      >
+                        <X size={11} />
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </details>
+      </section>
+
+      {/* 2. Controls that aren't shortcuts you can rebind (no duplicates of the list above) */}
+      <section className="arcline-settings-card flex flex-col gap-2" data-testid="other-controls">
+        <div className="text-[12.5px] font-semibold">{t('settings.shortcuts.otherTitle')}</div>
+        <div
+          className="flex flex-col divide-y divide-[var(--border-subtle)] rounded-lg border"
+          style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}
+        >
+          {OTHER_CONTROLS.map((item) => (
+            <div key={item.label} className="flex items-center justify-between gap-3 px-2.5 py-2">
+              <div className="min-w-0 text-[12px] font-medium">{t(item.label)}</div>
+              <KeyCombo
+                keys={item
+                  .keys(IS_MAC)
+                  .map((k) => (k.startsWith('settings.') ? t(k as MessageKey) : k))}
+              />
+            </div>
+          ))}
         </div>
       </section>
 

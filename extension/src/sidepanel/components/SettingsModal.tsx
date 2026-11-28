@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArcImportError, filterImportedSidebar, parseArcSidebar } from '../../core/arc-import';
-import { LANGUAGE_OPTIONS, type MessageKey, type Translator } from '../../core/i18n';
+import { LANGUAGE_OPTIONS, type Translator } from '../../core/i18n';
 import type {
   ArchivedTab,
   AutoArchiveHours,
@@ -93,39 +93,14 @@ function ToggleSwitch({
   );
 }
 
-const SHORTCUT_ITEMS: ReadonlyArray<{
-  id: string;
-  keys: ReadonlyArray<string | MessageKey>;
-  label: MessageKey;
-  note?: MessageKey;
-}> = [
-  {
-    id: 'toggle',
-    keys: ['⌃', 'B'],
-    label: 'settings.shortcuts.toggleSidebar',
-    note: 'settings.shortcuts.toggleSidebarNote',
-  },
-  {
-    id: 'space',
-    keys: ['⌃', '← / →'],
-    label: 'settings.shortcuts.switchSpace',
-    note: 'settings.shortcuts.switchSpaceNote',
-  },
-  { id: 'swipe', keys: ['settings.shortcuts.swipeKey'], label: 'settings.shortcuts.swipe' },
-  {
-    id: 'pin',
-    keys: ['⌃', 'D'],
-    label: 'settings.shortcuts.pin',
-    note: 'settings.shortcuts.pinNote',
-  },
-  {
-    id: 'search',
-    keys: ['⌘', 'K'],
-    label: 'settings.shortcuts.search',
-    note: 'settings.shortcuts.searchNote',
-  },
-  { id: 'escape', keys: ['Esc'], label: 'settings.shortcuts.escape' },
-];
+/** Read from the manifest so the label never drifts from the released version. */
+const EXTENSION_VERSION = (() => {
+  try {
+    return chrome.runtime.getManifest().version;
+  } catch {
+    return '';
+  }
+})();
 
 export function SettingsModal({
   open,
@@ -328,6 +303,16 @@ export function SettingsModal({
     onUpdateSettings({ ...settings, language: next });
   };
 
+  const openGuide = () => {
+    const url = chrome.runtime.getURL('guide.html');
+    try {
+      void chrome.tabs.create({ url });
+    } catch {
+      window.open(url, '_blank', 'noopener');
+    }
+    dialogRef.current?.close();
+  };
+
   const openStartGuide = () => {
     const url = chrome.runtime.getURL('onboarding.html');
     try {
@@ -408,7 +393,7 @@ export function SettingsModal({
             <div className="min-w-0">
               <div className="text-[13px] font-semibold leading-tight">Arcline</div>
               <div className="text-[10.5px] leading-tight" style={{ color: 'var(--text-muted)' }}>
-                v1.0.0
+                v{EXTENSION_VERSION}
               </div>
             </div>
           </div>
@@ -561,6 +546,24 @@ export function SettingsModal({
                       </button>
                     ))}
                   </fieldset>
+                </div>
+
+                <div className="arcline-settings-card flex items-center justify-between gap-3">
+                  <div>
+                    <div className="font-medium">{t('settings.guide.label')}</div>
+                    <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      {t('settings.guide.description')}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    data-testid="open-guide"
+                    onClick={openGuide}
+                    className="shrink-0 rounded-lg border px-3 py-1.5 text-[12px] font-medium transition-colors hover:bg-[var(--bg-hover)] cursor-pointer"
+                    style={{ borderColor: 'var(--border-subtle)' }}
+                  >
+                    {t('settings.guide.open')}
+                  </button>
                 </div>
 
                 <div className="arcline-settings-card flex items-center justify-between gap-3">
@@ -946,7 +949,7 @@ export function SettingsModal({
                       {t('settings.brave.step3Pre')}
                       <code>brave://</code>
                       {t('settings.brave.step3Mid')}
-                      <code>⌃⇧B</code> {t('settings.brave.step3Post')}
+                      <code>⌃G</code> {t('settings.brave.step3Post')}
                     </li>
                   </ol>
                 </div>
@@ -1193,37 +1196,6 @@ export function SettingsModal({
                   favorites={sidebarState.favorites}
                   onUpdateSettings={onUpdateSettings}
                 />
-                <div className="arcline-settings-card flex flex-col divide-y divide-[var(--border-subtle)] p-0">
-                  {SHORTCUT_ITEMS.map((item) => (
-                    <div
-                      key={item.id}
-                      className="flex items-center justify-between gap-3 px-3.5 py-2.5"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-[12.5px] font-medium">{t(item.label)}</div>
-                        {item.note && (
-                          <div className="text-[10.5px]" style={{ color: 'var(--text-muted)' }}>
-                            {t(item.note)}
-                          </div>
-                        )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {item.keys.map((k) => (
-                          <kbd
-                            key={k}
-                            className="rounded-md border px-1.5 py-0.5 font-mono text-[11px]"
-                            style={{
-                              borderColor: 'var(--border-subtle)',
-                              backgroundColor: 'var(--bg-surface)',
-                            }}
-                          >
-                            {k.startsWith('settings.') ? t(k as MessageKey) : k}
-                          </kbd>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
               </div>
             )}
           </div>
