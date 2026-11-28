@@ -72,6 +72,10 @@ describe('OverlayContinuityTracker', () => {
     tracker.reportOverlayState(1, true, 'open');
 
     expect(isOverlayCapableUrl('brave://extensions')).toBe(false);
+    // The Start Guide and Guide pages bundle the overlay, so ⌘T stays on them
+    expect(isOverlayCapableUrl('chrome-extension://abc/onboarding.html')).toBe(true);
+    expect(isOverlayCapableUrl('chrome-extension://abc/guide.html#tools')).toBe(true);
+    expect(isOverlayCapableUrl('chrome-extension://abc/sidepanel.html')).toBe(false);
     expect(tracker.onTabActivated(1, 'brave://extensions', false)).toEqual({
       shouldOpenOverlay: false,
       shouldCloseNativeSidePanel: false,
