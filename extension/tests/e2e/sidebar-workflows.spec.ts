@@ -421,4 +421,73 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
       )
       .toContain('/page/cmd-t-host');
   });
+
+  test('Start page modes: New Tab switch lands on the chosen tab; canvas Esc only hides the bar', async ({
+    arcline,
+  }) => {
+    const origin = await arcline.context.newPage();
+    await origin.goto(`${arcline.serverUrl}/page/origin`);
+    const target = await arcline.context.newPage();
+    await target.goto(`${arcline.serverUrl}/page/target`);
+    const activeUrl = () =>
+      arcline.worker.evaluate(async () => {
+        const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        return t?.url ?? '';
+      });
+
+    // 1. New Tab mode from the origin tab, pick another open tab: must land there, not on origin
+    await arcline.worker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      const o = tabs.find((t) => t.url?.includes('/page/origin'));
+      if (o?.id !== undefined) await chrome.tabs.update(o.id, { active: true });
+    });
+    await origin.bringToFront();
+    await arcline.setSettings({ commandBarOpenMode: 'newtab' });
+    await origin.waitForTimeout(80);
+    const tabsBefore = await arcline.worker.evaluate(async () => (await chrome.tabs.query({})).length);
+    await arcline.worker.evaluate(async () => {
+      await chrome.tabs.create({ active: true });
+    });
+    await expect.poll(activeUrl).toContain('/empty-space.html?commandBar=1');
+    const newTabPage = arcline.context
+      .pages()
+      .find((p) => p.url().includes('/empty-space.html?commandBar=1'));
+    if (!newTabPage) throw new Error('New Tab Command Bar page missing');
+    await expect(newTabPage.locator('[data-start-page-mode="newtab"]')).toBeVisible();
+    const input = newTabPage.getByRole('textbox', { name: 'Arcline コマンドバー' });
+    await input.fill('Arcline Page TARGET');
+    const targetRow = newTabPage.locator('button[data-command-item-kind="tab"]', {
+      hasText: 'TARGET',
+    });
+    await expect(targetRow).toBeVisible();
+    await targetRow.click();
+    await expect.poll(activeUrl).toContain('/page/target');
+    await expect
+      .poll(async () => arcline.worker.evaluate(async () => (await chrome.tabs.query({})).length))
+      .toBe(tabsBefore);
+
+    // 2. Space empty canvas: bar starts hidden, opens on request, Esc hides it and keeps the page
+    const spaceId = await arcline.worker.evaluate(async () => {
+      const rootRes = await chrome.storage.local.get('arcline:root');
+      const root = rootRes['arcline:root'] as { rootId?: string; favoritesId?: string } | undefined;
+      if (!root?.rootId) return '';
+      const children = await chrome.bookmarks.getChildren(root.rootId);
+      return children.find((c) => c.url === undefined && c.id !== root.favoritesId)?.id ?? '';
+    });
+    expect(spaceId).not.toBe('');
+    const canvas = await arcline.context.newPage();
+    const canvasUrl = `chrome-extension://${arcline.extensionId}/empty-space.html?spaceId=${spaceId}`;
+    await canvas.goto(canvasUrl);
+    const shell = canvas.locator('[data-start-page-mode="canvas"]');
+    await expect(shell).toHaveAttribute('data-arcline-command-bar', 'false');
+    await canvas.evaluate(() =>
+      window.dispatchEvent(new CustomEvent('arcline:empty-space-command-bar', { detail: 'open' })),
+    );
+    const canvasInput = canvas.getByRole('textbox', { name: 'Arcline コマンドバー' });
+    await expect(canvasInput).toBeFocused();
+    await canvasInput.press('Escape');
+    await expect(shell).toHaveAttribute('data-arcline-command-bar', 'false');
+    expect(canvas.url()).toBe(canvasUrl);
+    expect(canvas.isClosed()).toBe(false);
+  });
 });
