@@ -56,6 +56,52 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
     await expect(sidebarFrame.locator('.arcline-shell')).toBeVisible({ timeout: 5000 });
   });
 
+  test('Ctrl+Tab MRU order survives a Service Worker restart', async ({ arcline }) => {
+    await arcline.setSettings({ ctrlTabSwitcher: true });
+    const pages = new Map<string, import('@playwright/test').Page>();
+    for (const name of ['alpha', 'beta', 'gamma']) {
+      const p = await arcline.context.newPage();
+      await p.goto(`${arcline.serverUrl}/page/${name}`);
+      pages.set(name, p);
+    }
+    const tabIdOf = async (name: string) =>
+      arcline.worker.evaluate(async (n) => {
+        const tabs = await chrome.tabs.query({});
+        return tabs.find((t) => t.url?.includes(`/page/${n}`))?.id ?? -1;
+      }, name);
+    const ids = {
+      alpha: await tabIdOf('alpha'),
+      beta: await tabIdOf('beta'),
+      gamma: await tabIdOf('gamma'),
+    };
+
+    // MRU after these activations: beta, gamma, alpha (differs from tab-strip order alpha, beta, gamma)
+    for (const name of ['alpha', 'gamma', 'beta'] as const) {
+      await arcline.worker.evaluate((id) => chrome.tabs.update(id, { active: true }), ids[name]);
+      await pages.get(name)?.bringToFront();
+      await pages.get(name)?.waitForTimeout(60);
+    }
+
+    // Terminate the worker: in-memory MRU is lost and must be rebuilt from tab.lastAccessed
+    const beta = pages.get('beta');
+    if (!beta) throw new Error('beta page missing');
+    const cdp = await arcline.context.newCDPSession(beta);
+    await cdp.send('ServiceWorker.enable');
+    await cdp.send('ServiceWorker.stopAllWorkers');
+    await beta.waitForTimeout(250);
+
+    await beta.keyboard.down('Control');
+    await beta.keyboard.press('Tab');
+    const switcher = beta.locator('#arcline-overlay-host [data-arcline-tab-switcher]');
+    await expect(switcher).toHaveClass(/open/, { timeout: 5_000 });
+    const order = await switcher
+      .locator('[role="option"]')
+      .evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-tab-id'))));
+    await beta.keyboard.press('Escape');
+    await beta.keyboard.up('Control');
+    expect(order.slice(0, 3)).toEqual([ids.beta, ids.gamma, ids.alpha]);
+  });
+
   test('persistent profile browser restart preserves bookmarks with zero duplicates', async () => {
     const server = await startTestServer();
     const profileDir = mkdtempSync(join(tmpdir(), 'arcline-restart-'));

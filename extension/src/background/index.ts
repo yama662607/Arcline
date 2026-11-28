@@ -1,9 +1,11 @@
 import { isOverlayCapableUrl, OverlayContinuityTracker } from '../core/overlay-continuity';
 import { completeSettings } from '../core/settings';
 import {
+  mergeMru,
   orderTabsByMru,
   recordMruTab,
   removeMruTab,
+  seedMruFromTabs,
   stepSwitcherIndex,
   type TabSwitcherItem,
   type TabSwitcherResponse,
@@ -74,21 +76,26 @@ void storage
   })
   .catch(() => undefined);
 
-void chrome.tabs
+// MV3 Service Workers are terminated after ~30s idle, wiping the in-memory MRU / return-target maps.
+// Rebuild them from `tab.lastAccessed` so Ctrl+Tab order and the Cmd+T → Esc return tab survive.
+const tabStateHydrated: Promise<void> = chrome.tabs
   .query({})
   .then((allTabs) => {
+    for (const [windowId, seeded] of seedMruFromTabs(allTabs)) {
+      mruTabIdsByWindow.set(windowId, mergeMru(mruTabIdsByWindow.get(windowId) ?? [], seeded));
+    }
+    const latestContentByWindow = new Map<number, chrome.tabs.Tab>();
     for (const t of allTabs) {
-      if (t.id === undefined) continue;
-      if (t.active) {
-        mruTabIdsByWindow.set(
-          t.windowId,
-          recordMruTab(mruTabIdsByWindow.get(t.windowId) ?? [], t.id),
-        );
-        const url = t.url ?? t.pendingUrl;
-        if (isReturnableContentUrl(url)) {
-          lastContentTabByWindow.set(t.windowId, { tabId: t.id, url });
-        }
+      if (t.id === undefined || !isReturnableContentUrl(t.url ?? t.pendingUrl)) continue;
+      const prev = latestContentByWindow.get(t.windowId);
+      if (!prev || (t.lastAccessed ?? 0) > (prev.lastAccessed ?? 0)) {
+        latestContentByWindow.set(t.windowId, t);
       }
+    }
+    for (const [windowId, t] of latestContentByWindow) {
+      const url = t.url ?? t.pendingUrl;
+      if (t.id === undefined || !url || lastContentTabByWindow.has(windowId)) continue;
+      lastContentTabByWindow.set(windowId, { tabId: t.id, url });
     }
   })
   .catch(() => undefined);
@@ -820,6 +827,8 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) =>
       return false;
     }
     void (async () => {
+      // A cold-started worker may receive Ctrl+Tab before the MRU seed resolves.
+      await tabStateHydrated;
       const [tabs, activeSpaces, spaceMeta] = await Promise.all([
         chrome.tabs.query({ windowId: winId }).catch((): chrome.tabs.Tab[] => []),
         storage.getActiveSpaces().catch((): Record<number, string> => ({})),
