@@ -72,6 +72,7 @@ const requiredFiles = [
   'manifest.json',
   'sidepanel.html',
   'empty-space.html',
+  'command-bar.html',
   'onboarding.html',
   '_locales/en/messages.json',
   '_locales/ja/messages.json',

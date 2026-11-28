@@ -1,7 +1,7 @@
 /**
  * Ephemeral frame authentication for extension pages exposed via `web_accessible_resources`.
  * Prevents arbitrary websites from framing `sidepanel.html?mode=overlay` or
- * `empty-space.html?mode=modal` for clickjacking or state/theme leakage.
+ * `command-bar.html` for clickjacking or state/theme leakage.
  */
 export function extractFrameTokenFromHash(hash: string): string | null {
   const match = /(?:^#|&)arclineToken=([0-9a-f]{32})(?:&|$)/i.exec(hash);

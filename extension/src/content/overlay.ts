@@ -33,7 +33,7 @@ import type { Settings } from '../core/types';
   const SETTINGS_KEY = 'arcline:settings';
   const EXT_ORIGIN = chrome.runtime?.id ? `chrome-extension://${chrome.runtime.id}` : '';
   const PANEL_URL = chrome.runtime?.getURL?.('sidepanel.html?mode=overlay') ?? '';
-  const COMMAND_BAR_MODAL_URL = chrome.runtime?.getURL?.('empty-space.html?mode=modal') ?? '';
+  const COMMAND_BAR_MODAL_URL = chrome.runtime?.getURL?.('command-bar.html?mode=modal') ?? '';
 
   let settings: Settings = { ...DEFAULT_SETTINGS };
   let pageZoom = 1;
