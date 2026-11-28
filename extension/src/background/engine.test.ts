@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { deriveState } from '../core/derive';
 import { NO_GROUP } from '../core/snapshot';
 import type { BookmarkNode, TabGroupColor, TabGroupInfo, TabInfo } from '../core/types';
@@ -353,6 +353,29 @@ describe('Engine integration', () => {
     await engine.run({ type: 'unloadFavorite', windowId: 1, favoriteId: favId });
     const favs = await chrome.bookmarks.getChildren((await loadRoot()).ids.favoritesId);
     expect(favs.some((f) => f.id === favId)).toBe(true);
+  });
+
+  it('flushes tab bindings once per reconcile instead of once per tab', async () => {
+    await engine.reconcile(1, { recover: true });
+    for (const url of ['https://a.example/', 'https://b.example/', 'https://c.example/']) {
+      await chrome.tabs.create({ windowId: 1, url, pinned: true, active: false });
+    }
+    const spy = vi.spyOn(storage, 'setBindings');
+    try {
+      await engine.reconcile(1, { recover: true });
+      expect(spy).toHaveBeenCalledTimes(1);
+      const bindings = await storage.getBindings();
+      const pinnedIds = harness.tabs.filter((t) => t.pinned).map((t) => t.id);
+      expect(pinnedIds.length).toBeGreaterThanOrEqual(3);
+      for (const id of pinnedIds) expect(bindings[id]?.kind).toBe('favorite');
+
+      // Idempotent: a second pass with nothing to change writes nothing
+      spy.mockClear();
+      await engine.reconcile(1, { recover: true });
+      expect(spy).not.toHaveBeenCalled();
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('imports Arc Spaces & Favorites cleanly via importArc command', async () => {

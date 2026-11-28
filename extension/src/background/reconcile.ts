@@ -24,14 +24,8 @@ import {
 } from './context';
 import { collapseOtherSpaces, groupTabs } from './groups';
 import { retry } from './queue';
-import {
-  getParkedTab,
-  pruneLastPages,
-  setActiveSpace,
-  setBinding,
-  setGroupSpace,
-  storage,
-} from './storage';
+import { getParkedTab, pruneLastPages, setActiveSpace, storage } from './storage';
+import type { TabBinding } from '../core/types';
 
 /**
  * Idempotently aligns Chrome's window tabs & tab groups with the Arcline bookmark model.
@@ -45,17 +39,43 @@ export async function reconcile(
 
   const ctx = await loadContext(windowId);
   const lastPages = await storage.getLastPages();
+  const loadedBindings = ctx.bindings;
+  const loadedGroupSpaces = ctx.groupSpaces;
 
-  await mapGroupsToSpaces(ctx);
-  await syncFavorites(ctx, lastPages);
+  try {
+    await mapGroupsToSpaces(ctx);
+    await syncFavorites(ctx, lastPages);
+    if (options.recover) await recoverPins(ctx, lastPages);
+  } finally {
+    // Binding / group maps are updated in memory per tab and flushed once (instead of a full
+    // read-modify-write of the whole map for every tab). Flush even on partial failure.
+    if (ctx.bindings !== loadedBindings) await storage.setBindings(ctx.bindings);
+    if (ctx.groupSpaces !== loadedGroupSpaces) await storage.setGroupSpaces(ctx.groupSpaces);
+  }
 
   if (options.recover) {
-    await recoverPins(ctx, lastPages);
     await pruneLastPages(bookmarkIds(ctx.root));
   }
 
   const activeSpace = await followActiveTab(ctx);
   await adoptLooseTabs(ctx, activeSpace);
+}
+
+/** Returns a new bindings map with `tabId` updated, or the same reference when nothing changed. */
+export function withBinding(
+  bindings: Record<number, TabBinding>,
+  tabId: number,
+  binding: TabBinding | undefined,
+): Record<number, TabBinding> {
+  const current = bindings[tabId];
+  if (binding === undefined) {
+    if (!(tabId in bindings)) return bindings;
+    const next = { ...bindings };
+    delete next[tabId];
+    return next;
+  }
+  if (current?.kind === binding.kind && current.id === binding.id) return bindings;
+  return { ...bindings, [tabId]: binding };
 }
 
 async function mapGroupsToSpaces(ctx: WindowContext): Promise<void> {
@@ -71,7 +91,9 @@ async function mapGroupsToSpaces(ctx: WindowContext): Promise<void> {
       space = { id: created.id, title, children: [] };
       ctx.spaces.push(space);
     }
-    ctx.groupSpaces = await setGroupSpace(group.id, space.id);
+    if (ctx.groupSpaces[group.id] !== space.id) {
+      ctx.groupSpaces = { ...ctx.groupSpaces, [group.id]: space.id };
+    }
     const desiredTitle = space.title;
     const desiredColor = groupColorForHue(hueOf(ctx, space.id));
     if (group.title !== desiredTitle || group.color !== desiredColor) {
@@ -93,7 +115,7 @@ async function syncFavorites(ctx: WindowContext, lastPages: Record<string, strin
     const binding = ctx.bindings[tab.id];
     const live = binding && liveIds.has(binding.id) ? binding : undefined;
     if (binding && !live) {
-      ctx.bindings = await setBinding(tab.id, undefined);
+      ctx.bindings = withBinding(ctx.bindings, tab.id, undefined);
     }
 
     if (tab.pinned && live?.kind !== 'favorite') {
@@ -109,9 +131,9 @@ async function syncFavorites(ctx: WindowContext, lastPages: Record<string, strin
         });
         favoriteId = created.id;
       }
-      ctx.bindings = await setBinding(tab.id, { kind: 'favorite', id: favoriteId });
+      ctx.bindings = withBinding(ctx.bindings, tab.id, { kind: 'favorite', id: favoriteId });
     } else if (!tab.pinned && live?.kind === 'favorite') {
-      ctx.bindings = await setBinding(tab.id, undefined);
+      ctx.bindings = withBinding(ctx.bindings, tab.id, undefined);
     }
   }
 }
@@ -124,7 +146,7 @@ async function recoverPins(ctx: WindowContext, lastPages: Record<string, string>
       if (tab.id === undefined || liveBinding(ctx, tab.id) || !url) continue;
       const matched = ownerOf(pins, url, lastPages, boundIdsInWindow(ctx));
       if (matched) {
-        ctx.bindings = await setBinding(tab.id, { kind: 'pin', id: matched.id });
+        ctx.bindings = withBinding(ctx.bindings, tab.id, { kind: 'pin', id: matched.id });
       }
     }
   }
