@@ -19,7 +19,13 @@ export function isOverlayCapableUrl(url?: string): boolean {
     if (/^https:\/\/chromewebstore\.google\.com\//i.test(url)) return false;
     return true;
   }
-  return url.includes('/empty-space.html');
+  // Extension pages that bundle the overlay themselves (New Tab, Start Guide, Guide). Treating the
+  // guides as overlay-capable keeps ⌘T's Command Bar on the guide instead of jumping to another
+  // tab, and stops the native Side Panel from auto-opening over them.
+  return (
+    /^chrome-extension:\/\/[^/]+\/(?:empty-space|onboarding|guide)\.html/i.test(url) ||
+    url.includes('/empty-space.html')
+  );
 }
 
 export function isTransientBlankUrl(url?: string): boolean {
