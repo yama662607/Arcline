@@ -22,6 +22,7 @@ import { Engine } from './engine';
 import { startNativeBridge } from './native-bridge';
 import { ensureRoot } from './root';
 import { syncShortcutsToBookmarks } from './shortcut-sync';
+import { createRuntimeRouter, is, type RouteTable } from './runtime-router';
 import { SPACE_META_SYNC_PREFIX, STORAGE_KEYS, stampTabActivity, storage } from './storage';
 
 const AUTO_ARCHIVE_ALARM = 'arcline:auto-archive';
@@ -802,289 +803,240 @@ async function verifyFrameToken(
   return true;
 }
 
-chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
-  const payload = message as
-    | {
-        arclineCommand?: Command;
-        arclineGetZoom?: boolean;
-        arclineInit?: boolean;
-        arclineOverlayState?: 'open' | 'closed';
-        arclineOpenFavoriteUrl?: string;
-        arclineTriggerCommand?: 'open-command-bar' | 'next-space' | 'previous-space' | 'toggle-pin';
-        arclineWallpaper?: WallpaperRpcMessage;
-        arclineIssueFrameToken?: 'overlay' | 'modal';
-        arclineVerifyFrameToken?: { token: string; kind: 'overlay' | 'modal' };
-        arclineSetSidePanelMode?: 'docked' | 'auto-fallback';
-        arclineGetTabSwitcherList?: { direction?: 1 | -1 };
-        arclineSwitchTabId?: number;
-        arclineCloseNativeSidePanel?:
-          | boolean
-          | { reopenFloatingOverlay?: boolean; windowId?: number };
-      }
-    | undefined;
+type TriggerCommand = 'open-command-bar' | 'next-space' | 'previous-space' | 'toggle-pin';
+type FrameKind = 'overlay' | 'modal';
+type CloseNativeSidePanelOptions = { reopenFloatingOverlay?: boolean; windowId?: number };
 
-  if (payload?.arclineGetTabSwitcherList) {
-    const winId = sender.tab?.windowId;
-    const activeTabId = sender.tab?.id;
-    const direction = payload.arclineGetTabSwitcherList.direction === -1 ? -1 : 1;
-    if (winId === undefined) {
-      sendResponse({ ok: false });
-      return false;
-    }
-    void (async () => {
-      // A cold-started worker may receive Ctrl+Tab before the MRU seed resolves.
-      await tabStateHydrated;
-      const [tabs, activeSpaces, spaceMeta] = await Promise.all([
-        chrome.tabs.query({ windowId: winId }).catch((): chrome.tabs.Tab[] => []),
-        storage.getActiveSpaces().catch((): Record<number, string> => ({})),
-        storage.getSpaceMeta().catch((): Record<string, SpaceMeta> => ({})),
-      ]);
-      const ordered = orderTabsByMru<chrome.tabs.Tab>(tabs, mruTabIdsByWindow.get(winId) ?? [], 6);
-      const activeSpaceId = activeSpaces[winId];
-      let accentHex: string | undefined;
-      if (activeSpaceId) {
-        const [spaceNode] = await chrome.bookmarks.get(activeSpaceId).catch(() => []);
-        const byId = spaceMeta[`id:${activeSpaceId}`];
-        const byName = spaceNode?.title ? spaceMeta[spaceNode.title] : undefined;
-        accentHex = (byId?.theme ?? byName?.theme)?.nodes?.[0]?.hex;
-      }
-      const items: TabSwitcherItem[] = [];
-      for (const t of ordered) {
-        if (t.id === undefined) continue;
-        const url = t.url ?? t.pendingUrl ?? '';
-        items.push({
-          id: t.id,
-          title: t.title || url || 'Tab',
-          url,
-          favIconUrl: t.favIconUrl,
-          active: t.id === activeTabId,
-        });
-      }
-      const selectedIndex = items.length > 1 ? stepSwitcherIndex(0, direction, items.length) : 0;
-      const data: TabSwitcherResponse = { items, selectedIndex, accentHex };
-      sendResponse({ ok: true, data });
-    })();
-    return true;
+const isFrameKind = is.literal<FrameKind>('overlay', 'modal');
+
+async function buildTabSwitcherList(
+  windowId: number,
+  activeTabId: number | undefined,
+  direction: 1 | -1,
+): Promise<TabSwitcherResponse> {
+  // A cold-started worker may receive Ctrl+Tab before the MRU seed resolves.
+  await tabStateHydrated;
+  const [tabs, activeSpaces, spaceMeta] = await Promise.all([
+    chrome.tabs.query({ windowId }).catch((): chrome.tabs.Tab[] => []),
+    storage.getActiveSpaces().catch((): Record<number, string> => ({})),
+    storage.getSpaceMeta().catch((): Record<string, SpaceMeta> => ({})),
+  ]);
+  const ordered = orderTabsByMru<chrome.tabs.Tab>(tabs, mruTabIdsByWindow.get(windowId) ?? [], 6);
+  const activeSpaceId = activeSpaces[windowId];
+  let accentHex: string | undefined;
+  if (activeSpaceId) {
+    const [spaceNode] = await chrome.bookmarks.get(activeSpaceId).catch(() => []);
+    const byId = spaceMeta[`id:${activeSpaceId}`];
+    const byName = spaceNode?.title ? spaceMeta[spaceNode.title] : undefined;
+    accentHex = (byId?.theme ?? byName?.theme)?.nodes?.[0]?.hex;
   }
-
-  if (typeof payload?.arclineSwitchTabId === 'number') {
-    void chrome.tabs.update(payload.arclineSwitchTabId, { active: true }).catch(() => undefined);
-    sendResponse({ ok: true });
-    return false;
-  }
-
-  if (
-    payload?.arclineIssueFrameToken === 'overlay' ||
-    payload?.arclineIssueFrameToken === 'modal'
-  ) {
-    const tabId = sender.tab?.id;
-    if (tabId === undefined) {
-      sendResponse({ ok: false });
-      return false;
-    }
-    void issueFrameToken(payload.arclineIssueFrameToken, tabId)
-      .then((token) => sendResponse({ ok: true, token }))
-      .catch(() => sendResponse({ ok: false }));
-    return true;
-  }
-
-  if (payload?.arclineVerifyFrameToken) {
-    const { token, kind } = payload.arclineVerifyFrameToken;
-    const isExtSender = Boolean(sender.url?.startsWith(chrome.runtime.getURL('')));
-    if (!isExtSender || typeof token !== 'string' || (kind !== 'overlay' && kind !== 'modal')) {
-      sendResponse({ ok: false });
-      return false;
-    }
-    void verifyFrameToken(token, kind, sender.tab?.id).then((valid) => {
-      sendResponse({ ok: valid });
+  const items: TabSwitcherItem[] = [];
+  for (const t of ordered) {
+    if (t.id === undefined) continue;
+    const url = t.url ?? t.pendingUrl ?? '';
+    items.push({
+      id: t.id,
+      title: t.title || url || 'Tab',
+      url,
+      favIconUrl: t.favIconUrl,
+      active: t.id === activeTabId,
     });
-    return true;
   }
+  const selectedIndex = items.length > 1 ? stepSwitcherIndex(0, direction, items.length) : 0;
+  return { items, selectedIndex, accentHex };
+}
 
-  if (payload?.arclineWallpaper) {
-    if (!sender.url?.startsWith(chrome.runtime.getURL(''))) {
-      sendResponse({ ok: false, error: 'Unauthorized wallpaper sender' });
-      return false;
-    }
-    const rpc = payload.arclineWallpaper;
-    void (async () => {
-      try {
-        if (rpc.op === 'save') {
-          await swSaveWallpaper(rpc.key, rpc.dataUrl, rpc.name, rpc.mime);
-          sendResponse({ ok: true });
-        } else if (rpc.op === 'remove') {
-          await swRemoveWallpaper(rpc.key);
-          sendResponse({ ok: true });
-        } else if (rpc.op === 'load') {
-          const result = await swLoadWallpaper(rpc.key);
-          sendResponse({ ok: true, result });
-        } else if (rpc.op === 'resolve') {
-          const result = await swResolveWallpaper(rpc.spaceId);
-          sendResponse({ ok: true, result });
-        } else {
-          sendResponse({ ok: false, error: 'Unknown wallpaper operation' });
-        }
-      } catch (err) {
-        sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
-      }
-    })();
-    return true;
+async function runWallpaperRpc(rpc: WallpaperRpcMessage): Promise<unknown> {
+  if (rpc.op === 'save') {
+    await swSaveWallpaper(rpc.key, rpc.dataUrl, rpc.name, rpc.mime);
+    return { ok: true };
   }
+  if (rpc.op === 'remove') {
+    await swRemoveWallpaper(rpc.key);
+    return { ok: true };
+  }
+  if (rpc.op === 'load') return { ok: true, result: await swLoadWallpaper(rpc.key) };
+  if (rpc.op === 'resolve') return { ok: true, result: await swResolveWallpaper(rpc.spaceId) };
+  return { ok: false, error: 'Unknown wallpaper operation' };
+}
 
-  if (
-    payload?.arclineTriggerCommand === 'open-command-bar' ||
-    payload?.arclineTriggerCommand === 'next-space' ||
-    payload?.arclineTriggerCommand === 'previous-space' ||
-    payload?.arclineTriggerCommand === 'toggle-pin'
-  ) {
-    const trigger = payload.arclineTriggerCommand;
-    void (async () => {
+async function closeNativeSidePanelAndMaybeReopen(
+  opts: CloseNativeSidePanelOptions,
+): Promise<void> {
+  await closeNativeSidePanel();
+  if (!opts.reopenFloatingOverlay) return;
+  const winId =
+    opts.windowId ??
+    (await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => undefined))?.id;
+  if (winId === undefined) return;
+  const [activeTab] = await chrome.tabs.query({ active: true, windowId: winId }).catch(() => []);
+  const url = activeTab?.url ?? activeTab?.pendingUrl;
+  if (activeTab?.id !== undefined && isOverlayCapableUrl(url)) {
+    overlayContinuity.setWindowOpen(winId, true);
+    setTimeout(() => {
+      if (activeTab.id !== undefined) notifyOverlayOpen(activeTab.id);
+    }, 40);
+  }
+}
+
+async function initOrZoomResponse(
+  sender: chrome.runtime.MessageSender,
+  isInit: boolean,
+): Promise<{ zoom: number; autoOpen: boolean; nativeSidePanelOpen: boolean }> {
+  const tabId = sender.tab?.id;
+  const windowId = sender.tab?.windowId;
+  const nativeSidePanelOpen = nativeSidePanelConnections > 0;
+  const autoOpen =
+    isInit && windowId !== undefined && !nativeSidePanelOpen
+      ? overlayContinuity.shouldAutoOpenOnInit(
+          windowId,
+          Boolean(sender.tab?.active),
+          sender.tab?.url,
+        )
+      : false;
+  if (tabId === undefined) return { zoom: 1, autoOpen, nativeSidePanelOpen };
+  const zoom = await chrome.tabs.getZoom(tabId).catch(() => 1);
+  return { zoom: Number.isFinite(zoom) && zoom > 0 ? zoom : 1, autoOpen, nativeSidePanelOpen };
+}
+
+/**
+ * Runtime message routes, in match order. `policy` is the single source of truth for who may send
+ * each message; see `runtime-router.ts`.
+ */
+const runtimeRoutes: RouteTable<chrome.runtime.MessageSender> = {
+  arclineGetTabSwitcherList: {
+    policy: 'tab',
+    validate: (v): v is { direction?: 1 | -1 } => is.object(v),
+    handle: async (p: { direction?: 1 | -1 }, sender) => {
+      const winId = sender.tab?.windowId;
+      if (winId === undefined) return { ok: false };
+      const data = await buildTabSwitcherList(winId, sender.tab?.id, p.direction === -1 ? -1 : 1);
+      return { ok: true, data };
+    },
+  },
+  arclineSwitchTabId: {
+    policy: 'tab',
+    validate: is.number,
+    handle: (tabId: number) => {
+      void chrome.tabs.update(tabId, { active: true }).catch(() => undefined);
+      return { ok: true };
+    },
+  },
+  arclineIssueFrameToken: {
+    policy: 'tab',
+    validate: isFrameKind,
+    handle: async (kind: FrameKind, sender) => {
+      const tabId = sender.tab?.id;
+      if (tabId === undefined) return { ok: false };
       try {
-        if (trigger === 'open-command-bar') {
-          await runOpenCommandBar(sender.tab);
-        } else {
-          await runSpaceOrPinCommand(trigger, sender.tab);
-        }
-        sendResponse({ ok: true });
+        return { ok: true, token: await issueFrameToken(kind, tabId) };
       } catch {
-        sendResponse({ ok: false });
+        return { ok: false };
       }
-    })();
-    return true;
-  }
-
-  if (typeof payload?.arclineOpenFavoriteUrl === 'string') {
-    const targetUrl = payload.arclineOpenFavoriteUrl;
-    (async () => {
+    },
+  },
+  arclineVerifyFrameToken: {
+    policy: 'extensionPage',
+    validate: (v): v is { token: string; kind: FrameKind } =>
+      is.object(v) && is.string(v.token) && isFrameKind(v.kind),
+    handle: async (p: { token: string; kind: FrameKind }, sender) => ({
+      ok: await verifyFrameToken(p.token, p.kind, sender.tab?.id),
+    }),
+  },
+  arclineWallpaper: {
+    policy: 'extensionPage',
+    validate: (v): v is WallpaperRpcMessage => is.object(v) && is.string(v.op),
+    handle: (rpc: WallpaperRpcMessage) => runWallpaperRpc(rpc),
+  },
+  arclineTriggerCommand: {
+    // Overlay keyboard shortcuts (content script) and the Onboarding page
+    policy: 'any',
+    validate: is.literal<TriggerCommand>(
+      'open-command-bar',
+      'next-space',
+      'previous-space',
+      'toggle-pin',
+    ),
+    handle: async (trigger: TriggerCommand, sender) => {
       try {
-        const windowId =
-          sender.tab?.windowId ??
-          (await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => undefined))
-            ?.id;
-        if (windowId !== undefined) {
-          await engine.run({ type: 'openFavoriteByUrl', windowId, url: targetUrl });
-        }
-        sendResponse({ ok: true });
-      } catch (err) {
-        sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
-      }
-    })();
-    return true;
-  }
-
-  if (
-    payload?.arclineSetSidePanelMode === 'docked' ||
-    payload?.arclineSetSidePanelMode === 'auto-fallback'
-  ) {
-    if (payload.arclineSetSidePanelMode === 'auto-fallback') {
-      autoFallbackRequestedUntil = Date.now() + 2500;
-    } else {
-      autoFallbackRequestedUntil = 0;
-    }
-    setNativeSidePanelMode(payload.arclineSetSidePanelMode);
-    sendResponse({ ok: true });
-    return false;
-  }
-
-  if (payload?.arclineCloseNativeSidePanel) {
-    const opts =
-      typeof payload.arclineCloseNativeSidePanel === 'object'
-        ? payload.arclineCloseNativeSidePanel
-        : {};
-    void (async () => {
-      await closeNativeSidePanel();
-      if (opts.reopenFloatingOverlay) {
-        const winId =
-          opts.windowId ??
-          (await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => undefined))
-            ?.id;
-        if (winId !== undefined) {
-          const [activeTab] = await chrome.tabs
-            .query({ active: true, windowId: winId })
-            .catch(() => []);
-          const url = activeTab?.url ?? activeTab?.pendingUrl;
-          if (activeTab?.id !== undefined && isOverlayCapableUrl(url)) {
-            overlayContinuity.setWindowOpen(winId, true);
-            setTimeout(() => {
-              if (activeTab.id !== undefined) notifyOverlayOpen(activeTab.id);
-            }, 40);
-          }
-        }
-      }
-      sendResponse({ ok: true });
-    })();
-    return true;
-  }
-
-  if (payload?.arclineOverlayState === 'open' || payload?.arclineOverlayState === 'closed') {
-    const windowId = sender.tab?.windowId;
-    if (windowId !== undefined) {
-      overlayContinuity.reportOverlayState(
-        windowId,
-        Boolean(sender.tab?.active),
-        payload.arclineOverlayState,
-      );
-    }
-    sendResponse({ ok: true });
-    return false;
-  }
-
-  if (payload?.arclineInit || payload?.arclineGetZoom) {
-    const tabId = sender.tab?.id;
-    const windowId = sender.tab?.windowId;
-    const nativeSidePanelOpen = nativeSidePanelConnections > 0;
-    const autoOpen =
-      payload.arclineInit && windowId !== undefined && !nativeSidePanelOpen
-        ? overlayContinuity.shouldAutoOpenOnInit(
-            windowId,
-            Boolean(sender.tab?.active),
-            sender.tab?.url,
-          )
-        : false;
-    if (tabId === undefined) {
-      sendResponse({ zoom: 1, autoOpen, nativeSidePanelOpen });
-      return false;
-    }
-    (async () => {
-      try {
-        const zoom = await chrome.tabs.getZoom(tabId);
-        sendResponse({
-          zoom: Number.isFinite(zoom) && zoom > 0 ? zoom : 1,
-          autoOpen,
-          nativeSidePanelOpen,
-        });
+        if (trigger === 'open-command-bar') await runOpenCommandBar(sender.tab);
+        else await runSpaceOrPinCommand(trigger, sender.tab);
+        return { ok: true };
       } catch {
-        sendResponse({ zoom: 1, autoOpen, nativeSidePanelOpen });
+        return { ok: false };
       }
-    })();
-    return true;
-  }
+    },
+  },
+  arclineOpenFavoriteUrl: {
+    policy: 'tab',
+    validate: is.string,
+    handle: async (url: string, sender) => {
+      const windowId =
+        sender.tab?.windowId ??
+        (await chrome.windows.getLastFocused({ windowTypes: ['normal'] }).catch(() => undefined))
+          ?.id;
+      if (windowId !== undefined) {
+        await engine.run({ type: 'openFavoriteByUrl', windowId, url });
+      }
+      return { ok: true };
+    },
+  },
+  arclineSetSidePanelMode: {
+    policy: 'extensionPage',
+    validate: is.literal('docked', 'auto-fallback'),
+    handle: (mode: 'docked' | 'auto-fallback') => {
+      autoFallbackRequestedUntil = mode === 'auto-fallback' ? Date.now() + 2500 : 0;
+      setNativeSidePanelMode(mode);
+      return { ok: true };
+    },
+  },
+  arclineCloseNativeSidePanel: {
+    policy: 'extensionPage',
+    validate: (v): v is true | CloseNativeSidePanelOptions => v === true || is.object(v),
+    handle: async (p: true | CloseNativeSidePanelOptions) => {
+      await closeNativeSidePanelAndMaybeReopen(p === true ? {} : p);
+      return { ok: true };
+    },
+  },
+  arclineOverlayState: {
+    policy: 'tab',
+    validate: is.literal('open', 'closed'),
+    handle: (state: 'open' | 'closed', sender) => {
+      const windowId = sender.tab?.windowId;
+      if (windowId !== undefined) {
+        overlayContinuity.reportOverlayState(windowId, Boolean(sender.tab?.active), state);
+      }
+      return { ok: true };
+    },
+  },
+  arclineInit: {
+    policy: 'tab',
+    validate: is.literal(true),
+    handle: (_: true, sender) => initOrZoomResponse(sender, true),
+  },
+  arclineGetZoom: {
+    policy: 'tab',
+    validate: is.literal(true),
+    handle: (_: true, sender) => initOrZoomResponse(sender, false),
+  },
+  // Privileged Arcline commands: only from extension pages, never from webpage content scripts.
+  arclineCommand: {
+    policy: 'extensionPage',
+    validate: (v): v is Command => is.object(v) && is.string(v.type),
+    handle: async (cmd: Command) => {
+      if (cmd.type === 'closeNativeSidePanel') {
+        await closeNativeSidePanel();
+        return { ok: true };
+      }
+      try {
+        return { ok: true, result: await engine.run(cmd) };
+      } catch (error) {
+        return { ok: false, error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+  },
+};
 
-  const cmd = payload?.arclineCommand;
-  if (!cmd) return false;
-  // Privileged Arcline commands are only accepted from extension pages (Side Panel, Overlay iframe,
-  // Command Bar, Onboarding), never from webpage content scripts.
-  if (!sender.url?.startsWith(chrome.runtime.getURL(''))) {
-    sendResponse({ ok: false, error: 'Unauthorized command sender' });
-    return false;
-  }
-  if (cmd.type === 'closeNativeSidePanel') {
-    (async () => {
-      await closeNativeSidePanel();
-      sendResponse({ ok: true });
-    })();
-    return true;
-  }
-  (async () => {
-    try {
-      const result = await engine.run(cmd);
-      sendResponse({ ok: true, result });
-    } catch (error) {
-      sendResponse({
-        ok: false,
-        error: error instanceof Error ? error.message : String(error),
-      });
-    }
-  })();
-  return true;
-});
+chrome.runtime.onMessage.addListener(
+  createRuntimeRouter(runtimeRoutes, () => chrome.runtime.getURL('')),
+);
