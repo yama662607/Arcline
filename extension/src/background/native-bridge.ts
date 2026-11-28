@@ -95,7 +95,9 @@ async function resolveNodePath(id: string): Promise<string[]> {
 }
 
 async function getProtectedRootIds(): Promise<Set<string>> {
-  const protectedIds = new Set<string>(['0', '1', '2', '3']);
+  // Root IDs are resolved from the live tree below. Do not hardcode '1'/'2'/'3':
+  // Brave can assign low IDs to ordinary folders (e.g. a Bookmarks Bar child with id "2").
+  const protectedIds = new Set<string>(['0']);
   const [{ ids }, tree] = await Promise.all([loadRoot(), chrome.bookmarks.getTree()]);
   protectedIds.add(ids.rootId);
   protectedIds.add(ids.favoritesId);
