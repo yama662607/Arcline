@@ -31,6 +31,7 @@ import type { ArchivedTab, CustomSiteSearch, Settings, SidebarState, Space } fro
 import { spaceHueOf } from '../shared/appearance';
 import { Favicon } from '../sidepanel/components/Favicon';
 import { useT } from '../sidepanel/i18n';
+import './command-bar.css';
 
 const BADGE_KEY: Record<CommandBarBadge, `commandBar.badge.${CommandBarBadge}`> = {
   switchTab: 'commandBar.badge.switchTab',
@@ -414,51 +415,30 @@ export function CommandBar({
 
   if (!ready) return null;
 
+  // Only the selected row adopts the Space color; everything else comes from command-bar.css tokens
   const spaceHue = spaceHueOf(space?.theme, space?.hue);
   const primaryHex = space?.theme?.nodes?.[0]?.hex;
-  const hasAccentHue = !isNeutralHue(spaceHue);
-  // Authentic Arc Command Bar surface: deep matte obsidian charcoal with macOS floating-panel
-  // 3D rim lighting; ONLY the active row highlight (and selected arrow) adopts the Space theme color.
-  const cardBg = 'rgba(24, 25, 28, 0.96)';
-  const cardBgGradient =
-    'linear-gradient(180deg, rgba(31, 32, 36, 0.96) 0%, rgba(21, 22, 25, 0.97) 100%)';
-  const selectedRowBg = hasAccentHue
-    ? primaryHex
-      ? `color-mix(in oklch, ${primaryHex} 62%, #141418)`
-      : `hsl(${spaceHue} 58% 38%)`
-    : 'rgba(255, 255, 255, 0.14)';
-  const selectedArrowColor = hasAccentHue
-    ? primaryHex
-      ? `color-mix(in oklch, ${primaryHex} 58%, #101014)`
-      : `hsl(${spaceHue} 58% 32%)`
-    : '#1c1c1f';
-  const cardInk = 'rgba(255, 255, 255, 0.86)';
-  const cardMuted = 'rgba(255, 255, 255, 0.44)';
-  const cardRule = 'rgba(255, 255, 255, 0.08)';
+  const accentVars = isNeutralHue(spaceHue)
+    ? undefined
+    : ({
+        '--cmd-selected-bg': primaryHex
+          ? `color-mix(in oklch, ${primaryHex} 62%, #141418)`
+          : `hsl(${spaceHue} 58% 38%)`,
+        '--cmd-selected-arrow': primaryHex
+          ? `color-mix(in oklch, ${primaryHex} 58%, #101014)`
+          : `hsl(${spaceHue} 58% 32%)`,
+      } as React.CSSProperties);
 
   return (
     <section
       ref={cardRef}
       aria-label={t('commandBar.inputLabel')}
-      className="flex flex-col overflow-hidden rounded-[14px]"
-      style={{
-        colorScheme: 'dark',
-        backgroundColor: cardBg,
-        backgroundImage: cardBgGradient,
-        WebkitBackdropFilter: 'blur(32px) saturate(1.2)',
-        backdropFilter: 'blur(32px) saturate(1.2)',
-        border: '0.5px solid rgba(255, 255, 255, 0.18)',
-        boxShadow:
-          '0 32px 84px rgb(0 0 0 / 0.62), 0 12px 28px rgb(0 0 0 / 0.36), 0 0 0 1px rgb(0 0 0 / 0.55), inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 0.5px rgb(255 255 255 / 0.06)',
-        color: cardInk,
-      }}
+      className="arcline-cmd flex flex-col overflow-hidden rounded-[14px]"
+      style={accentVars}
     >
       {/* Search Input Row */}
-      <div
-        className="flex h-[58px] items-center gap-3 px-5"
-        style={{ borderBottom: `1px solid ${cardRule}` }}
-      >
-        <Search size={18} className="shrink-0" style={{ color: cardMuted }} />
+      <div className="arcline-cmd-header flex h-[58px] items-center gap-3 px-5">
+        <Search size={18} className="arcline-cmd-muted shrink-0" />
 
         {activeChip && (
           <span
@@ -503,8 +483,7 @@ export function CommandBar({
               : t('commandBar.placeholder')
           }
           aria-label={t('commandBar.inputLabel')}
-          className="h-full min-w-0 flex-1 border-0 bg-transparent text-[16.5px] outline-none placeholder:text-white/40"
-          style={{ color: '#f5f5f7' }}
+          className="arcline-cmd-input h-full min-w-0 flex-1 border-0 bg-transparent text-[16.5px] outline-none"
         />
 
         {suggestion && (
@@ -516,18 +495,10 @@ export function CommandBar({
               setQuery('');
               inputRef.current?.focus();
             }}
-            className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[12px] font-medium transition-colors hover:bg-white/10"
-            style={{ color: cardMuted }}
+            className="arcline-cmd-muted flex shrink-0 cursor-pointer items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[12px] font-medium transition-colors hover:bg-white/10"
           >
             <span>{t('commandBar.tabHintLabel', { site: suggestion.label })}</span>
-            <kbd
-              className="rounded-[5px] border px-1.5 py-0.5 font-sans text-[11px] font-medium"
-              style={{
-                borderColor: 'rgba(255, 255, 255, 0.16)',
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                color: 'rgba(255, 255, 255, 0.78)',
-              }}
-            >
+            <kbd className="arcline-cmd-kbd rounded-[5px] border px-1.5 py-0.5 font-sans text-[11px] font-medium">
               Tab
             </kbd>
           </button>
@@ -541,8 +512,7 @@ export function CommandBar({
               clearQuery();
               inputRef.current?.focus();
             }}
-            className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-white/10"
-            style={{ color: cardMuted }}
+            className="arcline-cmd-muted grid size-6 shrink-0 cursor-pointer place-items-center rounded-md hover:bg-white/10"
           >
             <X size={14} />
           </button>
@@ -555,11 +525,7 @@ export function CommandBar({
           aria-expanded={helpOpen}
           title={t('commandBar.helpTitle')}
           onClick={() => setHelpOpen((prev) => !prev)}
-          className="grid size-6 shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:bg-white/10"
-          style={{
-            color: helpOpen ? 'rgba(255, 255, 255, 0.92)' : cardMuted,
-            backgroundColor: helpOpen ? 'rgba(255, 255, 255, 0.12)' : 'transparent',
-          }}
+          className="arcline-cmd-muted arcline-cmd-toggle grid size-6 shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:bg-white/10"
         >
           <CircleHelp size={15} />
         </button>
@@ -568,28 +534,15 @@ export function CommandBar({
       {helpOpen && (
         <div
           data-testid="command-bar-help-panel"
-          className="flex flex-col gap-1.5 px-4 py-2.5 text-[11.5px]"
-          style={{
-            borderBottom: `1px solid ${cardRule}`,
-            backgroundColor: 'rgba(255, 255, 255, 0.04)',
-            color: 'rgba(255, 255, 255, 0.78)',
-          }}
+          className="arcline-cmd-help flex flex-col gap-1.5 px-4 py-2.5 text-[11.5px]"
         >
           <div className="flex items-center justify-between gap-2">
             <span>{t('commandBar.helpNavigate')}</span>
-            <span className="font-mono text-[11px]" style={{ color: cardMuted }}>
-              ↑ ↓ / ^P ^N
-            </span>
+            <span className="arcline-cmd-muted font-mono text-[11px]">↑ ↓ / ^P ^N</span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span>{t('commandBar.helpSiteSearch')}</span>
-            <kbd
-              className="rounded border px-1.5 py-0.5 font-sans text-[10.5px]"
-              style={{
-                borderColor: 'rgba(255, 255, 255, 0.16)',
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-              }}
-            >
+            <kbd className="arcline-cmd-kbd rounded border px-1.5 py-0.5 font-sans text-[10.5px]">
               Tab
             </kbd>
           </div>
@@ -597,15 +550,13 @@ export function CommandBar({
             <span>
               {t('commandBar.helpWebSearch')} ({SEARCH_ENGINE_URLS[settings.searchEngine].label})
             </span>
-            <span className="font-mono text-[11px]" style={{ color: cardMuted }}>
+            <span className="arcline-cmd-muted font-mono text-[11px]">
               {IS_MAC ? '⌘↵' : 'Ctrl+↵'}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">
             <span>{t('commandBar.helpClose')}</span>
-            <span className="font-mono text-[11px]" style={{ color: cardMuted }}>
-              Esc
-            </span>
+            <span className="arcline-cmd-muted font-mono text-[11px]">Esc</span>
           </div>
         </div>
       )}
@@ -629,7 +580,7 @@ export function CommandBar({
         }}
       >
         {commandResult.items.length === 0 ? (
-          <div role="status" className="py-8 text-center text-[13px]" style={{ color: cardMuted }}>
+          <div role="status" className="arcline-cmd-muted py-8 text-center text-[13px]">
             {t('commandBar.noResults')}
           </div>
         ) : (
@@ -674,77 +625,38 @@ export function CommandBar({
                   }
                 }}
                 onClick={() => void executeItem(item)}
-                className="flex min-h-[48px] w-full cursor-pointer items-center gap-3.5 rounded-[10px] px-3.5 py-2.5 text-left transition-colors"
-                style={{
-                  backgroundColor: selected ? selectedRowBg : 'transparent',
-                  color: selected ? '#ffffff' : cardInk,
-                  boxShadow: selected
-                    ? 'inset 0 0.5px 0 rgb(255 255 255 / 0.16), 0 1px 3px rgb(0 0 0 / 0.24)'
-                    : 'none',
-                }}
+                className="arcline-cmd-row flex min-h-[48px] w-full cursor-pointer items-center gap-3.5 rounded-[10px] px-3.5 py-2.5 text-left transition-colors"
               >
                 {renderItemGlyph(item, settings.customSiteSearches)}
                 <div className="flex min-w-0 flex-1 items-baseline gap-1.5 overflow-hidden">
                   <span className="truncate text-[14px] font-medium">{displayItemTitle(item)}</span>
                   {showInlineHost && (
-                    <span
-                      className="shrink-0 truncate text-[13px]"
-                      style={{ color: selected ? 'rgba(255, 255, 255, 0.72)' : cardMuted }}
-                    >
-                      — {host}
-                    </span>
+                    <span className="arcline-cmd-host shrink-0 truncate text-[13px]">— {host}</span>
                   )}
                 </div>
                 {item.kind === 'favorite' && item.alias && (
-                  <span
-                    className="shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px]"
-                    style={{
-                      backgroundColor: selected
-                        ? 'rgba(255, 255, 255, 0.2)'
-                        : 'rgba(255, 255, 255, 0.08)',
-                      color: selected ? '#ffffff' : 'rgba(255, 255, 255, 0.78)',
-                    }}
-                  >
+                  <span className="arcline-cmd-alias shrink-0 rounded-md px-1.5 py-0.5 font-mono text-[11px]">
                     @{item.alias}
                   </span>
                 )}
                 {item.kind === 'favorite' && item.shortcut && (
-                  <kbd
-                    className="shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[11px]"
-                    style={{
-                      borderColor: selected ? 'rgba(255, 255, 255, 0.35)' : cardRule,
-                      color: selected ? '#ffffff' : cardMuted,
-                    }}
-                  >
+                  <kbd className="arcline-cmd-shortcut shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[11px]">
                     {formatShortcutCombo(item.shortcut, IS_MAC)}
                   </kbd>
                 )}
                 {rightLabel && (
-                  <span
-                    className="shrink-0 text-[12.5px] font-medium"
-                    style={{ color: selected ? 'rgba(255, 255, 255, 0.94)' : cardMuted }}
-                  >
+                  <span className="arcline-cmd-label shrink-0 text-[12.5px] font-medium">
                     {rightLabel}
                   </span>
                 )}
-                {showRightAction &&
-                  (selected ? (
-                    <span
-                      aria-hidden="true"
-                      className="grid size-5 shrink-0 place-items-center rounded-[6px] bg-white"
-                      style={{ color: selectedArrowColor }}
-                    >
-                      <ArrowRight size={12} strokeWidth={2.5} />
-                    </span>
-                  ) : (
-                    <span
-                      aria-hidden="true"
-                      className="grid size-5 shrink-0 place-items-center"
-                      style={{ color: cardMuted }}
-                    >
-                      <ArrowRight size={12} strokeWidth={2} />
-                    </span>
-                  ))}
+                {showRightAction && (
+                  <span
+                    aria-hidden="true"
+                    className="arcline-cmd-arrow grid size-5 shrink-0 place-items-center rounded-[6px]"
+                  >
+                    <ArrowRight size={12} strokeWidth={selected ? 2.5 : 2} />
+                  </span>
+                )}
               </button>
             );
           })
