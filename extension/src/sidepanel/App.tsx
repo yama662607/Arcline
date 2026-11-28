@@ -134,6 +134,11 @@ function isRestrictedTabUrl(url?: string): boolean {
   return !url.includes('/empty-space.html');
 }
 
+type DialogState =
+  | { kind: 'space'; target: SpaceModalTarget }
+  | { kind: 'theme'; space: Space }
+  | { kind: 'settings'; tab: SettingsTabId };
+
 export function App() {
   const t = useT();
   const [windowId, setWindowId] = useState<number | null>(null);
@@ -146,11 +151,9 @@ export function App() {
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renamingSpace, setRenamingSpace] = useState(false);
-  const [spaceModal, setSpaceModal] = useState<SpaceModalTarget | null>(null);
-  const [themeModalSpace, setThemeModalSpace] = useState<Space | null>(null);
+  // At most one centered <dialog> is open at a time.
+  const [dialog, setDialog] = useState<DialogState | null>(null);
   const [previewTheme, setPreviewTheme] = useState<SpaceTheme | null>(null);
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<SettingsTabId>('general');
   const [archiveFanOpen, setArchiveFanOpen] = useState(false);
   const [sidePanelClosing, setSidePanelClosing] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -160,6 +163,18 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const [swipe, setSwipe] = useState<SpaceSwipeSnapshot>(IDLE_SWIPE);
   const [spaceAnimDir, setSpaceAnimDir] = useState<'left' | 'right' | null>(null);
+
+  const spaceModal = dialog?.kind === 'space' ? dialog.target : null;
+  const themeModalSpace = dialog?.kind === 'theme' ? dialog.space : null;
+  const settingsOpen = dialog?.kind === 'settings';
+  const settingsTab: SettingsTabId = dialog?.kind === 'settings' ? dialog.tab : 'general';
+  const openSettings = useCallback((tab: SettingsTabId) => {
+    setDialog({ kind: 'settings', tab });
+  }, []);
+  /** Closes `kind` only if it is still the open dialog (late close callbacks must not close a newer one). */
+  const closeDialog = useCallback((kind: DialogState['kind']) => {
+    setDialog((current) => (current?.kind === kind ? null : current));
+  }, []);
 
   const shellRef = useRef<HTMLDivElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
@@ -1427,7 +1442,7 @@ export function App() {
           id: 'theme',
           label: t('sidebar.menu.editTheme'),
           icon: <Palette size={13.5} />,
-          onSelect: () => setThemeModalSpace(space),
+          onSelect: () => setDialog({ kind: 'theme', space }),
         },
         {
           kind: 'action',
@@ -1435,13 +1450,16 @@ export function App() {
           label: t('sidebar.menu.changeSpaceIcon'),
           icon: <Smile size={13.5} />,
           onSelect: () =>
-            setSpaceModal({
-              mode: 'edit',
-              spaceId: space.id,
-              initialName: space.name,
-              initialHue: space.hue,
-              initialIcon: space.icon,
-              initialFocus: 'icon',
+            setDialog({
+              kind: 'space',
+              target: {
+                mode: 'edit',
+                spaceId: space.id,
+                initialName: space.name,
+                initialHue: space.hue,
+                initialIcon: space.icon,
+                initialFocus: 'icon',
+              },
             }),
         },
         {
@@ -1453,12 +1471,15 @@ export function App() {
             if (isCurrent) {
               setRenamingSpace(true);
             } else {
-              setSpaceModal({
-                mode: 'edit',
-                spaceId: space.id,
-                initialName: space.name,
-                initialHue: space.hue,
-                initialIcon: space.icon,
+              setDialog({
+                kind: 'space',
+                target: {
+                  mode: 'edit',
+                  spaceId: space.id,
+                  initialName: space.name,
+                  initialHue: space.hue,
+                  initialIcon: space.icon,
+                },
               });
             }
           },
@@ -1550,14 +1571,14 @@ export function App() {
           id: 'theme',
           label: t('sidebar.menu.editTheme'),
           icon: <Palette size={13.5} />,
-          onSelect: () => setThemeModalSpace(activeSpace),
+          onSelect: () => setDialog({ kind: 'theme', space: activeSpace }),
         },
         {
           kind: 'action',
           id: 'new-space',
           label: t('sidebar.menu.createSpace'),
           icon: <Sparkles size={13.5} />,
-          onSelect: () => setSpaceModal({ mode: 'create' }),
+          onSelect: () => setDialog({ kind: 'space', target: { mode: 'create' } }),
         },
         { kind: 'separator' },
         {
@@ -1566,8 +1587,7 @@ export function App() {
           label: t('sidebar.menu.openSettings'),
           icon: <SettingsIcon size={13.5} />,
           onSelect: () => {
-            setSettingsTab('general');
-            setSettingsOpen(true);
+            openSettings('general');
           },
         },
       ],
@@ -1842,13 +1862,16 @@ export function App() {
                 }
               }}
               onOpenIconPicker={() =>
-                setSpaceModal({
-                  mode: 'edit',
-                  spaceId: activeSpace.id,
-                  initialName: activeSpace.name,
-                  initialHue: activeSpace.hue,
-                  initialIcon: activeSpace.icon,
-                  initialFocus: 'icon',
+                setDialog({
+                  kind: 'space',
+                  target: {
+                    mode: 'edit',
+                    spaceId: activeSpace.id,
+                    initialName: activeSpace.name,
+                    initialHue: activeSpace.hue,
+                    initialIcon: activeSpace.icon,
+                    initialFocus: 'icon',
+                  },
                 })
               }
               onSpaceHeaderContextMenu={(e) => openSpaceMenu(e, activeSpace)}
@@ -1896,7 +1919,7 @@ export function App() {
                   if (typeof id === 'string') setRenamingId(id);
                 })
               }
-              onOpenTheme={() => setThemeModalSpace(activeSpace)}
+              onOpenTheme={() => setDialog({ kind: 'theme', space: activeSpace })}
               onPinActiveTab={(parentId) => {
                 if (state.activeTabId !== undefined) {
                   void runCmd({
@@ -1965,8 +1988,7 @@ export function App() {
         }}
         onRemove={(archiveId) => void runCmd({ type: 'removeArchived', archiveId })}
         onOpenAll={() => {
-          setSettingsTab('archive');
-          setSettingsOpen(true);
+          openSettings('archive');
         }}
       />
 
@@ -1978,13 +2000,12 @@ export function App() {
         archiveFanOpen={archiveFanOpen}
         archivedCount={archivedTabs.length}
         onSelect={switchToSpace}
-        onCreate={() => setSpaceModal({ mode: 'create' })}
+        onCreate={() => setDialog({ kind: 'space', target: { mode: 'create' } })}
         onToggleArchiveFan={() => setArchiveFanOpen((prev) => !prev)}
         onToggleSidebarMode={handleToggleSidebarMode}
         onOpenSettings={() => {
           setArchiveFanOpen(false);
-          setSettingsTab('general');
-          setSettingsOpen(true);
+          openSettings('general');
         }}
         onMoveSpace={(spaceId, index) => void runCmd({ type: 'moveSpace', spaceId, index })}
         onDropOnSpace={handleDropOnSpace}
@@ -1999,7 +2020,7 @@ export function App() {
         target={spaceModal}
         sidebarWidthPx={hostSidebarWidth}
         onClose={(meta) => {
-          setSpaceModal(null);
+          closeDialog('space');
           handleModalDismiss(meta);
         }}
         onSubmit={({ name, hue, icon }) => {
@@ -2024,7 +2045,7 @@ export function App() {
         sidebarWidthPx={hostSidebarWidth}
         onPreview={setPreviewTheme}
         onClose={(meta) => {
-          setThemeModalSpace(null);
+          closeDialog('theme');
           handleModalDismiss(meta);
         }}
         onSave={(spaceId, theme) => {
@@ -2046,7 +2067,7 @@ export function App() {
         sidebarState={state}
         sidebarWidthPx={hostSidebarWidth}
         onClose={(meta) => {
-          setSettingsOpen(false);
+          closeDialog('settings');
           handleModalDismiss(meta);
         }}
         onUpdateSettings={(next) => {
