@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { STORAGE_KEYS, storage } from '../background/storage';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { ThemeMode } from '../core/types';
+import { resolveColorScheme, useRootSpaceHue, useSystemDark } from '../shared/appearance';
 
 export type StepId = 'welcome' | 'import' | 'edge' | 'shortcut' | 'command' | 'brave' | 'done';
 
@@ -26,16 +27,7 @@ export function hueForStep(step: StepId): number {
  */
 export function useAppearance(step: StepId) {
   const [theme, setThemeState] = useState<ThemeMode>(DEFAULT_SETTINGS.theme);
-  const [systemDark, setSystemDark] = useState(
-    () => window.matchMedia('(prefers-color-scheme: dark)').matches,
-  );
-
-  useEffect(() => {
-    const mq = window.matchMedia('(prefers-color-scheme: dark)');
-    const onChange = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener('change', onChange);
-    return () => mq.removeEventListener('change', onChange);
-  }, []);
+  const systemDark = useSystemDark();
 
   useEffect(() => {
     let active = true;
@@ -58,17 +50,16 @@ export function useAppearance(step: StepId) {
     };
   }, []);
 
-  const scheme: 'light' | 'dark' = theme === 'system' ? (systemDark ? 'dark' : 'light') : theme;
+  const scheme = resolveColorScheme(undefined, theme, systemDark);
+  const hue = hueForStep(step);
+  // Step hues are never neutral, so this sets --space-hue and clears data-neutral
+  useRootSpaceHue(hue);
 
   useEffect(() => {
-    const root = document.documentElement;
-    root.setAttribute('data-theme', scheme);
-    root.removeAttribute('data-neutral');
+    document.documentElement.setAttribute('data-theme', scheme);
   }, [scheme]);
 
   useEffect(() => {
-    const hue = hueForStep(step);
     document.documentElement.style.setProperty('--onb-hue', String(hue));
-    document.documentElement.style.setProperty('--space-hue', String(hue));
-  }, [step]);
+  }, [hue]);
 }
