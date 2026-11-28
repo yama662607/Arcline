@@ -322,7 +322,7 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     ).toHaveCount(0);
 
     // Filtering keeps input vertical top rock-solid (<= 2px), and Escape dismisses modal cleanly
-    const modalInput = modalFrame.getByRole('textbox', { name: 'Arcline コマンドバー' });
+    const modalInput = modalFrame.getByRole('combobox', { name: 'Arcline コマンドバー' });
     const initialTop = await modalInput.evaluate((el) => el.getBoundingClientRect().top);
     await modalInput.fill('zzz-no-match-query');
     const narrowedTop = await modalInput.evaluate((el) => el.getBoundingClientRect().top);
@@ -386,7 +386,7 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     await newTabPage!.keyboard.press('Escape');
     await expect(newTabPage!.getByTestId('wallpaper-customize-popover')).toBeHidden();
 
-    const pageInput = newTabPage!.getByRole('textbox', { name: 'Arcline コマンドバー' });
+    const pageInput = newTabPage!.getByRole('combobox', { name: 'Arcline コマンドバー' });
     await pageInput.focus();
     await expect(pageInput).toBeFocused();
     await expect(newTabPage!.locator('[data-command-item-kind="favorite"]').first()).toBeVisible();
@@ -405,7 +405,7 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
 
     // Live i18n switch & Escape clears active site-search chip/query, then closes empty New Tab back to tabA
     await arcline.setSettings({ language: 'en' });
-    const enInput = newTabPage!.getByRole('textbox', { name: 'Arcline Command Bar' });
+    const enInput = newTabPage!.getByRole('combobox', { name: 'Arcline Command Bar' });
     await expect(enInput).toBeVisible();
     await enInput.press('Escape'); // clears active query + site-search chip
     await enInput.press('Escape'); // closes empty New Tab and returns directly to tabA
@@ -454,7 +454,7 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
       .find((p) => p.url().includes('/empty-space.html?commandBar=1'));
     if (!newTabPage) throw new Error('New Tab Command Bar page missing');
     await expect(newTabPage.locator('[data-start-page-mode="newtab"]')).toBeVisible();
-    const input = newTabPage.getByRole('textbox', { name: 'Arcline コマンドバー' });
+    const input = newTabPage.getByRole('combobox', { name: 'Arcline コマンドバー' });
     await input.fill('Arcline Page TARGET');
     const targetRow = newTabPage.locator('button[data-command-item-kind="tab"]', {
       hasText: 'TARGET',
@@ -483,8 +483,16 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     await canvas.evaluate(() =>
       window.dispatchEvent(new CustomEvent('arcline:empty-space-command-bar', { detail: 'open' })),
     );
-    const canvasInput = canvas.getByRole('textbox', { name: 'Arcline コマンドバー' });
+    const canvasInput = canvas.getByRole('combobox', { name: 'Arcline コマンドバー' });
     await expect(canvasInput).toBeFocused();
+    // Combobox semantics: the input owns focus and points at the selected option; rows skip Tab
+    const selectedOption = canvas.getByRole('option', { selected: true });
+    await expect(selectedOption).toHaveCount(1);
+    const selectedId = await selectedOption.getAttribute('id');
+    await expect(canvasInput).toHaveAttribute('aria-activedescendant', selectedId ?? '');
+    await expect(canvas.getByRole('option').first()).toHaveAttribute('tabindex', '-1');
+    await canvasInput.press('ArrowDown');
+    await expect(canvasInput).not.toHaveAttribute('aria-activedescendant', selectedId ?? '');
     await canvasInput.press('Escape');
     await expect(shell).toHaveAttribute('data-arcline-command-bar', 'false');
     expect(canvas.url()).toBe(canvasUrl);
