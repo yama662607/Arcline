@@ -90,12 +90,12 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 | Asset | Dimensions | Status | EN / Universal Path | JA Path |
 | --- | --- | --- | --- | --- |
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `extension/public/icons/icon-128.png` | `extension/public/icons/icon-128.png` |
-| Screenshot 1 — Sidebar Overlay | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
-| Screenshot 2 — Unified Command Bar New Tab | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
-| Screenshot 3 — Window-Centered Settings | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-settings.png` | `release/cws-screenshots/ja/arcline-settings.png` |
-| Screenshot 4 — Space Theme Studio | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
-| Screenshot 5 — Overflowing Context Menu | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-context-menu.png` | `release/cws-screenshots/ja/arcline-context-menu.png` |
-| Screenshot 6 — 4-Step Start Guide | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-onboarding.png` | `release/cws-screenshots/ja/arcline-onboarding.png` |
+| Screenshot 1 — Sidebar beside a real note | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
+| Screenshot 2 — Command Bar with real sites | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
+| Screenshot 3 — Shortcuts | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-settings.png` | `release/cws-screenshots/ja/arcline-settings.png` |
+| Screenshot 4 — Design a Space | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
+| Screenshot 5 — Move a tab between Spaces | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-context-menu.png` | `release/cws-screenshots/ja/arcline-context-menu.png` |
+| Screenshot 6 — Bring Arc, or start fresh | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-onboarding.png` | `release/cws-screenshots/ja/arcline-onboarding.png` |
 
 *(High-DPI 2x Retina `2560×1600` originals for GitHub live in `docs/screenshots/` and `docs/screenshots/ja/`.)*
 
