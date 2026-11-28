@@ -1,0 +1,127 @@
+/*
+ * Arc-style Command Bar card. The surface is always a deep matte charcoal with macOS
+ * floating-panel rim lighting, in light and dark mode alike; only the selected row (and its arrow)
+ * takes the Space color, injected per render as --cmd-selected-bg / --cmd-selected-arrow.
+ */
+.arcline-cmd {
+  --cmd-bg: rgba(24, 25, 28, 0.96);
+  --cmd-bg-gradient: linear-gradient(
+    180deg,
+    rgba(31, 32, 36, 0.96) 0%,
+    rgba(21, 22, 25, 0.97) 100%
+  );
+  --cmd-border: rgba(255, 255, 255, 0.18);
+  --cmd-shadow:
+    0 32px 84px rgb(0 0 0 / 0.62), 0 12px 28px rgb(0 0 0 / 0.36), 0 0 0 1px rgb(0 0 0 / 0.55),
+    inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 0.5px rgb(255 255 255 / 0.06);
+  --cmd-ink: rgba(255, 255, 255, 0.86);
+  --cmd-ink-strong: #f5f5f7;
+  --cmd-muted: rgba(255, 255, 255, 0.44);
+  --cmd-rule: rgba(255, 255, 255, 0.08);
+  --cmd-kbd-border: rgba(255, 255, 255, 0.16);
+  --cmd-kbd-bg: rgba(255, 255, 255, 0.08);
+  --cmd-kbd-ink: rgba(255, 255, 255, 0.78);
+  --cmd-panel-bg: rgba(255, 255, 255, 0.04);
+  --cmd-pressed-bg: rgba(255, 255, 255, 0.12);
+  --cmd-pressed-ink: rgba(255, 255, 255, 0.92);
+  --cmd-selected-bg: rgba(255, 255, 255, 0.14);
+  --cmd-selected-arrow: #1c1c1f;
+  --cmd-selected-ink: #ffffff;
+  --cmd-selected-muted: rgba(255, 255, 255, 0.72);
+  --cmd-selected-label: rgba(255, 255, 255, 0.94);
+  --cmd-selected-chip-bg: rgba(255, 255, 255, 0.2);
+  --cmd-selected-kbd-border: rgba(255, 255, 255, 0.35);
+  --cmd-selected-shadow: inset 0 0.5px 0 rgb(255 255 255 / 0.16), 0 1px 3px rgb(0 0 0 / 0.24);
+
+  color-scheme: dark;
+  color: var(--cmd-ink);
+  background-color: var(--cmd-bg);
+  background-image: var(--cmd-bg-gradient);
+  border: 0.5px solid var(--cmd-border);
+  box-shadow: var(--cmd-shadow);
+  -webkit-backdrop-filter: blur(32px) saturate(1.2);
+  backdrop-filter: blur(32px) saturate(1.2);
+}
+
+.arcline-cmd-header {
+  border-bottom: 1px solid var(--cmd-rule);
+}
+
+.arcline-cmd-muted {
+  color: var(--cmd-muted);
+}
+
+.arcline-cmd-input {
+  color: var(--cmd-ink-strong);
+}
+
+.arcline-cmd-input::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.arcline-cmd-kbd {
+  border-color: var(--cmd-kbd-border);
+  background-color: var(--cmd-kbd-bg);
+  color: var(--cmd-kbd-ink);
+}
+
+.arcline-cmd-toggle[aria-expanded="true"] {
+  color: var(--cmd-pressed-ink);
+  background-color: var(--cmd-pressed-bg);
+}
+
+.arcline-cmd-help {
+  border-bottom: 1px solid var(--cmd-rule);
+  background-color: var(--cmd-panel-bg);
+  color: var(--cmd-kbd-ink);
+}
+
+.arcline-cmd-row {
+  color: var(--cmd-ink);
+  background-color: transparent;
+}
+
+.arcline-cmd-row[aria-selected="true"] {
+  color: var(--cmd-selected-ink);
+  background-color: var(--cmd-selected-bg);
+  box-shadow: var(--cmd-selected-shadow);
+}
+
+.arcline-cmd-row .arcline-cmd-host,
+.arcline-cmd-row .arcline-cmd-label,
+.arcline-cmd-row .arcline-cmd-arrow {
+  color: var(--cmd-muted);
+}
+
+.arcline-cmd-row[aria-selected="true"] .arcline-cmd-host {
+  color: var(--cmd-selected-muted);
+}
+
+.arcline-cmd-row[aria-selected="true"] .arcline-cmd-label {
+  color: var(--cmd-selected-label);
+}
+
+.arcline-cmd-row[aria-selected="true"] .arcline-cmd-arrow {
+  color: var(--cmd-selected-arrow);
+  background-color: #ffffff;
+}
+
+.arcline-cmd-alias {
+  background-color: var(--cmd-kbd-bg);
+  color: var(--cmd-kbd-ink);
+}
+
+.arcline-cmd-row[aria-selected="true"] .arcline-cmd-alias {
+  background-color: var(--cmd-selected-chip-bg);
+  color: var(--cmd-selected-ink);
+}
+
+.arcline-cmd-shortcut {
+  border-color: var(--cmd-rule);
+  color: var(--cmd-muted);
+}
+
+.arcline-cmd-row[aria-selected="true"] .arcline-cmd-shortcut {
+  border-color: var(--cmd-selected-kbd-border);
+  color: var(--cmd-selected-ink);
+}
