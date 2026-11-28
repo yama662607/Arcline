@@ -221,6 +221,9 @@ export interface ArclineFixture {
   worker: Worker;
   extensionId: string;
   windowId: number;
+  /** Arcline bookmark root and Favorites folder, guaranteed to exist before the test body runs. */
+  rootId: string;
+  favoritesId: string;
   browserLabel: string;
   serverUrl: string;
   userDataDir: string;
@@ -235,17 +238,32 @@ export const test = base.extend<{ arcline: ArclineFixture }>({
     const userDataDir = mkdtempSync(join(tmpdir(), 'arcline-e2e-'));
     const { context, worker, extensionId, browserLabel } = await launchExtensionContext(userDataDir);
 
-    // Ensure Arcline root + default Space exist before opening test pages
     const windowId = await worker.evaluate(async () => {
       const win = await chrome.windows.getLastFocused();
       return win.id ?? 1;
     });
+
+    // Ensure the Arcline root + Favorites folder exist before any test seeds bookmarks into them.
+    // On a cold CI start onInstalled's bootstrap can still be running when the test body begins,
+    // and seeding code that silently skipped a missing root caused flaky failures.
+    const readRoot = () =>
+      worker.evaluate(async () => {
+        const res = await chrome.storage.local.get('arcline:root');
+        const root = res['arcline:root'] as { rootId?: string; favoritesId?: string } | undefined;
+        return root?.rootId && root.favoritesId
+          ? { rootId: root.rootId, favoritesId: root.favoritesId }
+          : null;
+      });
+    await expect.poll(readRoot, { timeout: 15_000 }).not.toBeNull();
+    const rootIds = (await readRoot()) as { rootId: string; favoritesId: string };
 
     const fixture: ArclineFixture = {
       context,
       worker,
       extensionId,
       windowId,
+      rootId: rootIds.rootId,
+      favoritesId: rootIds.favoritesId,
       browserLabel,
       serverUrl: server.url,
       userDataDir,

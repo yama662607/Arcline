@@ -254,24 +254,17 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     arcline,
   }) => {
     // Seed Favorites + alias directly via chrome APIs (fast, no duplicate Arc import)
-    await arcline.worker.evaluate(async () => {
-      const rootRes = await chrome.storage.local.get('arcline:root');
-      const rootId = (rootRes['arcline:root'] as { rootId?: string } | undefined)?.rootId;
-      if (!rootId) return;
-      const children = await chrome.bookmarks.getChildren(rootId);
-      const favFolder = children.find((c) => c.title === 'Favorites');
-      if (favFolder) {
-        await chrome.bookmarks.create({
-          parentId: favFolder.id,
-          title: 'GitHub',
-          url: 'https://github.com/',
-        });
-        await chrome.bookmarks.create({
-          parentId: favFolder.id,
-          title: 'Notion',
-          url: 'https://www.notion.so/',
-        });
-      }
+    await arcline.worker.evaluate(async (favoritesId) => {
+      await chrome.bookmarks.create({
+        parentId: favoritesId,
+        title: 'GitHub',
+        url: 'https://github.com/',
+      });
+      await chrome.bookmarks.create({
+        parentId: favoritesId,
+        title: 'Notion',
+        url: 'https://www.notion.so/',
+      });
       const cur = (await chrome.storage.local.get('arcline:settings'))['arcline:settings'] ?? {};
       await chrome.storage.local.set({
         'arcline:settings': {
@@ -279,7 +272,7 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
           favoriteShortcuts: { 'https://www.notion.so/': { alias: 'docs' } },
         },
       });
-    });
+    }, arcline.favoritesId);
 
     const tabA = await arcline.context.newPage();
     await tabA.setViewportSize({ width: 1280, height: 800 });
@@ -490,13 +483,13 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
       .toBe(tabsBefore);
 
     // 2. Space empty canvas: bar starts hidden, opens on request, Esc hides it and keeps the page
-    const spaceId = await arcline.worker.evaluate(async () => {
-      const rootRes = await chrome.storage.local.get('arcline:root');
-      const root = rootRes['arcline:root'] as { rootId?: string; favoritesId?: string } | undefined;
-      if (!root?.rootId) return '';
-      const children = await chrome.bookmarks.getChildren(root.rootId);
-      return children.find((c) => c.url === undefined && c.id !== root.favoritesId)?.id ?? '';
-    });
+    const spaceId = await arcline.worker.evaluate(
+      async ({ rootId, favoritesId }) => {
+        const children = await chrome.bookmarks.getChildren(rootId);
+        return children.find((c) => c.url === undefined && c.id !== favoritesId)?.id ?? '';
+      },
+      { rootId: arcline.rootId, favoritesId: arcline.favoritesId },
+    );
     expect(spaceId).not.toBe('');
     const canvas = await arcline.context.newPage();
     const canvasUrl = `chrome-extension://${arcline.extensionId}/empty-space.html?spaceId=${spaceId}`;
