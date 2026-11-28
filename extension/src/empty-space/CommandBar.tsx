@@ -10,7 +10,7 @@ import {
   Star,
   X,
 } from 'lucide-react';
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type RefObject, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { isNeutralHue } from '../core/colors';
 import {
   buildCommandBarResults,
@@ -181,6 +181,8 @@ export function CommandBar({
   const pointerHoverEnabledRef = useRef(false);
   const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
   const lastHistoryTextRef = useRef<string | null>(null);
+  const listboxId = useId();
+  const optionId = (idx: number) => `${listboxId}-opt-${idx}`;
 
   const resetPointerHover = useCallback(() => {
     pointerHoverEnabledRef.current = false;
@@ -488,6 +490,13 @@ export function CommandBar({
             setSelectedIdx(0);
           }}
           onKeyDown={handleKeyDown}
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded={commandResult.items.length > 0}
+          aria-controls={listboxId}
+          aria-activedescendant={
+            commandResult.items[selectedIdx] ? optionId(selectedIdx) : undefined
+          }
           placeholder={
             activeChip
               ? t('commandBar.sitePlaceholder', { site: activeChip.label })
@@ -603,6 +612,9 @@ export function CommandBar({
 
       {/* Fused Live Results */}
       <div
+        id={listboxId}
+        role="listbox"
+        aria-label={t('commandBar.inputLabel')}
         className="arcline-scroll flex max-h-[280px] flex-col gap-1 px-2.5 py-2"
         onPointerMove={(e) => {
           const prev = lastPointerPosRef.current;
@@ -617,7 +629,7 @@ export function CommandBar({
         }}
       >
         {commandResult.items.length === 0 ? (
-          <div className="py-8 text-center text-[13px]" style={{ color: cardMuted }}>
+          <div role="status" className="py-8 text-center text-[13px]" style={{ color: cardMuted }}>
             {t('commandBar.noResults')}
           </div>
         ) : (
@@ -649,6 +661,11 @@ export function CommandBar({
                   rowRefs.current[idx] = el;
                 }}
                 type="button"
+                id={optionId(idx)}
+                role="option"
+                aria-selected={selected}
+                // Focus stays in the input (aria-activedescendant); Tab must not walk the rows
+                tabIndex={-1}
                 data-command-item-kind={item.kind}
                 data-selected={selected ? 'true' : 'false'}
                 onPointerMove={() => {
