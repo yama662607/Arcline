@@ -1,0 +1,72 @@
+import { useEffect, useState } from 'react';
+import type { CommandBarTab } from '../core/command-bar';
+
+export function toCommandBarTab(tab: chrome.tabs.Tab): CommandBarTab | undefined {
+  if (tab.id === undefined || tab.windowId === undefined) return undefined;
+  const url = tab.url ?? tab.pendingUrl ?? '';
+  if (!url) return undefined;
+  return {
+    id: tab.id,
+    windowId: tab.windowId,
+    title: tab.title ?? url,
+    url,
+    favIconUrl: tab.favIconUrl,
+    active: tab.active,
+  };
+}
+
+/**
+ * Open tabs across all windows, kept live via `chrome.tabs` events so titles, favicons and the
+ * active tab stay current while the Command Bar is open.
+ */
+export function useOpenTabs(): { tabs: CommandBarTab[]; loaded: boolean } {
+  const [tabs, setTabs] = useState<CommandBarTab[]>([]);
+  const [loaded, setLoaded] = useState(false);
+
+  useEffect(() => {
+    if (typeof chrome === 'undefined' || !chrome.tabs?.query) {
+      setLoaded(true);
+      return;
+    }
+    let active = true;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const refresh = () => {
+      void chrome.tabs
+        .query({})
+        .then((all) => {
+          if (!active) return;
+          setTabs(all.map(toCommandBarTab).filter((t): t is CommandBarTab => t !== undefined));
+          setLoaded(true);
+        })
+        .catch(() => {
+          if (active) setLoaded(true);
+        });
+    };
+    // Coalesce bursts (page loads fire several onUpdated events) into one query
+    const scheduleRefresh = () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(refresh, 40);
+    };
+    const onUpdated = (_id: number, info: chrome.tabs.OnUpdatedInfo) => {
+      if (info.title !== undefined || info.favIconUrl !== undefined || info.url !== undefined) {
+        scheduleRefresh();
+      }
+    };
+
+    refresh();
+    chrome.tabs.onCreated.addListener(scheduleRefresh);
+    chrome.tabs.onRemoved.addListener(scheduleRefresh);
+    chrome.tabs.onActivated.addListener(scheduleRefresh);
+    chrome.tabs.onUpdated.addListener(onUpdated);
+    return () => {
+      active = false;
+      if (timer) clearTimeout(timer);
+      chrome.tabs.onCreated.removeListener(scheduleRefresh);
+      chrome.tabs.onRemoved.removeListener(scheduleRefresh);
+      chrome.tabs.onActivated.removeListener(scheduleRefresh);
+      chrome.tabs.onUpdated.removeListener(onUpdated);
+    };
+  }, []);
+
+  return { tabs, loaded };
+}
