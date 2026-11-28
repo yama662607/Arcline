@@ -1,6 +1,7 @@
 import type { Language, LanguagePreference } from './types';
 import { commandBarEn, commandBarJa } from './messages/commandBar';
 import { commonEn, commonJa } from './messages/common';
+import { guideEn, guideJa } from './messages/guide';
 import { onboardingEn, onboardingJa } from './messages/onboarding';
 import { settingsEn, settingsJa } from './messages/settings';
 import { sidebarEn, sidebarJa } from './messages/sidebar';
@@ -18,6 +19,7 @@ const EN = {
   ...spacesEn,
   ...commandBarEn,
   ...onboardingEn,
+  ...guideEn,
 } as const;
 
 export type MessageKey = keyof typeof EN;
@@ -29,6 +31,7 @@ const JA: Record<MessageKey, string> = {
   ...spacesJa,
   ...commandBarJa,
   ...onboardingJa,
+  ...guideJa,
 };
 
 export const DICTIONARY: Readonly<Record<Language, Readonly<Record<MessageKey, string>>>> = {

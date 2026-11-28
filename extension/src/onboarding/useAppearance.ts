@@ -1,20 +1,30 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { STORAGE_KEYS, storage } from '../background/storage';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { ThemeMode } from '../core/types';
 
-const STEP_HUES = [235, 285, 165, 25] as const;
+export type StepId = 'welcome' | 'import' | 'edge' | 'shortcut' | 'command' | 'brave' | 'done';
 
-/** Per-step hue so the gradient background drifts gently as the guide progresses. */
-export function hueForStep(step: number): number {
-  return STEP_HUES[step] ?? STEP_HUES[0];
+/** Per-step hue so the background drifts gently. Cool/calm hues only — no reds that read as warnings. */
+const STEP_HUES: Record<StepId, number> = {
+  welcome: 235,
+  import: 170,
+  edge: 275,
+  shortcut: 230,
+  command: 255,
+  brave: 205,
+  done: 150,
+};
+
+export function hueForStep(step: StepId): number {
+  return STEP_HUES[step];
 }
 
 /**
- * Keeps `settings.theme` live, resolves it against `prefers-color-scheme`, and reflects the
+ * Keeps `settings.theme` live (read-only here; changed in Settings), resolves it against `prefers-color-scheme`, and reflects the
  * result on <html data-theme> so the shared Space theme tokens (light-dark()) follow it.
  */
-export function useAppearance(step: number) {
+export function useAppearance(step: StepId) {
   const [theme, setThemeState] = useState<ThemeMode>(DEFAULT_SETTINGS.theme);
   const [systemDark, setSystemDark] = useState(
     () => window.matchMedia('(prefers-color-scheme: dark)').matches,
@@ -61,12 +71,4 @@ export function useAppearance(step: number) {
     document.documentElement.style.setProperty('--onb-hue', String(hue));
     document.documentElement.style.setProperty('--space-hue', String(hue));
   }, [step]);
-
-  const setTheme = useCallback(async (next: ThemeMode) => {
-    setThemeState(next);
-    const current = await storage.getSettings();
-    await storage.setSettings({ ...current, theme: next });
-  }, []);
-
-  return { theme, setTheme };
 }

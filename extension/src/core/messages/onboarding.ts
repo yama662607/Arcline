@@ -1,5 +1,5 @@
 export const onboardingEn = {
-  // Header and navigation
+  // Chrome
   'onboarding.header.title': 'Start Guide',
   'onboarding.language.label': 'Language',
   'onboarding.language.auto': 'Auto',
@@ -7,106 +7,47 @@ export const onboardingEn = {
   'onboarding.language.ja': '日本語',
   'onboarding.nav.back': 'Back',
   'onboarding.nav.next': 'Next',
+  'onboarding.nav.skip': 'Skip',
   'onboarding.nav.finish': 'Start using Arcline',
-  'onboarding.nav.stepOf': 'Step {current} of {total}',
-  'onboarding.nav.hint': 'Tip: use the ← → keys and Enter to move through the guide.',
-  'onboarding.nav.stepper': 'Guide progress',
-  'onboarding.nav.goTo': 'Go to step {n}: {title}',
-  'onboarding.step.welcome': 'Welcome',
-  'onboarding.step.edge': 'Left edge',
-  'onboarding.step.import': 'Import',
-  'onboarding.step.commandBar': 'Command Bar',
-  'onboarding.common.copyUrl': 'Copy URL',
-  'onboarding.common.copyPath': 'Copy path',
-  'onboarding.common.copied': 'Copied',
+  'onboarding.nav.progress': 'Step {current} of {total}',
 
-  // Step 1: Welcome
-  'onboarding.welcome.eyebrow': 'Welcome to Arcline',
-  'onboarding.welcome.title': 'A calmer way to browse.',
-  'onboarding.welcome.body':
-    'An Arc-style vertical sidebar and Command Bar for Brave & Chrome. Set up the essentials in 4 quick steps.',
-  'onboarding.welcome.feature.spaces.title': 'Spaces',
-  'onboarding.welcome.feature.spaces.body': 'Separate contexts with custom themes.',
-  'onboarding.welcome.feature.pins.title': 'Pins & folders',
-  'onboarding.welcome.feature.pins.body': 'Synced as native browser bookmarks.',
-  'onboarding.welcome.feature.edge.title': 'Left-edge sidebar',
-  'onboarding.welcome.feature.edge.body': 'Hidden at 0px until you hover left.',
-  'onboarding.welcome.feature.command.title': 'Command Bar',
-  'onboarding.welcome.feature.command.body': 'Jump to tabs, pins, or web search.',
-  'onboarding.welcome.prefs.title': 'Basic preferences',
-  'onboarding.welcome.prefs.hint': 'Changeable anytime in Settings.',
-  'onboarding.welcome.language.title': 'Language',
-  'onboarding.welcome.language.hint': 'Switches the guide immediately.',
-  'onboarding.welcome.theme.title': 'Appearance',
-  'onboarding.welcome.theme.hint': 'Sidebar & Command Bar theme.',
-  'onboarding.welcome.theme.system': 'System',
-  'onboarding.welcome.theme.light': 'Light',
-  'onboarding.welcome.theme.dark': 'Dark',
-  'onboarding.welcome.search.title': 'Default search engine',
-  'onboarding.welcome.search.hint': 'Used for Command Bar web searches.',
-  'onboarding.welcome.preview.label': 'Live theme preview',
+  // Welcome
+  'onboarding.welcome.title': 'Welcome to Arcline',
+  'onboarding.welcome.subtitle': 'Have you been using Arc?',
+  'onboarding.welcome.arc': 'Yes, bring my Arc over',
+  'onboarding.welcome.fresh': 'No, start fresh',
 
-  // Step 2: Left edge and native tab bar
-  'onboarding.edge.title': 'Hover the left edge to reveal the sidebar.',
-  'onboarding.edge.body':
-    'Arcline stays hidden at 0px until you move your cursor to the left edge.',
-  'onboarding.edge.mock.try': 'Try it: move your cursor to the left edge below.',
-  'onboarding.edge.mock.tried': 'Nice! You opened it',
-  'onboarding.edge.mock.idle': 'Browse as usual',
-  'onboarding.edge.mock.hover': 'Move to the left edge',
-  'onboarding.edge.mock.open': 'The sidebar slides in',
-  'onboarding.edge.mock.away': 'Move away to hide it',
-  'onboarding.edge.speed.title': 'Hover response speed',
-  'onboarding.edge.speed.hint': 'Saves immediately.',
-  'onboarding.edge.speed.snappy': 'Snappy (40ms)',
-  'onboarding.edge.speed.balanced': 'Balanced (90ms)',
-  'onboarding.edge.speed.calm': 'Calm (180ms)',
-  'onboarding.edge.shortcut.label': 'Toggle sidebar',
-  'onboarding.edge.shortcut.hint': 'Also opens Side Panel on brave:// and chrome:// pages.',
-  'onboarding.edge.setup.badge': 'Recommended',
-  'onboarding.edge.setup.title': 'Hide the native tab bar (Brave)',
-  'onboarding.edge.setup.lead': '3 quick settings so Arcline becomes your clean, sole sidebar.',
-  'onboarding.edge.browser.brave': 'Brave',
-  'onboarding.edge.browser.chrome': 'Chrome / others',
-  'onboarding.edge.brave.step1':
-    'Tabs: turn ON "Use vertical tabs", "Hide completely when minimized", and "Show on the right".',
-  'onboarding.edge.brave.step2':
-    "Click the collapse button on Brave's tab bar so it shrinks to 0px.",
-  'onboarding.edge.brave.step3':
-    'Sidebar: set Show Sidebar to "Never" and Side panel position to "Left".',
-  'onboarding.edge.chrome.body':
-    'Chrome keeps its top tab strip; set Side panel position to Left in Appearance settings so Arcline opens on the left on chrome:// pages.',
-  'onboarding.edge.openSettings': 'Open appearance settings',
-  'onboarding.edge.copyFallback':
-    'Could not open that page. The URL was copied—paste it into the address bar.',
-
-  // Step 3: Arc import
-  'onboarding.import.title': 'Bring your Arc over.',
-  'onboarding.import.optional': 'Optional',
-  'onboarding.import.body':
-    'Import your Spaces, pinned tabs, folders and Top Apps from Arc in one click.',
-  'onboarding.import.where.title': 'Where is the file?',
-  'onboarding.import.where.autoDetected': 'Auto-selected for your OS',
-  'onboarding.import.where.mac': 'On macOS, Arc keeps it here:',
-  'onboarding.import.where.win': 'On Windows, Arc keeps it here:',
-  'onboarding.import.where.finder':
-    'In the file picker, press ⌘⇧G and paste (⌘V) to jump right to it.',
-  'onboarding.import.where.explorer':
-    'In the file picker, paste the path into the File name box and press Enter.',
-  'onboarding.import.where.copiedMac':
-    'Path copied! In the file dialog that just opened, press ⌘⇧G → ⌘V → Return.',
-  'onboarding.import.where.copiedWin':
-    'Path copied! Paste it into the File name box in the dialog and press Enter.',
+  // Arc import
+  'onboarding.import.title': 'Import from Arc',
+  'onboarding.import.subtitle': 'Click the button, then press these keys in the dialog.',
+  'onboarding.import.open': 'Open',
+  'onboarding.import.pick': 'Choose Arc data',
+  'onboarding.import.why':
+    'The button copies where Arc keeps its settings file. The keys paste that location to open the file.',
+  'onboarding.import.ready': 'Ready to import this.',
+  'onboarding.import.action': 'Import',
+  'onboarding.import.importing': 'Importing…',
+  'onboarding.import.another': 'Choose another file',
+  'onboarding.import.done': 'Imported.',
+  'onboarding.import.error.format': "This isn't Arc's StorableSidebar.json.",
+  'onboarding.import.error.json': 'Could not read that file.',
+  'onboarding.import.error.failed': 'Import failed. Please try again.',
+  'onboarding.import.stat.spaces': 'Spaces',
+  'onboarding.import.stat.favorites': 'Favorites',
+  'onboarding.import.spaceMeta': '{pins} pins · {folders} folders',
+  'onboarding.import.emptySpace': 'No pinned tabs',
+  'onboarding.import.destination':
+    'Everything is added to your bookmarks under “Other bookmarks / Arcline”. Your existing bookmarks stay as they are.',
+  'onboarding.import.skipped':
+    'Left out automatically: {deduped} duplicates, {empty} empty folders, {searches} search results.',
+  // Shared with Settings → Import
   'onboarding.import.copyAndPick': 'Copy path & choose file',
-  'onboarding.import.sample.try': 'Try sample preview',
+  'onboarding.import.where.finder':
+    'In the file picker, press ⌘⇧G → ⌘V → Enter to jump straight to it.',
+  'onboarding.import.where.explorer':
+    'Paste the path into the File name box in the picker, then press Enter.',
   'onboarding.import.sample.banner':
-    'Sample preview — explore Spaces, folders, and cleanup options before loading your own file.',
-  'onboarding.import.sample.importAction': 'Import sample into Arcline',
-  'onboarding.import.drop.title': 'Drop StorableSidebar.json here',
-  'onboarding.import.drop.or': 'or click to choose the file (you can also paste JSON with ⌘V)',
-  'onboarding.import.privacy':
-    'Everything stays on this device. The file is read and converted inside your browser, and it is never uploaded or sent anywhere.',
-  'onboarding.import.preview.title': 'Ready to import',
+    'Sample preview — see how Spaces, folders and automatic cleanup look before choosing your real file.',
   'onboarding.import.preview.spaces': 'Spaces',
   'onboarding.import.preview.pins': 'Pinned tabs',
   'onboarding.import.preview.folders': 'Folders',
@@ -118,62 +59,68 @@ export const onboardingEn = {
   'onboarding.import.preview.spaceFolders': '{count} folders',
   'onboarding.import.preview.emptySpace': 'No pinned items in this Space',
   'onboarding.import.preview.tidy':
-    'Tidied up: skipped {deduped} duplicates, {empty} empty folders and {searches} search URLs.',
+    'Auto-cleaned: skipped {deduped} duplicates, {empty} empty folders, and {searches} search URLs.',
   'onboarding.import.preview.spacePins': '{count} pins',
-  'onboarding.import.action': 'Import into Arcline',
-  'onboarding.import.importing': 'Importing…',
-  'onboarding.import.clear': 'Choose another file',
-  'onboarding.import.success.title': 'Imported',
-  'onboarding.import.success.body':
-    '{spaces} Spaces, {pins} pins and {favorites} favorites are now in your sidebar.',
-  'onboarding.import.error.format': "This doesn't look like Arc's StorableSidebar.json.",
-  'onboarding.import.error.json': 'Could not read that file. Choose a valid JSON file.',
-  'onboarding.import.error.failed': 'Import failed. Please try again.',
-  'onboarding.import.skip': 'Skip this step',
 
-  // Step 4: Command Bar and hotkey
-  'onboarding.command.title': 'Jump anywhere with the Command Bar.',
-  'onboarding.command.body':
-    'Search tabs, Favorites, history, and the web in one place. Add a trailing Space or press ⌘↵ for instant web search.',
-  'onboarding.command.mock.placeholder': 'Search tabs, favorites, history…',
-  'onboarding.command.mock.tryPlaceholder': 'Try "gh react" or click a chip below…',
-  'onboarding.command.mock.site': 'Search YouTube for "{query}"',
-  'onboarding.command.group.tabs': 'Tabs',
-  'onboarding.command.group.favorites': 'Favorites',
-  'onboarding.command.group.history': 'History',
-  'onboarding.command.group.web': 'Search the web',
-  'onboarding.command.sites.title': 'Site-search shortcuts',
-  'onboarding.command.sites.hint': 'Type prefix + Space (or Tab).',
-  'onboarding.command.sites.clickHint': 'Click a chip to try it live.',
-  'onboarding.command.tips.space': 'Space after word → Web search #1',
-  'onboarding.command.tips.cmdEnter': '⌘↵ / Ctrl+↵ → Direct web search',
-  'onboarding.command.tips.ctrlPN': '^P / ^N → Move selection',
-  'onboarding.command.hotkey.badge': 'Recommended',
-  'onboarding.command.hotkey.title': 'Zero-flicker ⌘T popup (Brave)',
-  'onboarding.command.hotkey.body':
-    'Rebind ⌘T directly to Arcline so the Command Bar pops over your current page with zero tab flash.',
-  'onboarding.command.hotkey.braveStep1': 'Open Brave Shortcuts and remove ⌘T from "New Tab".',
-  'onboarding.command.hotkey.braveStep2':
-    'Open Extension Shortcuts and bind ⌘T to "Open Arcline Command Bar" (scope: In Brave).',
-  'onboarding.command.hotkey.openBraveShortcuts': '1. Open Brave shortcuts',
-  'onboarding.command.hotkey.newTabCaption': 'Pops up over the current page',
-  'onboarding.command.hotkey.globalTitle': 'Custom shortcut (Chrome / Global)',
-  'onboarding.command.hotkey.global':
-    'Bind "Open Arcline Command Bar" in Extension Shortcuts to summon it cleanly on any page.',
-  'onboarding.command.raycast.title': 'Optional: CLI, Raycast & AI Agent Skill',
-  'onboarding.command.raycast.body':
-    'Copy the prompt below into your AI coding agent to install the CLI, Raycast extension, and Skill automatically.',
-  'onboarding.command.companion.copyPrompt': 'Copy AI Agent setup prompt',
-  'onboarding.command.companion.openGithub': 'GitHub',
-  'onboarding.command.companion.feedback': 'Feedback',
-  'onboarding.command.openShortcuts': '2. Open extension shortcuts',
-  'onboarding.command.openShortcutsChrome': 'Open extension shortcuts',
-  'onboarding.command.try': 'Try Command Bar',
-  'onboarding.command.done': 'You can reopen this guide anytime from Settings.',
+  // Left edge
+  'onboarding.edge.title': 'Move to the left edge',
+  'onboarding.edge.subtitle':
+    'Try it right here—the sidebar slides in from the left edge of this screen.',
+  'onboarding.edge.tried': 'That’s it! Move away and it hides again.',
+
+  // Command Bar
+  'onboarding.shortcut.title': 'Give ⌘T to Arcline',
+  'onboarding.shortcut.subtitle':
+    'Two settings, and ⌘T opens the Command Bar instantly—without a new tab flashing first.',
+  'onboarding.shortcut.step1': 'In Brave’s shortcuts, remove ⌘T from “New tab”.',
+  'onboarding.shortcut.step2':
+    'In extension shortcuts, set ⌘T for “Open Arcline Command Bar from anywhere” (scope: In Brave).',
+  'onboarding.shortcut.open1': 'Brave shortcuts',
+  'onboarding.shortcut.open2': 'Extension shortcuts',
+  'onboarding.shortcut.bound': '⌘T now opens Arcline’s Command Bar.',
+  'onboarding.shortcut.pending': '⌘T isn’t assigned to Arcline yet.',
+  'onboarding.shortcut.undo': 'To undo, add ⌘T back to “New tab” in Brave’s shortcuts.',
+  'onboarding.command.title': '{keys} opens the Command Bar',
+  'onboarding.command.subtitle': 'Search tabs, history and the web in one place.',
+  'onboarding.command.placeholder': 'Try typing “gh react”',
+  'onboarding.command.try': 'Open the Command Bar',
+  'onboarding.command.flicker': 'Make ⌘T open it instantly, without the flash',
+
+  // Brave tidy-up (Brave only)
+  'onboarding.brave.title': 'Set up Brave',
+  'onboarding.brave.subtitle':
+    'Set these six and Brave’s own tab bar disappears, leaving just Arcline—like Arc.',
+  'onboarding.brave.open': 'Open Brave settings',
+  'onboarding.brave.copied': 'Couldn’t open it. The URL is copied—paste it into the address bar.',
+  'onboarding.brave.tabs': 'Tabs',
+  'onboarding.brave.verticalTabs': 'Use vertical tabs',
+  'onboarding.brave.hideCollapsed': 'Hide completely when minimized',
+  'onboarding.brave.showRight': 'Show on the right',
+  'onboarding.brave.sidebar': 'Sidebar',
+  'onboarding.brave.showSidebar': 'Show Sidebar',
+  'onboarding.brave.never': 'Never',
+  'onboarding.brave.panelPosition': 'Side panel position',
+  'onboarding.brave.left': 'Left',
+  'onboarding.brave.on': 'On',
+  'onboarding.brave.collapse': 'Collapse the vertical tab bar',
+
+  // Done
+  'onboarding.done.title': 'You’re all set',
+  'onboarding.done.edge': 'Left edge',
+  'onboarding.done.edgeLabel': 'Show the sidebar',
+  'onboarding.done.commandLabel': 'Command Bar',
+  'onboarding.done.toggleLabel': 'Toggle the sidebar',
+  'onboarding.done.ai.title': 'Let AI organize it',
+  'onboarding.done.ai.body':
+    'With the CLI and Agent Skill, AI agents can look through and tidy your Spaces, pins and history.',
+  'onboarding.done.raycast.title': 'Raycast extension',
+  'onboarding.done.raycast.body': 'Search Arcline and open new tabs from any app.',
+  'onboarding.done.guide.title': 'Guide',
+  'onboarding.done.guide.body': 'Everything Arcline can do. Open it anytime from Settings.',
 } as const;
 
 export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
-  // Header and navigation
+  // Chrome
   'onboarding.header.title': 'スタートガイド',
   'onboarding.language.label': '言語',
   'onboarding.language.auto': '自動',
@@ -181,103 +128,46 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.language.ja': '日本語',
   'onboarding.nav.back': '戻る',
   'onboarding.nav.next': '次へ',
+  'onboarding.nav.skip': 'スキップ',
   'onboarding.nav.finish': 'Arcline を使い始める',
-  'onboarding.nav.stepOf': 'ステップ {current} / {total}',
-  'onboarding.nav.hint': 'ヒント: ← → キーと Enter でも進めます。',
-  'onboarding.nav.stepper': 'ガイドの進行状況',
-  'onboarding.nav.goTo': 'ステップ {n} へ移動: {title}',
-  'onboarding.step.welcome': 'ようこそ',
-  'onboarding.step.edge': '左端',
-  'onboarding.step.import': '移行',
-  'onboarding.step.commandBar': 'コマンドバー',
-  'onboarding.common.copyUrl': 'URL をコピー',
-  'onboarding.common.copyPath': 'パスをコピー',
-  'onboarding.common.copied': 'コピーしました',
+  'onboarding.nav.progress': 'ステップ {current} / {total}',
 
-  // Step 1: Welcome
-  'onboarding.welcome.eyebrow': 'Arcline へようこそ',
-  'onboarding.welcome.title': 'ブラウザを、もっと静かに、自分らしく。',
-  'onboarding.welcome.body':
-    'Brave / Chrome で使える Arc スタイルのサイドバー＆コマンドバー。大事な設定だけ 4 ステップで整えます。',
-  'onboarding.welcome.feature.spaces.title': 'Space',
-  'onboarding.welcome.feature.spaces.body': '用途ごとに分けてテーマも自由に。',
-  'onboarding.welcome.feature.pins.title': 'ピンとフォルダ',
-  'onboarding.welcome.feature.pins.body': '標準ブックマークとして自動同期。',
-  'onboarding.welcome.feature.edge.title': '左端サイドバー',
-  'onboarding.welcome.feature.edge.body': '普段は 0px、左端ホバーで表示。',
-  'onboarding.welcome.feature.command.title': 'コマンドバー',
-  'onboarding.welcome.feature.command.body': 'タブ・お気に入り・Web を一括検索。',
-  'onboarding.welcome.prefs.title': '基本設定',
-  'onboarding.welcome.prefs.hint': 'あとから設定画面でいつでも変更できます。',
-  'onboarding.welcome.language.title': '言語',
-  'onboarding.welcome.language.hint': 'ガイド全体がすぐに切り替わります。',
-  'onboarding.welcome.theme.title': '外観',
-  'onboarding.welcome.theme.hint': 'サイドバーとコマンドバーのテーマ。',
-  'onboarding.welcome.theme.system': 'システム',
-  'onboarding.welcome.theme.light': 'ライト',
-  'onboarding.welcome.theme.dark': 'ダーク',
-  'onboarding.welcome.search.title': '既定の検索エンジン',
-  'onboarding.welcome.search.hint': 'コマンドバーの Web 検索で使われます。',
-  'onboarding.welcome.preview.label': 'ライブテーマプレビュー',
+  // Welcome
+  'onboarding.welcome.title': 'Arcline へようこそ',
+  'onboarding.welcome.subtitle': 'これまで Arc を使っていましたか？',
+  'onboarding.welcome.arc': 'はい、Arc から移行する',
+  'onboarding.welcome.fresh': 'いいえ、新しく始める',
 
-  // Step 2: Left edge and native tab bar
-  'onboarding.edge.title': '左端にカーソルを寄せると、サイドバーが現れます。',
-  'onboarding.edge.body': '普段は 0px で隠れており、左端へ寄せると表示、離れると自動で隠れます。',
-  'onboarding.edge.mock.try': '試してみましょう。下の左端にカーソルを寄せてください。',
-  'onboarding.edge.mock.tried': '体験クリア！',
-  'onboarding.edge.mock.idle': 'いつもどおり閲覧',
-  'onboarding.edge.mock.hover': '左端へカーソルを移動',
-  'onboarding.edge.mock.open': 'サイドバーがスライドイン',
-  'onboarding.edge.mock.away': '離れると隠れます',
-  'onboarding.edge.speed.title': 'ホバー反応速度',
-  'onboarding.edge.speed.hint': '即座に保存されます。',
-  'onboarding.edge.speed.snappy': 'キビキビ (40ms)',
-  'onboarding.edge.speed.balanced': '標準 (90ms)',
-  'onboarding.edge.speed.calm': 'ゆったり (180ms)',
-  'onboarding.edge.shortcut.label': 'サイドバー開閉',
-  'onboarding.edge.shortcut.hint': 'brave:// や chrome:// ページでは標準サイドパネルが開きます。',
-  'onboarding.edge.setup.badge': '重要・おすすめ',
-  'onboarding.edge.setup.title': 'Brave の標準タブバーを隠す',
-  'onboarding.edge.setup.lead': 'この 3 つを設定すると、Arc と同じスッキリした画面になります。',
-  'onboarding.edge.browser.brave': 'Brave',
-  'onboarding.edge.browser.chrome': 'Chrome・その他',
-  'onboarding.edge.brave.step1':
-    '「タブ」で「垂直タブを使用」「最小化時に完全に隠す」「右側に表示」を ON にする。',
-  'onboarding.edge.brave.step2': 'タブバーの折りたたみボタンを押して 0px に畳む。',
-  'onboarding.edge.brave.step3':
-    '「サイドバー」を「表示しない」、「サイドパネルの位置」を「左」にする。',
-  'onboarding.edge.chrome.body':
-    'Chrome では標準タブバーを残したまま併用します。設定 →「外観」でサイドパネルの位置を「左」にしておくと快適です。',
-  'onboarding.edge.openSettings': '外観設定を開く',
-  'onboarding.edge.copyFallback':
-    'ページを開けませんでした。URL をコピーしたので、アドレスバーに貼り付けてください。',
-
-  // Step 3: Arc import
-  'onboarding.import.title': 'Arc から引っ越しましょう。',
-  'onboarding.import.optional': '任意',
-  'onboarding.import.body':
-    'Arc の Space・ピン留め・フォルダ・Top Apps を、ワンクリックで取り込めます。',
-  'onboarding.import.where.title': 'ファイルの場所',
-  'onboarding.import.where.autoDetected': 'OS を自動判定しました',
-  'onboarding.import.where.mac': 'macOS では、Arc は次の場所に保存しています。',
-  'onboarding.import.where.win': 'Windows では、Arc は次の場所に保存しています。',
+  // Arc import
+  'onboarding.import.title': 'Arc から取り込む',
+  'onboarding.import.subtitle': 'ボタンを押したら、開いた画面で次のキーを順に押します。',
+  'onboarding.import.open': '開く',
+  'onboarding.import.pick': 'Arc のデータを選ぶ',
+  'onboarding.import.why':
+    'ボタンを押すと、Arc の設定ファイルの場所がコピーされます。キー操作は、その場所を貼り付けてファイルを開くためのものです。',
+  'onboarding.import.ready': 'この内容で取り込みます。',
+  'onboarding.import.action': '取り込む',
+  'onboarding.import.importing': '取り込み中…',
+  'onboarding.import.another': '別のファイルを選ぶ',
+  'onboarding.import.done': '取り込みました。',
+  'onboarding.import.error.format': 'Arc の StorableSidebar.json ではないようです。',
+  'onboarding.import.error.json': 'ファイルを読み込めませんでした。',
+  'onboarding.import.error.failed': '取り込みに失敗しました。もう一度お試しください。',
+  'onboarding.import.stat.spaces': 'Space',
+  'onboarding.import.stat.favorites': 'お気に入り',
+  'onboarding.import.spaceMeta': 'ピン {pins} · フォルダ {folders}',
+  'onboarding.import.emptySpace': 'ピン留めはありません',
+  'onboarding.import.destination':
+    '取り込んだ内容は、ブックマークの「その他のブックマーク / Arcline」の中に追加されます。今あるブックマークはそのままです。',
+  'onboarding.import.skipped':
+    '重複 {deduped} 件・空のフォルダ {empty} 個・検索結果 {searches} 件は自動で除外します。',
+  // 設定 → インポートと共有
+  'onboarding.import.copyAndPick': 'パスをコピーしてファイルを選択',
   'onboarding.import.where.finder': 'ファイル選択画面で ⌘⇧G → ⌘V → Enter を押すとすぐ開けます。',
   'onboarding.import.where.explorer':
     'ファイル選択画面の「ファイル名」欄にパスを貼り付けて Enter を押してください。',
-  'onboarding.import.where.copiedMac':
-    'パスをコピーしました！開いたファイル選択ダイアログで ⌘⇧G → ⌘V → Return を押してください。',
-  'onboarding.import.where.copiedWin':
-    'パスをコピーしました！開いたダイアログの「ファイル名」欄に貼り付けて Enter を押してください。',
-  'onboarding.import.copyAndPick': 'パスをコピーしてファイルを選択',
-  'onboarding.import.sample.try': 'サンプルでプレビューを試す',
   'onboarding.import.sample.banner':
     'サンプルプレビュー — 実際のファイルを選ぶ前に、Space・フォルダ構成や自動整理の動作を体験できます。',
-  'onboarding.import.sample.importAction': 'サンプルを Arcline に取り込む',
-  'onboarding.import.drop.title': 'StorableSidebar.json をここにドロップ',
-  'onboarding.import.drop.or': 'またはクリックしてファイルを選択（JSON の直接貼り付け ⌘V も対応）',
-  'onboarding.import.privacy':
-    'すべてこの端末の中で完結します。ファイルはブラウザ内で読み込み・変換され、アップロードや送信は一切されません。',
-  'onboarding.import.preview.title': '取り込み内容のプレビュー',
   'onboarding.import.preview.spaces': 'Space',
   'onboarding.import.preview.pins': 'ピン留め',
   'onboarding.import.preview.folders': 'フォルダ',
@@ -291,56 +181,61 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.import.preview.tidy':
     '自動整理: 重複 {deduped} 件、空フォルダ {empty} 個、検索 URL {searches} 件を除外しました。',
   'onboarding.import.preview.spacePins': 'ピン {count} 件',
-  'onboarding.import.action': 'Arcline に取り込む',
-  'onboarding.import.importing': '取り込み中…',
-  'onboarding.import.clear': '別のファイルを選ぶ',
-  'onboarding.import.success.title': '取り込み完了',
-  'onboarding.import.success.body':
-    '{spaces} 個の Space、ピン {pins} 件、お気に入り {favorites} 件をサイドバーに追加しました。',
-  'onboarding.import.error.format': 'Arc の StorableSidebar.json ではないようです。',
-  'onboarding.import.error.json':
-    'ファイルを読み込めませんでした。有効な JSON ファイルを選んでください。',
-  'onboarding.import.error.failed': 'インポートに失敗しました。もう一度お試しください。',
-  'onboarding.import.skip': 'このステップをスキップ',
 
-  // Step 4: Command Bar and hotkey
-  'onboarding.command.title': 'コマンドバーで、検索もジャンプも一瞬で。',
-  'onboarding.command.body':
-    'タブ・お気に入り・履歴・Web 検索を 1 か所から。単語の後にスペース、または ⌘↵ ですぐ Web 検索できます。',
-  'onboarding.command.mock.placeholder': 'タブ・お気に入り・履歴を検索…',
-  'onboarding.command.mock.tryPlaceholder': '「gh react」と入力、または下のチップをクリック…',
-  'onboarding.command.mock.site': 'YouTube で「{query}」を検索',
-  'onboarding.command.group.tabs': 'タブ',
-  'onboarding.command.group.favorites': 'お気に入り',
-  'onboarding.command.group.history': '履歴',
-  'onboarding.command.group.web': 'Web を検索',
-  'onboarding.command.sites.title': 'サイト内検索ショートカット',
-  'onboarding.command.sites.hint': 'プレフィックス + スペース（または Tab）で発動。',
-  'onboarding.command.sites.clickHint': 'チップをクリックして今すぐ試せます。',
-  'onboarding.command.tips.space': '単語 + スペース → Web 検索を 1 位に',
-  'onboarding.command.tips.cmdEnter': '⌘↵ / Ctrl+↵ → そのまま Web 検索',
-  'onboarding.command.tips.ctrlPN': '^P / ^N → 候補を上下移動',
-  'onboarding.command.hotkey.badge': '重要・おすすめ',
-  'onboarding.command.hotkey.title': 'ちらつきゼロで ⌘T 起動（Brave）',
-  'onboarding.command.hotkey.body':
-    '⌘T を Arcline に直接割り当てると、新規タブを経由せず今のページ上に一瞬でポップアップします。',
-  'onboarding.command.hotkey.braveStep1':
-    'Brave のショートカット設定で「新しいタブ」の ⌘T を削除する。',
-  'onboarding.command.hotkey.braveStep2':
-    '拡張ショートカット設定で「コマンドバーを開く」に ⌘T を割り当てる（スコープは「Brave 内」）。',
-  'onboarding.command.hotkey.openBraveShortcuts': '1. Brave ショートカット設定',
-  'onboarding.command.hotkey.newTabCaption': '現在のページ上にポップアップ表示',
-  'onboarding.command.hotkey.globalTitle': 'ショートカット設定（Chrome・その他）',
-  'onboarding.command.hotkey.global':
-    '拡張ショートカット設定で「コマンドバーを開く」に任意のキーを割り当てると、どのページでも即座に開けます。',
-  'onboarding.command.raycast.title': '任意：CLI・Raycast・AI エージェント連携',
-  'onboarding.command.raycast.body':
-    '下のプロンプトを AI エージェントに貼り付けるだけで CLI・Raycast・Skill を一括導入できます。',
-  'onboarding.command.companion.copyPrompt': 'AI エージェント用プロンプトをコピー',
-  'onboarding.command.companion.openGithub': 'GitHub',
-  'onboarding.command.companion.feedback': 'フィードバック',
-  'onboarding.command.openShortcuts': '2. 拡張ショートカット設定',
-  'onboarding.command.openShortcutsChrome': '拡張ショートカット設定を開く',
-  'onboarding.command.try': 'コマンドバーを試す',
-  'onboarding.command.done': '準備完了です。このガイドは設定からいつでも見直せます。',
+  // Left edge
+  'onboarding.edge.title': '左端にカーソルを寄せる',
+  'onboarding.edge.subtitle': 'この画面の左端に寄せると、サイドバーが現れます。',
+  'onboarding.edge.tried': 'できました！ カーソルを離すと隠れます。',
+
+  // Command Bar
+  'onboarding.shortcut.title': '⌘T を Arcline に割り当てる',
+  'onboarding.shortcut.subtitle':
+    '2 つ設定すると、⌘T で新しいタブを経由せず、すぐにコマンドバーが開きます。',
+  'onboarding.shortcut.step1': 'Brave のショートカット設定で、「新しいタブ」から ⌘T を外す',
+  'onboarding.shortcut.step2':
+    '拡張機能のショートカット設定で、「どこからでも Arcline コマンドバーを開く」に ⌘T を割り当てる（範囲は「Brave 内」）',
+  'onboarding.shortcut.open1': 'Brave のショートカット',
+  'onboarding.shortcut.open2': '拡張機能のショートカット',
+  'onboarding.shortcut.bound': '⌘T でコマンドバーが開くようになりました',
+  'onboarding.shortcut.pending': 'まだ ⌘T は Arcline に割り当てられていません。',
+  'onboarding.shortcut.undo':
+    '元に戻すときは、Brave のショートカット設定で「新しいタブ」に ⌘T を登録し直します。',
+  'onboarding.command.title': '{keys} でコマンドバー',
+  'onboarding.command.subtitle': 'タブ・履歴・Web をまとめて検索できます。',
+  'onboarding.command.placeholder': '「gh react」と入力してみてください',
+  'onboarding.command.try': 'コマンドバーを開く',
+  'onboarding.command.flicker': '⌘T でちらつかずに開く設定',
+
+  // Brave tidy-up (Brave only)
+  'onboarding.brave.title': 'Brave の画面を整える',
+  'onboarding.brave.subtitle':
+    'この 6 つを設定すると、Brave のタブバーが消えて Arc と同じ画面になります。',
+  'onboarding.brave.open': 'Brave の設定を開く',
+  'onboarding.brave.copied':
+    '開けませんでした。URL をコピーしたので、アドレスバーに貼り付けてください。',
+  'onboarding.brave.tabs': 'タブ',
+  'onboarding.brave.verticalTabs': '垂直タブを使用',
+  'onboarding.brave.hideCollapsed': '最小化時に完全に隠す',
+  'onboarding.brave.showRight': '右側に表示',
+  'onboarding.brave.sidebar': 'サイドバー',
+  'onboarding.brave.showSidebar': 'サイドバーを表示',
+  'onboarding.brave.never': '表示しない',
+  'onboarding.brave.panelPosition': 'サイドパネルの位置',
+  'onboarding.brave.left': '左',
+  'onboarding.brave.on': 'オン',
+  'onboarding.brave.collapse': '縦タブバーを折りたたむ',
+
+  // Done
+  'onboarding.done.title': '準備ができました',
+  'onboarding.done.edge': '左端',
+  'onboarding.done.edgeLabel': 'サイドバーを表示',
+  'onboarding.done.commandLabel': 'コマンドバー',
+  'onboarding.done.toggleLabel': 'サイドバーの開閉',
+  'onboarding.done.ai.title': 'AI に整理してもらう',
+  'onboarding.done.ai.body':
+    'CLI と Agent Skill を使うと、AI エージェントが Space・ピン・履歴を調べて整理できます。',
+  'onboarding.done.raycast.title': 'Raycast 拡張',
+  'onboarding.done.raycast.body': 'どのアプリからでも、Arcline の検索や新規タブを開けます。',
+  'onboarding.done.guide.title': '使い方',
+  'onboarding.done.guide.body': 'できることの一覧です。設定画面からいつでも開けます。',
 };

@@ -16,6 +16,7 @@ export default defineConfig({
         emptySpace: resolve(import.meta.dirname, 'empty-space.html'),
         commandBar: resolve(import.meta.dirname, 'command-bar.html'),
         onboarding: resolve(import.meta.dirname, 'onboarding.html'),
+        guide: resolve(import.meta.dirname, 'guide.html'),
       },
       output: {
         entryFileNames: 'assets/[name]-[hash].js',
