@@ -29,6 +29,7 @@ import {
   type SiteSearchId,
 } from '../core/command-bar';
 import { verifyFramedAccess } from '../core/frame-auth';
+import { IS_MAC } from '../core/platform';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import { formatShortcutCombo } from '../core/shortcut-keys';
 import { isSafeNavigableUrl } from '../core/snapshot';
@@ -1094,7 +1095,7 @@ function EmptySpaceCanvas() {
                     {SEARCH_ENGINE_URLS[settings.searchEngine].label})
                   </span>
                   <span className="font-mono text-[11px]" style={{ color: cardMuted }}>
-                    {/Macintosh|Mac OS X|MacIntel/i.test(navigator.userAgent) ? '⌘↵' : 'Ctrl+↵'}
+                    {IS_MAC ? '⌘↵' : 'Ctrl+↵'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
@@ -1208,10 +1209,7 @@ function EmptySpaceCanvas() {
                             color: selected ? '#ffffff' : cardMuted,
                           }}
                         >
-                          {formatShortcutCombo(
-                            item.shortcut,
-                            /Macintosh|Mac OS X|MacIntel/i.test(navigator.userAgent),
-                          )}
+                          {formatShortcutCombo(item.shortcut, IS_MAC)}
                         </kbd>
                       )}
                       {rightLabel && (

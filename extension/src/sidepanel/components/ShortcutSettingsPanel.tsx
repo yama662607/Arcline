@@ -24,6 +24,7 @@ import {
 } from '../../onboarding/platform';
 import { useT } from '../i18n';
 import { Favicon } from './Favicon';
+import { IS_MAC } from '../../core/platform';
 
 const CUSTOM_ACTION_ROWS: ReadonlyArray<{
   action: CustomCommandAction;
@@ -62,9 +63,6 @@ interface ShortcutSettingsPanelProps {
   favorites: readonly Favorite[];
   onUpdateSettings: (next: Settings) => void;
 }
-
-const IS_MAC =
-  typeof navigator !== 'undefined' && /Macintosh|Mac OS X|MacIntel/i.test(navigator.userAgent);
 
 export function ShortcutSettingsPanel({
   settings,
