@@ -168,6 +168,15 @@ Chrome と同様の手順でサービスワーカーとポップアップをデ�
 
 ---
 
+### 握りつぶしているエラーを表示する（デバッグログ）
+
+背景スクリプトは、タブが途中で閉じられた場合などの「起きても問題ない失敗」を `debugWarn(label)` で黙って処理しています。不具合を調べるときは、Service Worker の DevTools コンソールで次を実行すると、ラベル付きで `console.warn` に出力されます。
+
+```js
+chrome.storage.local.set({ 'arcline:debug': true });   // 有効化
+chrome.storage.local.remove('arcline:debug');          // 無効化
+```
+
 ## ホットリロード (HMR)
 
 ### 開発モードでの HMR

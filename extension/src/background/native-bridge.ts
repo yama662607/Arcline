@@ -1,3 +1,4 @@
+import { debugWarn } from '../core/debug-log';
 import { resolveSpaceMeta, spaceHue } from '../core/colors';
 import { SITE_SEARCHES } from '../core/command-bar';
 import { sanitizeCustomSiteSearch } from '../core/settings';
@@ -26,7 +27,7 @@ interface BridgeResponse {
 async function resolveNormalWindowId(): Promise<number> {
   const win = await chrome.windows
     .getLastFocused({ windowTypes: ['normal'] })
-    .catch(() => undefined);
+    .catch(debugWarn('bridge: windows.getLastFocused'));
   if (win?.id !== undefined) return win.id;
   const all = await chrome.windows.getAll({ windowTypes: ['normal'] }).catch(() => []);
   if (all[0]?.id !== undefined) return all[0].id;
