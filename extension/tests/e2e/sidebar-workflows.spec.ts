@@ -220,9 +220,26 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     const onb = await arcline.context.newPage();
     onb.on('pageerror', (e) => errors.push(e.message));
     await onb.goto(`chrome-extension://${arcline.extensionId}/onboarding.html`);
-    await expect(onb.getByTestId('onboarding-step-1')).toBeVisible();
+    await expect(onb.getByTestId('onboarding-step-welcome')).toBeVisible();
     await onb.getByTestId('onboarding-language-toggle').locator('[data-value="en"]').click();
-    await expect(onb.getByRole('heading', { level: 1 })).toContainText('A calmer way to browse');
+    await expect(onb.getByRole('heading', { level: 1 })).toHaveText('Welcome to Arcline');
+    // "No, start fresh" skips the Arc import step entirely
+    await onb.getByTestId('onboarding-choice-fresh').click();
+    await expect(onb.getByTestId('onboarding-step-edge')).toBeVisible();
+    await onb.getByTestId('onboarding-next').click();
+    // Brave first asks to give ⌘T to Arcline, so the Command Bar step doesn't flash a new tab
+    if (arcline.browserLabel.startsWith('brave')) {
+      await expect(onb.getByTestId('onboarding-step-shortcut')).toBeVisible();
+      await onb.getByTestId('onboarding-next').click();
+    }
+    await expect(onb.getByTestId('onboarding-step-command')).toBeVisible();
+    await onb.getByTestId('onboarding-command-input').fill('gh react');
+    await expect(onb.locator('[data-demo-kind="siteSearch"]').first()).toBeVisible();
+    // Walk to the last step (Brave adds an optional tidy-up step) and check the real binding is shown
+    while (!(await onb.getByTestId('onboarding-essentials').isVisible())) {
+      await onb.getByTestId('onboarding-next').click();
+    }
+    await expect(onb.getByTestId('onboarding-toggle-shortcut')).toBeVisible();
 
     expect(errors).toEqual([]);
   });

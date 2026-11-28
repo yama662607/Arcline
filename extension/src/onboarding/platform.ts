@@ -9,11 +9,30 @@ export const ARC_SIDEBAR_PATHS: Record<ArcPathOs, string> = {
     '%LOCALAPPDATA%\\Packages\\TheBrowserCompany.Arc_ttt1ap7aakyb4\\LocalCache\\Local\\Arc\\StorableSidebar.json',
 };
 
-export const ARC_SIDEBAR_PATH = ARC_SIDEBAR_PATHS.mac;
-
 export const SHORTCUTS_URL = 'chrome://extensions/shortcuts';
 export const BRAVE_SHORTCUTS_URL = 'brave://settings/system/shortcuts';
 export const BRAVE_EXT_SHORTCUTS_URL = 'brave://extensions/shortcuts';
+export const BRAVE_APPEARANCE_URL = 'brave://settings/appearance';
+
+const REPO = 'https://github.com/yama662607/Arcline';
+export const FEEDBACK_FORM_URL =
+  'https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform';
+/** The in-extension guide; `section` jumps to one of its headings (e.g. "tools"). */
+export function guideUrl(section?: string): string {
+  const base = chrome.runtime?.getURL?.('guide.html') ?? 'guide.html';
+  return section ? `${base}#${section}` : base;
+}
+/** GitHub docs for the companion tools, in the reader's language. */
+export const DOC_LINKS = {
+  ai: {
+    en: `${REPO}#ai-integration-cli-arcline--agent-skill`,
+    ja: `${REPO}/blob/main/README.ja.md#ai-連携-cli--専用-skill`,
+  },
+  raycast: {
+    en: `${REPO}/tree/main/integrations/raycast#readme`,
+    ja: `${REPO}/tree/main/integrations/raycast#japanese`,
+  },
+} as const;
 
 interface BraveNavigator extends Navigator {
   brave?: { isBrave?: () => Promise<boolean> };
@@ -34,19 +53,42 @@ export function defaultArcPathOs(): ArcPathOs {
   return detectPlatform() === 'windows' ? 'windows' : 'mac';
 }
 
-/** Key caps for opening a new tab (Command Bar trigger). */
+/** Key caps for opening a new tab (the default Command Bar trigger). */
 export function newTabKeys(mac: boolean): string[] {
   return mac ? ['⌘', 'T'] : ['Ctrl', 'T'];
 }
 
-/** Key caps for the Command Bar hotkey (manifest: Alt+Shift+K, macOS: Command+Shift+K). */
-export function commandBarKeys(mac: boolean): string[] {
-  return mac ? ['⌘', '⇧', 'K'] : ['Alt', 'Shift', 'K'];
+const MAC_MODIFIERS = new Set(['⌃', '⌥', '⇧', '⌘']);
+
+/**
+ * Splits a `chrome.commands` shortcut into key caps.
+ * macOS reports symbols ("⌃G", "⇧⌘S"); other platforms report "Alt+Shift+B".
+ */
+export function shortcutToKeys(shortcut: string): string[] {
+  if (!shortcut) return [];
+  if (shortcut.includes('+')) return shortcut.split('+').filter(Boolean);
+  const keys: string[] = [];
+  let rest = shortcut;
+  while (rest && MAC_MODIFIERS.has(rest[0] ?? '')) {
+    keys.push(rest[0] ?? '');
+    rest = rest.slice(1);
+  }
+  if (rest) keys.push(rest);
+  return keys;
 }
 
-/** Key caps for the sidebar toggle (manifest: Alt+Shift+B, macOS: Control+Shift+B — avoids macOS Ctrl+B and Brave Cmd+B). */
-export function toggleSidebarKeys(mac: boolean): string[] {
-  return mac ? ['⌃', '⇧', 'B'] : ['Alt', 'Shift', 'B'];
+/**
+ * The shortcut actually bound to a manifest command. Reading it (instead of hard-coding the
+ * suggested key) stays correct when another extension took the key or the user rebound it.
+ * Resolves to [] when the command has no shortcut.
+ */
+export async function getCommandKeys(name: string): Promise<string[]> {
+  try {
+    const commands = await chrome.commands.getAll();
+    return shortcutToKeys(commands.find((c) => c.name === name)?.shortcut ?? '');
+  } catch {
+    return [];
+  }
 }
 
 export async function detectBrave(): Promise<boolean> {
@@ -80,11 +122,12 @@ export async function openBrowserPage(url: string): Promise<boolean> {
   }
 }
 
-export async function openNewTab(): Promise<void> {
+/** Asks the background to open the real Command Bar (same path as the keyboard shortcut). */
+export async function openRealCommandBar(): Promise<void> {
   try {
-    await chrome.tabs.create({});
+    await chrome.runtime.sendMessage({ arclineTriggerCommand: 'open-command-bar' });
   } catch {
-    /* nothing else to try; the user can open a tab manually */
+    await chrome.tabs.create({}).catch(() => undefined);
   }
 }
 

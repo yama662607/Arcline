@@ -1,88 +1,80 @@
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import type { LanguagePreference, ThemeMode } from '../core/types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { LanguagePreference } from '../core/types';
 import { useI18n } from '../sidepanel/i18n';
-import { finishOnboarding } from './platform';
-import { CommandBarStep } from './steps/CommandBarStep';
+import { detectBrave, finishOnboarding } from './platform';
+import { BraveStep } from './steps/BraveStep';
+import { CommandStep } from './steps/CommandStep';
+import { DoneStep } from './steps/DoneStep';
 import { EdgeStep } from './steps/EdgeStep';
 import { ImportStep } from './steps/ImportStep';
+import { ShortcutStep } from './steps/ShortcutStep';
 import { WelcomeStep } from './steps/WelcomeStep';
 import { Segmented } from './ui';
-import { useAppearance } from './useAppearance';
+import { type StepId, useAppearance } from './useAppearance';
 import './onboarding.css';
-
-const STEP_TITLE_KEYS = [
-  'onboarding.step.welcome',
-  'onboarding.step.edge',
-  'onboarding.step.import',
-  'onboarding.step.commandBar',
-] as const;
-const LAST_STEP = STEP_TITLE_KEYS.length - 1;
-
-function isInteractive(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false;
-  return target.closest('input, textarea, select, button, a, [contenteditable="true"]') !== null;
-}
 
 export function OnboardingApp() {
   const { t, preference, setPreference } = useI18n();
-  const [step, setStep] = useState(0);
+  /** null until the user answers "Have you been using Arc?". */
+  const [usedArc, setUsedArc] = useState<boolean | null>(null);
+  const [isBrave, setIsBrave] = useState(false);
+  const [index, setIndex] = useState(0);
   const [direction, setDirection] = useState<'forward' | 'backward'>('forward');
   const [finishing, setFinishing] = useState(false);
-  const { theme, setTheme } = useAppearance(step);
+  const [imported, setImported] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
 
-  const goTo = useCallback((next: number) => {
-    setStep((current) => {
-      const clamped = Math.max(0, Math.min(LAST_STEP, next));
-      if (clamped !== current) setDirection(clamped > current ? 'forward' : 'backward');
-      return clamped;
+  // Only the steps this user needs: import only for Arc users, Brave tidy-up only on Brave.
+  const steps = useMemo<StepId[]>(() => {
+    const list: StepId[] = ['welcome'];
+    if (usedArc) list.push('import');
+    list.push('edge');
+    // Brave: bind ⌘T to Arcline before trying it, otherwise ⌘T flashes a new tab first.
+    if (isBrave) list.push('shortcut');
+    list.push('command');
+    if (isBrave) list.push('brave');
+    list.push('done');
+    return list;
+  }, [usedArc, isBrave]);
+  const lastIndex = steps.length - 1;
+  const stepId = steps[Math.min(index, lastIndex)] ?? 'welcome';
+  useAppearance(stepId);
+
+  useEffect(() => {
+    let active = true;
+    void detectBrave().then((brave) => {
+      if (active) setIsBrave(brave);
     });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const finish = useCallback(async () => {
+  const goTo = useCallback(
+    (next: number) => {
+      const clamped = Math.max(0, Math.min(lastIndex, next));
+      setDirection(clamped >= index ? 'forward' : 'backward');
+      setIndex(clamped);
+    },
+    [index, lastIndex],
+  );
+
+  const choose = (arc: boolean) => {
+    setUsedArc(arc);
+    setDirection('forward');
+    setIndex(1);
+  };
+
+  const finish = async () => {
     setFinishing(true);
     await finishOnboarding();
     setFinishing(false);
-  }, []);
+  };
 
-  const next = useCallback(() => {
-    if (step >= LAST_STEP) void finish();
-    else goTo(step + 1);
-  }, [step, goTo, finish]);
-  const back = useCallback(() => goTo(step - 1), [step, goTo]);
-
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
-      const target = e.target;
-      if (
-        target instanceof HTMLElement &&
-        target.closest('input, textarea, select, [contenteditable="true"]')
-      )
-        return;
-      if (e.key === 'ArrowRight') {
-        if (step < LAST_STEP) {
-          e.preventDefault();
-          goTo(step + 1);
-        }
-      } else if (e.key === 'ArrowLeft') {
-        if (step > 0) {
-          e.preventDefault();
-          goTo(step - 1);
-        }
-      } else if (e.key === 'Enter' && !isInteractive(target)) {
-        e.preventDefault();
-        next();
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [step, goTo, next]);
-
-  // Move focus to the new step's heading (for screen readers and keyboard users) and reset scroll.
+  // Move focus to the new step's heading (screen readers, keyboard users) and reset scroll.
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
@@ -90,48 +82,36 @@ export function OnboardingApp() {
     }
     scrollRef.current?.scrollTo({ top: 0 });
     headingRef.current?.focus({ preventScroll: true });
-  }, [step]);
+  }, [stepId]);
 
   const stepProps = { headingRef };
-  const stepTitle = t(STEP_TITLE_KEYS[step] ?? STEP_TITLE_KEYS[0]);
+  const isWelcome = stepId === 'welcome';
+  const isLast = index >= lastIndex;
+  const skipping = stepId === 'import' && !imported;
 
   return (
-    <div ref={scrollRef} className="onb-root" data-testid="onboarding-root" data-step={step + 1}>
+    <div ref={scrollRef} className="onb-root" data-testid="onboarding-root" data-step={stepId}>
       <div className="onb-bg" aria-hidden="true" />
-      <div
-        aria-hidden="true"
-        className="arcline-grain-layer"
-        style={{ position: 'fixed', opacity: 0.1 }}
-      />
 
-      <div className="mx-auto flex min-h-full w-full max-w-[1120px] flex-col gap-5 px-5 py-6 sm:px-8 sm:py-8">
-        <header className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
-          <div className="flex items-center gap-3">
-            <span
-              className="grid size-9 place-items-center rounded-xl"
-              style={{ background: 'var(--ink)', color: 'var(--onb-on-ink)' }}
-              aria-hidden="true"
-            >
+      <div className="onb-shell">
+        <header className="onb-topbar">
+          <div className="onb-brand">
+            <span className="onb-logo" aria-hidden="true">
               <svg
                 aria-hidden="true"
                 viewBox="0 0 24 24"
-                width="20"
-                height="20"
+                width="18"
+                height="18"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="2.4"
                 strokeLinecap="round"
               >
                 <path d="M4.5 19C5 9 9 4.5 12 4.5S19 9 19.5 19" />
-                <path d="M9 19c.3-4 1.4-6.5 3-6.5s2.700 2.500 3 6.500" opacity="0.6" />
+                <path d="M9 19c.3-4 1.4-6.5 3-6.5s2.7 2.5 3 6.5" opacity="0.6" />
               </svg>
             </span>
-            <div className="flex items-baseline gap-2">
-              <span className="text-[17px] font-semibold tracking-[-0.01em]">Arcline</span>
-              <span className="text-[13px]" style={{ color: 'var(--ink-muted)' }}>
-                {t('onboarding.header.title')}
-              </span>
-            </div>
+            <span>Arcline</span>
           </div>
           <Segmented<LanguagePreference>
             label={t('onboarding.language.label')}
@@ -146,95 +126,78 @@ export function OnboardingApp() {
           />
         </header>
 
-        <nav
-          aria-label={t('onboarding.nav.stepper')}
-          className="flex items-center gap-1 overflow-x-auto pb-1"
+        <main
+          key={stepId}
+          className={`onb-main ${direction === 'forward' ? 'onb-enter-forward' : 'onb-enter-backward'}`}
+          data-testid={`onboarding-step-${stepId}`}
         >
-          {STEP_TITLE_KEYS.map((key, i) => (
-            <div key={key} className="flex items-center gap-1">
-              {i > 0 && (
-                <span className="onb-stepper-line" aria-hidden="true">
-                  <span style={{ transform: `scaleX(${i <= step ? 1 : 0})` }} />
-                </span>
-              )}
+          {stepId === 'welcome' && <WelcomeStep {...stepProps} onChoose={choose} />}
+          {stepId === 'import' && (
+            <ImportStep
+              {...stepProps}
+              imported={imported}
+              onImported={() => {
+                setImported(true);
+                goTo(index + 1);
+              }}
+            />
+          )}
+          {stepId === 'edge' && <EdgeStep {...stepProps} />}
+          {stepId === 'shortcut' && <ShortcutStep {...stepProps} />}
+          {stepId === 'command' && <CommandStep {...stepProps} showFlickerLink={!isBrave} />}
+          {stepId === 'brave' && <BraveStep {...stepProps} />}
+          {stepId === 'done' && <DoneStep {...stepProps} />}
+        </main>
+
+        <footer className="onb-bottombar">
+          <div>
+            {!isWelcome && (
               <button
                 type="button"
-                className="onb-stepper-item"
-                aria-current={i === step ? 'step' : undefined}
-                data-done={i < step}
-                data-testid={`onboarding-stepper-${i + 1}`}
-                aria-label={t('onboarding.nav.goTo', { n: i + 1, title: t(key) })}
-                onClick={() => goTo(i)}
+                className="onb-btn onb-btn-ghost"
+                data-testid="onboarding-back"
+                onClick={() => goTo(index - 1)}
               >
-                <span className="onb-stepper-dot">
-                  {i < step ? <Check size={13} strokeWidth={3} aria-hidden="true" /> : i + 1}
-                </span>
-                <span className="hidden sm:inline">{t(key)}</span>
+                <ArrowLeft size={16} aria-hidden="true" />
+                <span>{t('onboarding.nav.back')}</span>
               </button>
-            </div>
-          ))}
-        </nav>
-
-        <main className="onb-card flex flex-1 flex-col overflow-hidden rounded-[28px]">
-          <section
-            key={step}
-            className={`flex-1 p-6 sm:p-9 ${direction === 'forward' ? 'onb-step-enter-forward' : 'onb-step-enter-backward'}`}
-            data-testid={`onboarding-step-${step + 1}`}
-            aria-label={stepTitle}
-          >
-            {step === 0 && (
-              <WelcomeStep
-                {...stepProps}
-                theme={theme}
-                onThemeChange={(m: ThemeMode) => void setTheme(m)}
-              />
             )}
-            {step === 1 && <EdgeStep {...stepProps} />}
-            {step === 2 && <ImportStep {...stepProps} onSkip={() => goTo(3)} />}
-            {step === 3 && <CommandBarStep {...stepProps} />}
-          </section>
+          </div>
 
-          <footer
-            className="flex items-center justify-between gap-3 px-6 py-4 sm:px-9"
-            style={{ borderTop: '1px solid var(--onb-line)' }}
+          <ol
+            className="onb-dots"
+            aria-label={t('onboarding.nav.progress', { current: index + 1, total: steps.length })}
           >
-            <button
-              type="button"
-              className="onb-btn onb-btn-ghost"
-              data-testid="onboarding-back"
-              onClick={back}
-              disabled={step === 0}
-              style={{ visibility: step === 0 ? 'hidden' : 'visible' }}
-            >
-              <ArrowLeft size={16} aria-hidden="true" />
-              <span>{t('onboarding.nav.back')}</span>
-            </button>
-            <span
-              className="hidden text-center text-[12px] md:block"
-              style={{ color: 'var(--ink-muted)' }}
-            >
-              {t('onboarding.nav.stepOf', { current: step + 1, total: STEP_TITLE_KEYS.length })}
-              {' · '}
-              {t('onboarding.nav.hint')}
-            </span>
-            <button
-              type="button"
-              className="onb-btn onb-btn-primary"
-              data-testid="onboarding-next"
-              onClick={next}
-              disabled={finishing}
-            >
-              <span>
-                {step === LAST_STEP ? t('onboarding.nav.finish') : t('onboarding.nav.next')}
-              </span>
-              {step === LAST_STEP ? (
-                <Check size={16} aria-hidden="true" />
-              ) : (
-                <ArrowRight size={16} aria-hidden="true" />
-              )}
-            </button>
-          </footer>
-        </main>
+            {steps.map((id, i) => (
+              <li key={id} data-state={i === index ? 'current' : i < index ? 'done' : 'todo'} />
+            ))}
+          </ol>
+
+          <div className="onb-bottombar-end">
+            {!isWelcome && (
+              <button
+                type="button"
+                className={`onb-btn ${skipping ? 'onb-btn-soft' : 'onb-btn-primary'}`}
+                data-testid="onboarding-next"
+                onClick={() => (isLast ? void finish() : goTo(index + 1))}
+                disabled={finishing}
+              >
+                <span>
+                  {isLast
+                    ? t('onboarding.nav.finish')
+                    : skipping
+                      ? t('onboarding.nav.skip')
+                      : t('onboarding.nav.next')}
+                </span>
+                {isLast ? (
+                  <Check size={16} aria-hidden="true" />
+                ) : (
+                  <ArrowRight size={16} aria-hidden="true" />
+                )}
+              </button>
+            )}
+          </div>
+        </footer>
       </div>
     </div>
   );
