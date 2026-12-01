@@ -260,8 +260,8 @@ async function iconData(domain) {
 function smallPromoPoster(lang, iconSrc) {
   const ja = lang === 'ja';
   const copy = ja
-    ? { line1: 'アカウント不要。', line2: 'すべてローカル。' }
-    : { line1: 'No account.', line2: '100% local.' };
+    ? { line1: '隠れるサイドバー。', line2: '一瞬の横断検索。' }
+    : { line1: 'Float or dock.', line2: 'Search everything.' };
   return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
@@ -290,10 +290,10 @@ function smallPromoPoster(lang, iconSrc) {
     .brand img { width: 22px; height: 22px; border-radius: 6px; display: block; }
     h1 {
       margin: 0;
-      font-size: ${ja ? '40px' : '48px'};
+      font-size: ${ja ? '36px' : '40px'};
       font-weight: 800;
       letter-spacing: -.045em;
-      line-height: 1.08;
+      line-height: 1.1;
     }
   </style></head><body>
     <div class="brand"><img src="${iconSrc}" alt=""><span>Arcline</span></div>
@@ -452,29 +452,29 @@ function calloutsFor(lang) {
   if (lang === 'ja') {
     return {
       'arcline-overlay.png': {
-        label: '左端にカーソル',
+        label: '左端ホバーで表示・⌃G で固定',
         labelX: 392,
-        labelY: 96,
+        labelY: 74,
         fromX: 392,
-        fromY: 126,
+        fromY: 108,
         ctrlX: 344,
-        ctrlY: 146,
+        ctrlY: 128,
         toX: 312,
-        toY: 196,
+        toY: 174,
       },
       'arcline-command-bar.png': {
-        label: '⌘T でページ上に開く',
-        labelX: 882,
-        labelY: 88,
-        fromX: 882,
-        fromY: 122,
-        ctrlX: 842,
-        ctrlY: 158,
-        toX: 794,
+        label: '⌘T で Web・タブ・ピン・履歴を横断検索',
+        labelX: 734,
+        labelY: 78,
+        fromX: 842,
+        fromY: 126,
+        ctrlX: 814,
+        ctrlY: 162,
+        toX: 778,
         toY: 204,
       },
       'arcline-theme-studio.png': {
-        label: 'Space ごとに色を変える',
+        label: 'Space ごとにグラデーションを編集',
         labelX: 756,
         labelY: 112,
         fromX: 756,
@@ -484,33 +484,44 @@ function calloutsFor(lang) {
         toX: 694,
         toY: 236,
       },
+      'arcline-arc-import.png': {
+        label: 'Arc から Space・ピンを 1 クリック移行',
+        labelX: 736,
+        labelY: 42,
+        fromX: 874,
+        fromY: 92,
+        ctrlX: 846,
+        ctrlY: 132,
+        toX: 808,
+        toY: 170,
+      },
     };
   }
   return {
     'arcline-overlay.png': {
-      label: 'Hover the left edge',
+      label: 'Hover to float · ⌃G to dock',
       labelX: 392,
-      labelY: 96,
+      labelY: 74,
       fromX: 392,
-      fromY: 126,
+      fromY: 108,
       ctrlX: 344,
-      ctrlY: 146,
+      ctrlY: 128,
       toX: 312,
-      toY: 196,
+      toY: 174,
     },
     'arcline-command-bar.png': {
-      label: 'Press ⌘T over any page',
-      labelX: 868,
-      labelY: 88,
-      fromX: 868,
-      fromY: 122,
-      ctrlX: 834,
-      ctrlY: 158,
-      toX: 794,
+      label: '⌘T to search web, tabs, pins & history',
+      labelX: 738,
+      labelY: 78,
+      fromX: 842,
+      fromY: 126,
+      ctrlX: 814,
+      ctrlY: 162,
+      toX: 778,
       toY: 204,
     },
     'arcline-theme-studio.png': {
-      label: 'A color for each Space',
+      label: 'Custom gradient theme per Space',
       labelX: 756,
       labelY: 112,
       fromX: 756,
@@ -519,6 +530,17 @@ function calloutsFor(lang) {
       ctrlY: 186,
       toX: 694,
       toY: 236,
+    },
+    'arcline-arc-import.png': {
+      label: '1-click import from Arc (Spaces & pins)',
+      labelX: 742,
+      labelY: 42,
+      fromX: 874,
+      fromY: 92,
+      ctrlX: 846,
+      ctrlY: 132,
+      toX: 808,
+      toY: 170,
     },
   };
 }
@@ -776,9 +798,14 @@ async function captureLocale(lang, outDir, cwsDir) {
       return frame;
     }
 
-    // Sidebar mode, over the Arcline repository. Amazon showed a postal code in the header.
+    // Slide 1: Floating & docked sidebar + folder hover preview over the Arcline repository.
     const repoFrame = await openSidebar(pages.repo);
+    await repoFrame.getByRole('button', { name: copy.folder }).hover();
+    await repoFrame.locator('[data-folder-peek]').waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined);
+    await pages.repo.waitForTimeout(260);
     await pages.repo.screenshot({ path: join(outDir, 'arcline-overlay.png') });
+    await pages.repo.keyboard.press('Escape');
+    await pages.repo.waitForTimeout(160);
 
     // Context menu, over Wikipedia. Not the same page as the sidebar shot.
     const wikiFrame = await openSidebar(pages.wiki);
@@ -800,11 +827,16 @@ async function captureLocale(lang, outDir, cwsDir) {
       .evaluate((el) => el.click());
     await docsFrame.locator(`[data-active-space="${copy.reading}"]`).waitFor();
     await pages.docs.waitForTimeout(2000);
-    // A real click's mouseup lands on the backdrop after the window expands and closes the dialog.
+    // Slide 4: 1-click Arc import preview over Node.js.
     await docsFrame.getByRole('button', { name: labels.openSettings }).evaluate((el) => el.click());
-    await docsFrame.getByRole('button', { name: labels.shortcuts }).click();
-    await pages.docs.waitForTimeout(260);
-    await pages.docs.screenshot({ path: join(outDir, 'arcline-settings.png') });
+    await docsFrame.getByRole('button', { name: labels.importTab }).click();
+    await docsFrame.locator('input[type="file"]').setInputFiles({
+      name: 'StorableSidebar.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(demoSidebar(copy)), 'utf-8'),
+    });
+    await pages.docs.waitForTimeout(320);
+    await pages.docs.screenshot({ path: join(outDir, 'arcline-arc-import.png') });
     await docsFrame.getByRole('button', { name: labels.close }).click();
     await pages.docs.waitForTimeout(200);
 
@@ -890,13 +922,18 @@ async function captureLocale(lang, outDir, cwsDir) {
 
     // Export the exact 5 curated CWS screenshots (1280x800 opaque PNG) and clear stale ones.
     const cwsFiles = [
-      'arcline-hero.png',
       'arcline-overlay.png',
       'arcline-command-bar.png',
       'arcline-theme-studio.png',
+      'arcline-arc-import.png',
       'arcline-tools.png',
     ];
-    for (const stale of ['arcline-settings.png', 'arcline-context-menu.png', 'arcline-gradient.png']) {
+    for (const stale of [
+      'arcline-hero.png',
+      'arcline-settings.png',
+      'arcline-context-menu.png',
+      'arcline-gradient.png',
+    ]) {
       rmSync(join(cwsDir, stale), { force: true });
     }
     for (const file of cwsFiles) {

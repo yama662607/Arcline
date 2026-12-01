@@ -12,31 +12,31 @@ Arcline ships with `_locales/en` and `_locales/ja` inside the extension bundle (
 **Extension Name** [REQUIRED]
 `__MSG_extName__` → **Arcline**
 
-**Short Description** [REQUIRED] (`<= 132` chars; `125` chars in `_locales/en/messages.json`)
-Local-first, no-account Arc-style vertical sidebar with Spaces, global Favorites, left-edge hover, and a unified Command Bar.
+**Short Description** [REQUIRED] (`<= 132` chars; `119` chars in `_locales/en/messages.json`)
+Arc-style floating & docked sidebar for Chrome/Brave. Unified Command Bar, Space themes, 1-click Arc import & AI Skill.
 
 **Detailed Description** [REQUIRED]
-Arcline brings an Arc Browser-inspired vertical sidebar and unified Command Bar new tab page to Chrome and Brave — lightweight, bilingual (English & Japanese), and 100% local-first.
+Arcline brings an Arc Browser-inspired vertical sidebar, unified Command Bar, Space themes, 1-click Arc import, and AI Agent Skill support to Chrome and Brave — lightweight and bilingual (English & Japanese).
 
 Key Features
 
-100% Local, No Account Required
-Everything stays on your device. Arcline needs no sign-in, no cloud sync account, and makes zero outbound network requests or telemetry calls. Your Favorites, Spaces, and folders live natively inside your browser's own bookmarks.
+1. Floating Overlay & Docked Sidebar (`⌃G`)
+Switch freely between a 0px auto-hiding floating overlay (hover the left edge to slide out) and a persistent docked browser Side Panel with `⌃G` or the bottom-left dock button. Zoom-invariant UI, automatic background frame unloading to save RAM, and seamless native Side Panel fallback on `chrome://` and `brave://` pages.
 
-Left-Edge Auto-Hide Hover & Native Side Panel Sync
-Keep 100% of your screen for webpages. Move your cursor to the left edge of any webpage to slide out the frosted-glass sidebar, and move away to hide it automatically. Arcline stays zoom-invariant when zooming pages and unloads inactive background frames to keep RAM low. On internal browser pages (`chrome://`, `brave://`) where floating overlays cannot run, Arcline switches seamlessly to Chrome's native Side Panel with matching rounded styling.
+2. Arc-Style Unified Command Bar (`⌘T`)
+Press `⌘T` on any page to search across everything in one place: normal web search (Google, DuckDuckGo, or Brave), open tabs ("Switch to Tab"), Global Favorites, Space pins and folders, browser History, archived tabs, and Site Search shortcuts (`gh `, `yt `, `wiki `, `gpt `, `pplx `, `g ` + Tab).
 
-Arc-Style Unified Command Bar & New Tab Page
-Open a new tab to launch a fast keyboard-first Command Bar that fuses open tabs ("Switch to Tab"), Global Favorites, Space pinned folders, browser History, archived tabs, quick browser actions, and colored Site Search shortcuts (`gh `, `yt `, `wiki `, `gpt `, `pplx `, `g ` + Tab). Choose Google, DuckDuckGo, or Brave Search as your fallback engine.
+3. Arc-Style Space Theme Studio & Two-Finger Swipe
+Customize each Space with 1–3 point color gradients, harmony modes (Free / Analogous / Complementary / Triadic), vibrancy, subtle film grain, and per-Space Light or Dark mode. Swipe horizontally with two fingers on the sidebar to switch Spaces without triggering browser Back/Forward.
 
-Global Favorites & Bookmark-Backed Spaces
-Pin your everyday web apps once at the top of the sidebar and access them from any Space with live audio mute/unload controls. Organize permanent links in nested Space folders stored natively in your browser's bookmarks ("Other Bookmarks / Arcline"), ensuring zero data loss across restarts.
+4. Folder Hover Preview, Direct Favorite Reordering & Pin Controls
+Hover any folder to preview its contents and search inside it (`Arrow` + `Enter`) right beside the sidebar. Hold and drag Global Favorites directly to reorder them with smooth tile motion, unload open pins with `−`, or remove closed pins with `×`.
 
-Two-Finger Swipe & Space Theme Studio
-Swipe horizontally with two fingers over the sidebar to switch Spaces without triggering browser Back/Forward history navigation. Customize each Space with multi-point color gradients, harmony modes, vibrancy controls, subtle film grain, and per-Space Light or Dark mode.
+5. 1-Click Arc Import (`StorableSidebar.json`)
+Bring your Arc setup over in one click: Spaces (including theme gradients, grain, Light/Dark, and icons), pinned tabs, nested folders, and Top Apps (Favorites) are imported with automatic cleanup of empty folders and duplicates.
 
-Bilingual UI, 4-Step Start Guide & 1-Click Arc Import
-Instant English and Japanese localization (`Auto`, `English`, `日本語`), a 4-step interactive onboarding walkthrough on install, automatic idle-tab archiving, and 1-click import from Arc's `StorableSidebar.json`.
+6. AI Agent Skill, Raycast Extension & Native Bookmark Storage
+Edit Spaces, Favorites, and pins from AI coding agents (Claude Code, Codex, Antigravity) using the bundled Agent Skill and CLI, or jump to your tabs and Favorites from any app via the Raycast extension. All Favorites and Space folders are stored in your browser's native bookmarks ("Other Bookmarks / Arcline") so nothing is lost across restarts, with automatic archiving for idle tabs.
 
 Permissions Used (100% Local)
 - "Read and change all your data on all websites": Used solely to display the left-edge hover trigger and sidebar overlay on web pages. Page content is never read or transmitted.
@@ -53,34 +53,34 @@ Arcline makes zero outbound network requests and includes no analytics or tracki
 **拡張機能名**
 **Arcline**
 
-**概要（短い説明）** (`60` 文字 / 上限 `132` 文字以内)
-ローカル完結・アカウント不要のArc風縦型サイドバー。Space、共通お気に入り、左端ホバー表示、コマンドバーを搭載。
+**概要（短い説明）** (`61` 文字 / 上限 `132` 文字以内)
+フローティングと固定サイドバー両対応のArc風タブ管理。横断コマンドバー、Spaceテーマ編集、AI Skill・Arc移行対応。
 
 **詳細な説明**
-Arcline は、Arc Browser の洗練された縦型サイドバー体験と「お気に入り・タブ・履歴融合コマンドバー」を、超軽量・テレメトリゼロの環境で Chrome / Brave に再現するオープンソース拡張機能です。
+Arcline は、Arc Browser の縦型サイドバー・横断コマンドバー・Space テーマ編集・Arc ワンクリック移行・AI Agent Skill 連携を Chrome / Brave で実現するオープンソース拡張機能です。
 
 主な機能
 
-1. アカウント不要・完全ローカル完結
-サインインやクラウド登録は一切不要。外部サーバーへの通信やトラッキングを一切行わず、お気に入り・Space・履歴検索まですべてお使いのデバイス内だけで完結します。
+1. フローティング ＆ 固定サイドバー両対応（`⌃G`）
+普段は幅 0px で隠れて左端ホバーで出現する「フローティング」と、ブラウザのサイドパネルに常駐する「固定サイドバー」を `⌃G` または左下ボタンでワンタッチ切替できます。ページの拡大・縮小でも UI サイズが崩れず、`chrome://` や `brave://` ページでもネイティブサイドパネルにシームレス連携します。
 
-2. 左端ホバー自動表示オーバーレイ ＆ ネイティブサイドパネル連携
-普段は幅 0px で隠れており、画面左端にカーソルを近づけた瞬間だけすりガラス製のサイドバーが滑らかに展開します。ページの拡大・縮小（Cmd+/Cmd-）を行っても UI サイズが崩れず、非アクティブタブではメモリを自動解放します。設定ページや拡張機能管理ページ（chrome:// / brave://）でも Ctrl+B や Space 切替に連動し、同じ角丸カードデザインでネイティブサイドパネルが開きます。
+2. Web 検索・タブ・ピン・お気に入り・履歴を横断する Arc 風コマンドバー（`⌘T`）
+どのページ上でも `⌘T` でコマンドバーが展開し、通常の Web 検索（Google / DuckDuckGo / Brave）に加えて、開いているタブへの切替、共通お気に入り、Space のピン留め／フォルダ、閲覧履歴、アーカイブ、サイト内検索チップ（`gh` / `yt` / `wiki` / `gpt` / `pplx` / `g` + Tab）を 1 か所から横断検索できます。
 
-2. お気に入り・ピン留め・タブ・閲覧履歴を融合した Arc 風コマンドバー新規タブ
-新しいタブを開くと、開いているタブへの「タブに切替 ↗」、全 Space 共通のお気に入り、Space ごとのピン留めリンク／フォルダ、過去の閲覧履歴、クイックコマンド、さらに専用チップ検索（gh / yt / wiki / gpt / pplx / g + Tab）を 1 か所から高速に検索・実行できます。
+3. Arc 風 Space テーマスタジオ ＆ 2 本指横スワイプ切替
+Space ごとに 1〜3 色のグラデーション配置、調和モード、鮮やかさ、フィルム粒子ノイズ、ライト／ダークを自在に編集できます。サイドバー上のトラックパッド 2 本指横スワイプで、Web ページの戻る／進むと競合せず Space を往復できます。
 
-3. 消えない Favorites & ブックマーク連動 Spaces
-お気に入りや Space ごとの階層フォルダはブラウザ標準のブックマーク（「その他のブックマーク / Arcline」）に保存されるため、ブラウザ再起動や拡張の更新でもデータが失われません。
+4. フォルダホバープレビュー ＆ お気に入り直接並べ替え ＆ ピン操作
+フォルダにカーソルを乗せると右外側に中身と検索欄が展開し、そのまま絞り込んで `Enter` で即開けます。共通お気に入りはタイルをつかんで直接並べ替えられ、開いているピンは `−` でタブのみ閉じ、閉じているピンは `×` でピン解除できます。
 
-4. 2本指横スワイプ切替 ＆ Space テーマスタジオ
-サイドバー上での 2 本指トラックパッド操作だけで、Web ページの戻る／進むと競合することなく Space を往復できます。テーマスタジオでは 1〜3 色のグラデーション配置、調和モード、鮮やかさ、フィルム粒子ノイズ、Space 別ライト／ダークを細かく設定できます。
+5. Arc からのワンクリック移行（`StorableSidebar.json`）
+Arc の Space（色・粒子・ライト／ダーク・アイコン含む）・ピン留め・ネストフォルダ・Top Apps（お気に入り）を 1 クリックで一括取り込み。空フォルダや重複 URL も自動で整理します。
 
-5. 日英バイリンガル対応 ＆ 初回スタートガイド ＆ Arc ワンクリック移行
-インストール直後に 4 ステップの導入ガイドが開き、UI 言語もワンクリックで英語／日本語をリアルタイム切替可能。Arc の StorableSidebar.json からの一括移行や、一時タブの自動アーカイブ機能も備えています。
+6. AI Agent Skill・Raycast 連携 ＆ 標準ブックマーク保存
+同梱の Agent Skill・CLI により、Claude Code / Codex / Antigravity などの AI エージェントから Space・お気に入り・ピンを直接編集可能。Raycast 拡張で他のアプリ作業中でもお気に入りやタブを即検索できます。データはお使いのブラウザ標準ブックマーク（「その他のブックマーク / Arcline」）に保存されるため再起動や更新でも消えず、一時タブの自動アーカイブにも対応しています。
 
 プライバシーについて
-Arcline は外部サーバーへの通信や利用統計の収集を一切行いません。すべての設定・履歴検索・ブックマーク管理はお使いのデバイス内で完結します。
+Arcline はアカウント登録不要・外部サーバーへの通信や利用統計の収集を一切行わず、すべてデバイス内で完結します。
 
 サポート・ご要望: https://github.com/yama662607/Arcline/issues
 
@@ -98,13 +98,13 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 | --- | --- | --- | --- | --- |
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `extension/public/icons/icon-128.png` | `extension/public/icons/icon-128.png` |
 | Small Promo Tile | 440×280 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-promo-small.png` | `release/cws-screenshots/ja/arcline-promo-small.png` |
-| Screenshot 1 — Hero poster (local-first, no account) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-hero.png` | `release/cws-screenshots/ja/arcline-hero.png` |
-| Screenshot 2 — Left-edge sidebar over GitHub | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
-| Screenshot 3 — Command Bar over Wikipedia (⌘T) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
-| Screenshot 4 — Space Theme Studio (Reading theme) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
-| Screenshot 5 — Agent Skill and Raycast poster | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-tools.png` | `release/cws-screenshots/ja/arcline-tools.png` |
+| Screenshot 1 — Floating & docked sidebar + folder peek | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
+| Screenshot 2 — Arc-style unified Command Bar (⌘T) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
+| Screenshot 3 — Space Theme Studio (Reading theme) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
+| Screenshot 4 — 1-click Arc import (`StorableSidebar.json`) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-arc-import.png` | `release/cws-screenshots/ja/arcline-arc-import.png` |
+| Screenshot 5 — AI Agent Skill & Raycast poster | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-tools.png` | `release/cws-screenshots/ja/arcline-tools.png` |
 
-*(High-DPI originals are not in git. Reference copies are on the Mac Studio at `~/Code/Reference/Arcline/screenshots/` (`en` at the top level, Japanese under `ja/`). Store-size 1280×800 copies from the capture script are under `cws/`. The CWS listing uses five images in order: hero, overlay, command bar, theme studio, and tools.)*
+*(High-DPI originals are not in git. Reference copies are on the Mac Studio at `~/Code/Reference/Arcline/screenshots/` (`en` at the top level, Japanese under `ja/`). Store-size 1280×800 copies from the capture script are under `release/cws-screenshots/`. The CWS listing uses Small Promo Tile + five screenshots: overlay, command bar, theme studio, Arc import, and tools.)*
 
 ---
 

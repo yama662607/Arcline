@@ -3,7 +3,7 @@
     "message": "Arcline"
   },
   "extDescription": {
-    "message": "ローカル完結・アカウント不要のArc風縦型サイドバー。Space、共通お気に入り、左端ホバー表示、コマンドバーを搭載。"
+    "message": "フローティングと固定サイドバー両対応のArc風タブ管理。横断コマンドバー、Spaceテーマ編集、AI Skill・Arc移行対応。"
   },
   "actionTitle": {
     "message": "Arcline サイドバーを開く"

@@ -3,7 +3,7 @@
     "message": "Arcline"
   },
   "extDescription": {
-    "message": "Local-first, no-account Arc-style vertical sidebar with Spaces, global Favorites, left-edge hover, and a unified Command Bar."
+    "message": "Arc-style floating & docked sidebar for Chrome/Brave. Unified Command Bar, Space themes, 1-click Arc import & AI Skill."
   },
   "actionTitle": {
     "message": "Open Arcline Sidebar"
