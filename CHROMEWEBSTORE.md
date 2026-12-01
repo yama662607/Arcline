@@ -36,7 +36,7 @@ Hover any folder to preview its contents and search inside it (`Arrow` + `Enter`
 Bring your Arc setup over in one click: Spaces (including theme gradients, grain, Light/Dark, and icons), pinned tabs, nested folders, and Top Apps (Favorites) are imported with automatic cleanup of empty folders and duplicates.
 
 6. AI Agent Skill, Raycast Extension & Native Bookmark Storage
-Edit Spaces, Favorites, and pins from AI coding agents (Claude Code, Codex, Antigravity) using the bundled Agent Skill and CLI, or jump to your tabs and Favorites from any app via the Raycast extension. All Favorites and Space folders are stored in your browser's native bookmarks ("Other Bookmarks / Arcline") so nothing is lost across restarts, with automatic archiving for idle tabs.
+Edit Spaces, Favorites, and pins from AI coding agents (Claude Code, Codex, Antigravity) using the bundled Agent Skill and CLI, or jump to your open tabs, Spaces, and Favorites from any app via the official Raycast extension (7 commands). Install both from the in-extension Guide ("Tools" tab) or at https://github.com/yama662607/Arcline/tree/main/integrations/raycast. All Favorites and Space folders are stored in your browser's native bookmarks ("Other Bookmarks / Arcline") so nothing is lost across restarts, with automatic archiving for idle tabs.
 
 Permissions Used (100% Local)
 - "Read and change all your data on all websites": Used solely to display the left-edge hover trigger and sidebar overlay on web pages. Page content is never read or transmitted.
@@ -76,8 +76,8 @@ Space ごとに 1〜3 色のグラデーション配置、調和モード、鮮�
 5. Arc からのワンクリック移行（`StorableSidebar.json`）
 Arc の Space（色・粒子・ライト／ダーク・アイコン含む）・ピン留め・ネストフォルダ・Top Apps（お気に入り）を 1 クリックで一括取り込み。空フォルダや重複 URL も自動で整理します。
 
-6. AI Agent Skill・Raycast 連携 ＆ 標準ブックマーク保存
-同梱の Agent Skill・CLI により、Claude Code / Codex / Antigravity などの AI エージェントから Space・お気に入り・ピンを直接編集可能。Raycast 拡張で他のアプリ作業中でもお気に入りやタブを即検索できます。データはお使いのブラウザ標準ブックマーク（「その他のブックマーク / Arcline」）に保存されるため再起動や更新でも消えず、一時タブの自動アーカイブにも対応しています。
+6. AI Agent Skill・Raycast 拡張 ＆ 標準ブックマーク保存
+同梱の Agent Skill・CLI により、Claude Code / Codex / Antigravity などの AI エージェントから Space・お気に入り・ピンを直接編集可能。公式 Raycast 拡張（7 コマンド：開いているタブ切替・Space 切替・現在タブの即ピン留め等）で他のアプリ作業中でも Arcline を自在に操作できます（拡張内の「ガイド → ツール」または https://github.com/yama662607/Arcline/tree/main/integrations/raycast から簡単導入）。データはブラウザ標準ブックマーク（「その他のブックマーク / Arcline」）に保存されるため再起動や更新でも消えず、一時タブの自動アーカイブにも対応しています。
 
 プライバシーについて
 Arcline はアカウント登録不要・外部サーバーへの通信や利用統計の収集を一切行わず、すべてデバイス内で完結します。

@@ -21,17 +21,19 @@ export function raycastPrompt(lang: 'en' | 'ja', version: string): string {
   if (lang === 'ja') {
     return `https://github.com/yama662607/Arcline の Arcline ${version} 用 Raycast 拡張を導入してください（手順は integrations/raycast/README.md 参照）：
 1. Raycast がインストールされているか、Bun または npm が使えるかを確認する。
-2. リポジトリを取得し（既にあれば再利用）、\`integrations/raycast\` で依存をインストールする（\`bun install\`、Bun がなければ \`npm install && npm run build\`）。
-3. Raycast の「Import Extension」で \`integrations/raycast\` を選ぶ手順を、フォルダの絶対パス付きで私に案内する（この操作は私が行います）。
-4. 続けて、Raycast 設定 → Extensions → Arcline で Browser（Brave / Chrome）と Profile Directory を選び、「Search Arcline Command Bar」にホットキーを割り当てる方法を案内する。
-5. ブックマークや個人データは一切変更しない。`;
+2. リポジトリを取得し（既にあれば再利用）、\`integrations/raycast\` で依存をインストール＆ビルドする（\`bun install && bun run build\`、Bun がなければ \`npm install && npm run build\`）。
+3. 開いているタブ検索・Space 切替・現在タブの即ピン留めも使えるように、\`node packages/arcline-cli/bin/arcline.mjs bridge install --browser brave\`（Chrome 利用時は \`--browser chrome\`）でライブブリッジを登録する。
+4. Raycast の「Import Extension」で \`integrations/raycast\` を選ぶ手順を、フォルダの絶対パス付きで私に案内する（この操作は私が行います）。
+5. 続けて、Raycast 設定 → Extensions → Arcline で Browser（Brave / Chrome）と Profile Directory を選び、「Search Arcline Command Bar」や「Switch Arcline Space」にホットキーを割り当てる方法を案内する。
+6. ブックマークや個人データは一切変更しない。`;
   }
   return `Install the Raycast extension for Arcline ${version} from https://github.com/yama662607/Arcline (see integrations/raycast/README.md):
 1. Check that Raycast is installed and that Bun or npm is available.
-2. Get the repository (reuse it if already cloned) and install dependencies in \`integrations/raycast\` (\`bun install\`, or \`npm install && npm run build\` without Bun).
-3. Walk me through Raycast's "Import Extension" command and selecting \`integrations/raycast\`, giving me the folder's absolute path (I will do this step).
-4. Then explain how to pick the Browser (Brave / Chrome) and Profile Directory under Raycast Settings → Extensions → Arcline, and assign a hotkey to "Search Arcline Command Bar".
-5. Do not modify any bookmarks or personal data.`;
+2. Get the repository (reuse it if already cloned), then install and build in \`integrations/raycast\` (\`bun install && bun run build\`, or \`npm install && npm run build\` without Bun).
+3. Run \`node packages/arcline-cli/bin/arcline.mjs bridge install --browser brave\` (or \`--browser chrome\`) so live Open Tabs, Switch Space, and Pin Current Tab work immediately.
+4. Walk me through Raycast's "Import Extension" command and selecting \`integrations/raycast\`, giving me the folder's absolute path (I will do this step).
+5. Then explain how to pick the Browser (Brave / Chrome) and Profile Directory under Raycast Settings → Extensions → Arcline, and assign hotkeys to "Search Arcline Command Bar" and "Switch Arcline Space".
+6. Do not modify any bookmarks or personal data.`;
 }
 
 export function extensionVersion(): string {

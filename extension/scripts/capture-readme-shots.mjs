@@ -257,47 +257,100 @@ async function iconData(domain) {
   return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
-function smallPromoPoster(lang, iconSrc) {
+function smallPromoPoster(lang, iconSrc, overlaySrc, cmdSrc) {
   const ja = lang === 'ja';
   const copy = ja
     ? { line1: '隠れるサイドバー。', line2: '一瞬の横断検索。' }
-    : { line1: 'Float or dock.', line2: 'Search everything.' };
+    : { line1: 'Float or dock.', line2: 'Search it all.' };
   return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
     body {
+      position: relative;
+      font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      font-feature-settings: "palt" 1;
+      background:
+        radial-gradient(circle at 10% 12%, rgba(255, 224, 102, 0.84), transparent 52%),
+        radial-gradient(circle at 92% 18%, rgba(58, 198, 240, 0.68), transparent 54%),
+        radial-gradient(circle at 72% 94%, rgba(145, 98, 240, 0.62), transparent 58%),
+        linear-gradient(150deg, #fae9a6 0%, #d4f3ff 48%, #e6d7ff 100%);
+      color: #141316;
+    }
+    .copy {
+      position: absolute;
+      left: 24px;
+      top: 24px;
+      z-index: 4;
       display: flex;
       flex-direction: column;
-      justify-content: center;
-      gap: 18px;
-      padding: 28px 34px;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", sans-serif;
-      background:
-        radial-gradient(circle at 12% 16%, rgba(255, 224, 102, 0.78), transparent 52%),
-        radial-gradient(circle at 88% 22%, rgba(62, 198, 238, 0.62), transparent 56%),
-        radial-gradient(circle at 74% 90%, rgba(149, 102, 238, 0.58), transparent 56%),
-        linear-gradient(155deg, #f9ebb2 0%, #d8f4ff 48%, #e9dcff 100%);
-      color: #161412;
+      gap: 12px;
+      max-width: 248px;
     }
     .brand {
-      display: inline-flex; align-items: center; gap: 9px; align-self: flex-start;
-      padding: 5px 13px 5px 6px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.84);
-      border: 1px solid rgba(255, 255, 255, 0.95);
-      box-shadow: 0 6px 18px rgba(40, 30, 20, 0.08);
-      font-size: 14px; font-weight: 700; letter-spacing: -.02em;
+      display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
+      padding: 4px 11px 4px 5px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.86);
+      border: 0.5px solid rgba(255, 255, 255, 0.96);
+      box-shadow: 0 6px 18px rgba(24, 20, 40, 0.1);
+      font-size: 13px; font-weight: 800; letter-spacing: -.02em;
     }
-    .brand img { width: 22px; height: 22px; border-radius: 6px; display: block; }
+    .brand img { width: 19px; height: 19px; border-radius: 5px; display: block; }
     h1 {
       margin: 0;
-      font-size: ${ja ? '36px' : '40px'};
-      font-weight: 800;
+      font-size: ${ja ? '31px' : '38px'};
+      font-weight: 900;
       letter-spacing: -.045em;
-      line-height: 1.1;
+      line-height: 1.08;
+      text-shadow: 0 1px 18px rgba(255, 255, 255, 0.55);
+    }
+    /* Real floating sidebar preview anchored on the right */
+    .sidebar-shot {
+      position: absolute;
+      right: 16px;
+      top: 16px;
+      width: 146px;
+      height: 248px;
+      border-radius: 14px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.82);
+      box-shadow: 0 16px 36px rgba(20, 18, 42, 0.28), 0 3px 10px rgba(20, 18, 42, 0.14);
+      z-index: 2;
+    }
+    .sidebar-shot img {
+      width: 1280px;
+      height: 800px;
+      transform: scale(0.47);
+      transform-origin: left top;
+      display: block;
+    }
+    /* Real dark Command Bar card layered cleanly in front at bottom-left/center */
+    .cmd-shot {
+      position: absolute;
+      left: 24px;
+      bottom: 14px;
+      width: 242px;
+      height: 108px;
+      border-radius: 12px;
+      overflow: hidden;
+      border: 0.5px solid rgba(255, 255, 255, 0.34);
+      box-shadow: 0 18px 38px rgba(10, 10, 20, 0.42), 0 4px 12px rgba(10, 10, 20, 0.22);
+      z-index: 3;
+      background: #18191c;
+    }
+    .cmd-shot img {
+      width: 1280px;
+      height: 800px;
+      transform: translate(-106px, -74px) scale(0.365);
+      transform-origin: left top;
+      display: block;
     }
   </style></head><body>
-    <div class="brand"><img src="${iconSrc}" alt=""><span>Arcline</span></div>
-    <h1>${copy.line1}<br>${copy.line2}</h1>
+    <div class="copy">
+      <div class="brand"><img src="${iconSrc}" alt=""><span>Arcline</span></div>
+      <h1>${copy.line1}<br>${copy.line2}</h1>
+    </div>
+    <div class="sidebar-shot"><img src="${overlaySrc}" alt=""></div>
+    <div class="cmd-shot"><img src="${cmdSrc}" alt=""></div>
   </body></html>`;
 }
 
@@ -415,18 +468,24 @@ function toolsPoster(lang, icons) {
   return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
     body { margin: 0; height: 100vh; display: grid; place-items: center;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", sans-serif;
-      background: linear-gradient(165deg, #f7e7a8 0%, #d7f6ff 42%, #efe4ff 100%); color: #1c1a17; }
+      font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      font-feature-settings: "palt" 1;
+      background:
+        radial-gradient(circle at 12% 16%, rgba(255, 224, 102, 0.72), transparent 50%),
+        radial-gradient(circle at 86% 24%, rgba(62, 198, 238, 0.56), transparent 52%),
+        radial-gradient(circle at 72% 88%, rgba(149, 102, 238, 0.52), transparent 54%),
+        linear-gradient(155deg, #f9ebb2 0%, #d8f4ff 48%, #e9dcff 100%);
+      color: #161412; }
     main { width: 1080px; }
-    h1 { margin: 0 0 28px; font-size: 56px; letter-spacing: -.04em; line-height: 1.05; }
-    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-    article { background: rgba(255,255,255,.82); border: 1px solid rgba(255,255,255,.95);
-      border-radius: 28px; padding: 28px; min-height: 300px;
-      box-shadow: 0 18px 50px rgba(60, 40, 20, .08); }
+    h1 { margin: 0 0 28px; font-size: 58px; font-weight: 800; letter-spacing: -.04em; line-height: 1.05; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+    article { background: rgba(255,255,255,.84); border: 1px solid rgba(255,255,255,.96);
+      border-radius: 28px; padding: 30px; min-height: 310px;
+      box-shadow: 0 20px 54px rgba(40, 30, 50, .10); }
     .icons { display: flex; gap: 10px; margin-bottom: 18px; }
     .icons img, .ray img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; background: white; }
-    h2 { margin: 0 0 10px; font-size: 26px; letter-spacing: -.03em; }
-    p { margin: 0; font-size: 18px; line-height: 1.55; color: #2c2926; }
+    h2 { margin: 0 0 10px; font-size: 27px; font-weight: 800; letter-spacing: -.03em; }
+    p { margin: 0; font-size: 18.5px; line-height: 1.6; color: #2c2926; }
   </style></head><body><main>
     <h1>${copy.title}</h1>
     <div class="row">
@@ -452,95 +511,111 @@ function calloutsFor(lang) {
   if (lang === 'ja') {
     return {
       'arcline-overlay.png': {
-        label: '左端ホバーで表示・⌃G で固定',
-        labelX: 392,
-        labelY: 74,
-        fromX: 392,
-        fromY: 108,
-        ctrlX: 344,
-        ctrlY: 128,
-        toX: 312,
-        toY: 174,
+        kicker: 'FLOATING × DOCKED · ⌃G',
+        label: '左端から、すっと現れるサイドバー。',
+        accent: '#7cd4ff',
+        labelX: 382,
+        labelY: 56,
+        fromX: 382,
+        fromY: 104,
+        ctrlX: 340,
+        ctrlY: 120,
+        toX: 308,
+        toY: 162,
       },
       'arcline-command-bar.png': {
-        label: '⌘T で Web・タブ・ピン・履歴を横断検索',
-        labelX: 734,
-        labelY: 78,
+        kicker: '⌘T COMMAND BAR',
+        label: 'Web・タブ・ピン・履歴を、一瞬で横断。',
+        accent: '#ffd479',
+        labelX: 742,
+        labelY: 58,
         fromX: 842,
-        fromY: 126,
-        ctrlX: 814,
-        ctrlY: 162,
-        toX: 778,
+        fromY: 132,
+        ctrlX: 816,
+        ctrlY: 168,
+        toX: 780,
         toY: 204,
       },
       'arcline-theme-studio.png': {
-        label: 'Space ごとにグラデーションを編集',
-        labelX: 756,
-        labelY: 112,
-        fromX: 756,
+        kicker: 'SPACE THEME STUDIO',
+        label: 'Space ごとに、自分だけの色を。',
+        accent: '#ff9ec2',
+        labelX: 758,
+        labelY: 96,
+        fromX: 758,
         fromY: 146,
-        ctrlX: 724,
+        ctrlX: 726,
         ctrlY: 186,
-        toX: 694,
+        toX: 696,
         toY: 236,
       },
       'arcline-arc-import.png': {
-        label: 'Arc から Space・ピンを 1 クリック移行',
-        labelX: 736,
-        labelY: 42,
-        fromX: 874,
-        fromY: 92,
-        ctrlX: 846,
-        ctrlY: 132,
-        toX: 808,
-        toY: 170,
+        kicker: '1-CLICK ARC IMPORT',
+        label: 'いまの Arc を、そのまま引っ越し。',
+        accent: '#8df0c4',
+        labelX: 848,
+        labelY: 118,
+        fromX: 880,
+        fromY: 188,
+        ctrlX: 858,
+        ctrlY: 230,
+        toX: 822,
+        toY: 266,
       },
     };
   }
   return {
     'arcline-overlay.png': {
-      label: 'Hover to float · ⌃G to dock',
-      labelX: 392,
-      labelY: 74,
-      fromX: 392,
-      fromY: 108,
-      ctrlX: 344,
-      ctrlY: 128,
-      toX: 312,
-      toY: 174,
+      kicker: 'FLOATING × DOCKED · ⌃G',
+      label: 'Hover to float. Dock anytime.',
+      accent: '#7cd4ff',
+      labelX: 382,
+      labelY: 56,
+      fromX: 382,
+      fromY: 104,
+      ctrlX: 340,
+      ctrlY: 120,
+      toX: 308,
+      toY: 162,
     },
     'arcline-command-bar.png': {
-      label: '⌘T to search web, tabs, pins & history',
-      labelX: 738,
-      labelY: 78,
+      kicker: '⌘T COMMAND BAR',
+      label: 'Search web, tabs, pins & history.',
+      accent: '#ffd479',
+      labelX: 764,
+      labelY: 58,
       fromX: 842,
-      fromY: 126,
-      ctrlX: 814,
-      ctrlY: 162,
-      toX: 778,
+      fromY: 132,
+      ctrlX: 816,
+      ctrlY: 168,
+      toX: 780,
       toY: 204,
     },
     'arcline-theme-studio.png': {
-      label: 'Custom gradient theme per Space',
-      labelX: 756,
-      labelY: 112,
-      fromX: 756,
+      kicker: 'SPACE THEME STUDIO',
+      label: 'A signature gradient for every Space.',
+      accent: '#ff9ec2',
+      labelX: 758,
+      labelY: 96,
+      fromX: 758,
       fromY: 146,
-      ctrlX: 724,
+      ctrlX: 726,
       ctrlY: 186,
-      toX: 694,
+      toX: 696,
       toY: 236,
     },
     'arcline-arc-import.png': {
-      label: '1-click import from Arc (Spaces & pins)',
-      labelX: 742,
-      labelY: 42,
-      fromX: 874,
-      fromY: 92,
-      ctrlX: 846,
-      ctrlY: 132,
-      toX: 808,
-      toY: 170,
+      kicker: '1-CLICK ARC IMPORT',
+      label: 'Bring your Arc Spaces in one click.',
+      accent: '#8df0c4',
+      labelX: 848,
+      labelY: 118,
+      fromX: 880,
+      fromY: 188,
+      ctrlX: 858,
+      ctrlY: 230,
+      toX: 822,
+      toY: 266,
     },
   };
 }
@@ -555,41 +630,63 @@ async function stampCallout(context, filePath, callout) {
       html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; background: #111; }
       img { width: 1280px; height: 800px; object-fit: cover; display: block; }
       svg { position: absolute; inset: 0; width: 1280px; height: 800px; pointer-events: none; overflow: visible; }
-      .pill {
+      .callout {
         position: absolute;
         left: ${callout.labelX}px;
         top: ${callout.labelY}px;
-        margin: 0;
-        padding: 12px 22px;
-        border-radius: 999px;
-        background: rgba(20, 19, 22, 0.9);
-        border: 1px solid rgba(255, 255, 255, 0.22);
-        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
-        color: #fff;
-        font: 700 22px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", sans-serif;
-        letter-spacing: -.02em;
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 13px 20px 14px;
+        border-radius: 16px;
+        background: linear-gradient(180deg, rgba(28, 30, 36, 0.88) 0%, rgba(18, 19, 24, 0.92) 100%);
+        -webkit-backdrop-filter: blur(22px) saturate(1.3);
+        backdrop-filter: blur(22px) saturate(1.3);
+        border: 0.5px solid rgba(255, 255, 255, 0.24);
+        box-shadow:
+          0 20px 48px rgba(0, 0, 0, 0.34),
+          0 4px 12px rgba(0, 0, 0, 0.18),
+          inset 0 1px 0 rgba(255, 255, 255, 0.18);
+        font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+        font-feature-settings: "palt" 1;
         white-space: nowrap;
+      }
+      .kicker {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        color: ${callout.accent};
+        line-height: 1.1;
+      }
+      .headline {
+        margin: 0;
+        font-size: 21px;
+        font-weight: 800;
+        letter-spacing: -0.025em;
+        line-height: 1.2;
+        color: #f8f9fb;
       }
     </style></head><body>
       <img src="${src}">
       <svg viewBox="0 0 1280 800" fill="none">
         <defs>
-          <filter id="s" x="-20%" y="-20%" width="140%" height="140%">
-            <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity="0.35"/>
+          <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+            <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000" flood-opacity="0.42"/>
           </filter>
-          <marker id="ah" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
-            <path d="M1.5 1.5L10.5 6L1.5 10.5" fill="none" stroke="#141316" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M1.5 1.5L10.5 6L1.5 10.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
-          </marker>
         </defs>
-        <g filter="url(#s)">
+        <g filter="url(#glow)">
           <path d="M ${callout.fromX} ${callout.fromY} Q ${callout.ctrlX} ${callout.ctrlY} ${callout.toX} ${callout.toY}"
-            stroke="#141316" stroke-width="6" stroke-linecap="round" opacity="0.72" />
+            stroke="rgba(18, 19, 24, 0.58)" stroke-width="5" stroke-linecap="round" />
           <path d="M ${callout.fromX} ${callout.fromY} Q ${callout.ctrlX} ${callout.ctrlY} ${callout.toX} ${callout.toY}"
-            stroke="#ffffff" stroke-width="3" stroke-linecap="round" marker-end="url(#ah)" />
+            stroke="${callout.accent}" stroke-width="2.2" stroke-linecap="round" />
+          <circle cx="${callout.toX}" cy="${callout.toY}" r="11" fill="${callout.accent}" fill-opacity="0.24" />
+          <circle cx="${callout.toX}" cy="${callout.toY}" r="5.5" fill="#18191e" stroke="${callout.accent}" stroke-width="2.2" />
         </g>
       </svg>
-      <p class="pill">${escapeHtml(callout.label)}</p>
+      <div class="callout">
+        <span class="kicker">${escapeHtml(callout.kicker)}</span>
+        <p class="headline">${escapeHtml(callout.label)}</p>
+      </div>
     </body></html>`,
     { waitUntil: 'load' },
   );
@@ -827,18 +924,20 @@ async function captureLocale(lang, outDir, cwsDir) {
       .evaluate((el) => el.click());
     await docsFrame.locator(`[data-active-space="${copy.reading}"]`).waitFor();
     await pages.docs.waitForTimeout(2000);
-    // Slide 4: 1-click Arc import preview over Node.js.
-    await docsFrame.getByRole('button', { name: labels.openSettings }).evaluate((el) => el.click());
-    await docsFrame.getByRole('button', { name: labels.importTab }).click();
-    await docsFrame.locator('input[type="file"]').setInputFiles({
+    // Slide 4: Start Guide onboarding Arc import screen with live Spaces/pins preview.
+    const onbPage = await context.newPage();
+    await onbPage.setViewportSize({ width: 1280, height: 800 });
+    await onbPage.goto(`chrome-extension://${extensionId}/onboarding.html`);
+    await onbPage.getByTestId('onboarding-choice-arc').click();
+    await onbPage.getByTestId('onboarding-step-import').waitFor({ state: 'visible' });
+    await onbPage.locator('input[type="file"]').setInputFiles({
       name: 'StorableSidebar.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(demoSidebar(copy)), 'utf-8'),
     });
-    await pages.docs.waitForTimeout(320);
-    await pages.docs.screenshot({ path: join(outDir, 'arcline-arc-import.png') });
-    await docsFrame.getByRole('button', { name: labels.close }).click();
-    await pages.docs.waitForTimeout(200);
+    await onbPage.waitForTimeout(360);
+    await onbPage.screenshot({ path: join(outDir, 'arcline-arc-import.png') });
+    await onbPage.close();
 
     // Theme editor, over Apple, using the Reading (pink/orange) theme for visual variety across slides.
     const appleFrame = await openSidebar(pages.apple);
@@ -871,22 +970,15 @@ async function captureLocale(lang, outDir, cwsDir) {
     await pages.wiki.waitForTimeout(500);
     await pages.wiki.screenshot({ path: join(outDir, 'arcline-command-bar.png') });
 
-    // Slide 1: Hero poster for the search card (built before stamping callout onto overlay.png).
+    // CWS Small Promo Tile (440x280 opaque PNG) combining real floating sidebar + dark Command Bar UI.
     const rawOverlaySrc = `data:image/png;base64,${readFileSync(join(outDir, 'arcline-overlay.png')).toString('base64')}`;
+    const rawCmdSrc = `data:image/png;base64,${readFileSync(join(outDir, 'arcline-command-bar.png')).toString('base64')}`;
     const appIconSrc = `data:image/png;base64,${readFileSync(join(EXT_ROOT, 'public/icons/icon-128.png')).toString('base64')}`;
-    const heroPage = await context.newPage();
-    await heroPage.setViewportSize({ width: 1280, height: 800 });
-    await heroPage.setContent(heroPoster(lang, rawOverlaySrc, appIconSrc), { waitUntil: 'load' });
-    await heroPage.waitForFunction(() =>
-      [...document.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0),
-    );
-    await heroPage.screenshot({ path: join(outDir, 'arcline-hero.png') });
-    await heroPage.close();
-
-    // CWS Small Promo Tile (440x280 opaque PNG) for search cards.
     const promoPage = await context.newPage();
     await promoPage.setViewportSize({ width: 440, height: 280 });
-    await promoPage.setContent(smallPromoPoster(lang, appIconSrc), { waitUntil: 'load' });
+    await promoPage.setContent(smallPromoPoster(lang, appIconSrc, rawOverlaySrc, rawCmdSrc), {
+      waitUntil: 'load',
+    });
     await promoPage.waitForFunction(() =>
       [...document.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0),
     );

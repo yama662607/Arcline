@@ -1,45 +1,71 @@
 # Arcline — Raycast Extension
 
-Call Arcline's Command Bar, Favorites, Space Pinned Folders, and Browser History from **anywhere on macOS** with a single global hotkey (e.g. `⌥ Space` or `⌘ ⇧ K`).
+Control Arcline from **anywhere on macOS or Windows** with global hotkeys: switch to open tabs, search Favorites/Space pins/History, switch Spaces live, or pin your active tab in one keystroke.
 
-<a href="#japanese">日本語ガイドはこちら ↓</a>
+<a href="#japanese">日本語セットアップガイド ↓</a>
 
 ---
 
-## Commands
+## Commands (7)
 
 | Command | Mode | What It Does |
 | --- | --- | --- |
-| **Search Arcline Command Bar** | View | Instant fused search across Global Favorites, Space Pinned Links/Folders, and copied-DB Browser History — plus `g `, `gh `, `yt `, `wiki `, `gpt `, `pplx ` Site Search shortcuts and Web Search fallback. |
-| **Browse Arcline Spaces** | View | Inspect all Arcline Spaces, pin/folder counts, nested folders, and launch or copy URLs. |
-| **Open Arcline New Tab** | No-View | Focuses Brave / Chrome from any app and opens a fresh Arcline Command Bar New Tab via global hotkey. |
-| **Add Pin to Arcline Space** | Form | Save a URL + optional Title & Folder Path straight into any Arcline Space. |
+| **Search Arcline Command Bar** | View | Instant search across **live Open Tabs (Switch to Tab ↗)**, Global Favorites (with aliases & Quicklinks), Space Pinned Tabs (with Space filter dropdown), cached Browser History, and Site Search (`g`, `gh`, `yt`, `wiki`, `gpt`, `pplx`, etc.). |
+| **Arcline Favorites** | View | Filter Favorites with live `Open ↗` status, bind Raycast Quicklink hotkeys (`⌘L`), or remove Favorites live. |
+| **Browse Arcline Spaces** | View | Browse Spaces grouped by folder, switch to any Space (`⌘↵`), promote pins to Favorites, or remove pins live. |
+| **Switch Arcline Space** | View | Focus your browser and jump directly into any Space from any app. |
+| **Pin Current Tab to Arcline** | No-View | Bind a global hotkey to pin the active browser tab into Arcline with a HUD confirmation. |
+| **Add Pin to Arcline Space** | Form | Auto-fills the active browser tab (or clipboard URL) and saves to any Space or Global Favorites. |
+| **Open Arcline New Tab** | No-View | Focuses Brave / Chrome and opens a fresh Arcline Command Bar tab. |
 
-## Setup (Local Import into Raycast)
+---
 
-1. Install dependencies once inside this directory:
+## How to Install (3 Steps)
+
+Arcline's Raycast extension is distributed directly from this repository (`integrations/raycast`):
+
+1. **Clone & install dependencies** (once):
    ```bash
-   cd integrations/raycast
-   bun install
+   git clone https://github.com/yama662607/Arcline.git
+   cd Arcline/integrations/raycast
+   bun install   # or: npm install && npm run build
    ```
-2. Open **Raycast** → run **Import Extension** → select `<your-clone>/integrations/raycast` (or run `bun run dev` once so Raycast registers the extension locally).
-3. Open **Raycast Settings → Extensions → Arcline**:
-   - Choose your **Browser** (`Brave Browser`, `Google Chrome`, or `Chromium`) and **Profile Directory** (`Default` by default).
-   - Assign a **Global Hotkey** (for example, `⌘ ⇧ Space` or `⌥ T`) to **Search Arcline Command Bar** or **Open Arcline New Tab**.
+2. **Import into Raycast**:
+   - Open **Raycast** → run **Import Extension** → select `<clone-dir>/integrations/raycast`.
+   - Open **Raycast Settings → Extensions → Arcline**, pick your **Browser** (`Brave Browser` / `Google Chrome`) and **Profile Directory** (`Default`), and bind global hotkeys (e.g. `⌥ Space` for **Search Arcline Command Bar**).
+3. **Enable Live Bridge (Recommended — enables Open Tabs, Switch Space & Live Pinning)**:
+   ```bash
+   cd ../packages/arcline-cli
+   node bin/arcline.mjs bridge install --browser brave   # or --browser chrome
+   ```
+   Then click **Reload** on Arcline in `brave://extensions` (or `chrome://extensions`). Without the bridge, Raycast still works in read-only local Bookmarks/History mode.
+
+> **Updating later**: `git pull --ff-only && cd integrations/raycast && bun run build`, then reload in Raycast.
 
 ---
 
 <a id="japanese"></a>
 ## 日本語セットアップガイド
 
-どのアプリを使っていても、グローバルホットキー 1 つで Arcline のお気に入り・Space ピン留め・履歴検索や新規タブ検索を呼び出せる公式 Raycast 拡張です。
+どのアプリで作業していても、グローバルホットキー 1 つで Arcline の**開いているタブ切替・お気に入り・Space ピン・履歴検索・Space 切替・現在タブの即ピン留め**を呼び出せる公式 Raycast 拡張です。
 
-1. `integrations/raycast` で一度だけ依存をインストールします：
+### 導入手順（3 ステップ）
+
+1. **リポジトリ取得＆依存インストール**（初回のみ）：
    ```bash
-   cd integrations/raycast
-   bun install
+   git clone https://github.com/yama662607/Arcline.git
+   cd Arcline/integrations/raycast
+   bun install   # Bun がない場合: npm install && npm run build
    ```
-2. **Raycast** を開き、**Import Extension** コマンドから `<クローン先>/integrations/raycast` を選択します（または `bun run dev` を一度実行して Raycast にローカル登録します）。
-3. **Raycast 設定 → Extensions → Arcline** で以下を設定します：
-   - **Browser**（Brave / Chrome / Chromium）と **Profile Directory**（通常は `Default`）を選択
-   - **Search Arcline Command Bar**（どこからでもお気に入り・Space・履歴・Site Search 検索）や **Open Arcline New Tab**（新規タブ検索画面を即起動）に好きな **グローバルホットキー（例: `⌥ Space` や `⌘ ⇧ K`）** を割り当てれば完了です。
+2. **Raycast へ読み込み**：
+   - **Raycast** を開き、**Import Extension** から `<クローン先>/integrations/raycast` フォルダを選択します。
+   - **Raycast 設定 → Extensions → Arcline** で **Browser**（Brave / Chrome）と **Profile Directory**（通常 `Default`）を選び、**Search Arcline Command Bar** 等に好きなホットキー（例: `⌥ Space`）を割り当てます。
+3. **ライブ連携（おすすめ：開いているタブ検索・Space 切替・ライブピン留めを有効化）**：
+   ```bash
+   cd ../packages/arcline-cli
+   node bin/arcline.mjs bridge install --browser brave   # Chrome の場合は --browser chrome
+   ```
+   実行後、`brave://extensions`（または `chrome://extensions`）で Arcline を再読み込みすればライブ連携が有効になります（※未導入でもローカルのブックマーク／履歴検索はそのまま使えます）。
+
+> **アップデート方法**: `git pull --ff-only && cd integrations/raycast && bun run build`
+> **AI エージェントで自動導入**: Arcline 拡張内の「ガイド → ツール」にあるプロンプトを Claude Code / Codex / Antigravity に貼るだけでも導入できます。
