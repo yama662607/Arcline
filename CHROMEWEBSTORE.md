@@ -1,6 +1,7 @@
 # Chrome Web Store Listing — Arcline (`1.0.2`)
 
-> Last Updated: 2026-11-29
+> Last Updated: 2026-11-29  
+> Chrome Web Store: **1.0.2 submitted** on 2026-11-29. **Review approved.**
 
 Arcline ships with `_locales/en` and `_locales/ja` inside the extension bundle (`"default_locale": "en"`). Below is the complete store listing copy in **both English and Japanese**, along with permission justifications, data disclosures, and `1280×800` asset inventory.
 
@@ -90,14 +91,15 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 | Asset | Dimensions | Status | EN / Universal Path | JA Path |
 | --- | --- | --- | --- | --- |
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `extension/public/icons/icon-128.png` | `extension/public/icons/icon-128.png` |
-| Screenshot 1 — Sidebar beside a real note | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
-| Screenshot 2 — Command Bar with real sites | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
-| Screenshot 3 — Shortcuts | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-settings.png` | `release/cws-screenshots/ja/arcline-settings.png` |
-| Screenshot 4 — Design a Space | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
-| Screenshot 5 — Move a tab between Spaces | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-context-menu.png` | `release/cws-screenshots/ja/arcline-context-menu.png` |
-| Screenshot 6 — Bring Arc, or start fresh | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-onboarding.png` | `release/cws-screenshots/ja/arcline-onboarding.png` |
+| Screenshot 1 — Sidebar mode | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
+| Screenshot 2 — Command Bar window over the page | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
+| Screenshot 3 — Shortcuts | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-settings.png` | `release/cws-screenshots/ja/arcline-settings.png` |
+| Screenshot 4 — Gradient editor | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
+| Screenshot 5 — Agent Skill and Raycast poster | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-tools.png` | `release/cws-screenshots/ja/arcline-tools.png` |
+| Gradient sidebar | 1280×800 PNG | Not submitted | `release/cws-screenshots/en/arcline-gradient.png` | `release/cws-screenshots/ja/arcline-gradient.png` |
+| Move a tab between Spaces | 1280×800 PNG | Not submitted | `release/cws-screenshots/en/arcline-context-menu.png` | `release/cws-screenshots/ja/arcline-context-menu.png` |
 
-*(High-DPI 2x Retina `2560×1600` originals for GitHub live in `docs/screenshots/` and `docs/screenshots/ja/`.)*
+*(High-DPI 2x Retina `2560×1600` originals for GitHub live in `docs/screenshots/` and `docs/screenshots/ja/`. The 1.0.2 listing uses five images: overlay, command bar, settings, theme studio, and tools.)*
 
 ---
 
@@ -132,6 +134,6 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 
 | Version | Date | Changes | Status |
 | --- | --- | --- | --- |
-| 1.0.2 | 2026-11-29 | Store package. Includes the 1.0.1 work (Command Bar modes, Ctrl+Tab MRU across Service Worker restarts, Ctrl+G, rebuilt Start Guide, in-extension Guide, Native Messaging CLI bridge) plus a native Side Panel close that slides with Brave instead of snapping shut. | Tagged and attached to the GitHub Release. |
+| 1.0.2 | 2026-11-29 | Store package. Includes the 1.0.1 work (Command Bar modes, Ctrl+Tab MRU across Service Worker restarts, Ctrl+G, rebuilt Start Guide, in-extension Guide, Native Messaging CLI bridge), a native Side Panel close that slides with Brave, and a context menu that stays on screen so “Move to another Space” remains visible. | Review approved. |
 | 1.0.1 | 2026-11-29 | Prepared, then superseded by 1.0.2 before upload. | Not uploaded. |
 | 1.0.0 | 2026-11-24 | Public release: bilingual EN/JA UI (`_locales` + live switcher), 4-step Start Guide onboarding, Arc-style Unified Command Bar New Tab page (fusing open tabs, Favorites, Space pins, browser History, actions, and Site Search shortcuts), global command support + Raycast Extension, AI-ready `arcline` CLI & Skill, zoom-invariant left-edge hover overlay, native Side Panel styling sync, and Space Theme Studio. | Tagged and published on GitHub Releases. |

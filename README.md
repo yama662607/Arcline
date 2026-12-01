@@ -37,20 +37,22 @@ Arcline recreates the signature workflow of **Arc Browser** inside Chrome, Brave
 
 ## Visual Tour
 
-### 1. Unified Command Bar & New Tab (`⌘T`)
-Fuses open tabs, Global Favorites, Space pins, browsing history, quick browser commands, and colored site-search chips over your Space's live OKLCH gradient.
+The 1.0.2 Chrome Web Store listing uses five of these pictures: the sidebar, the Command Bar, shortcuts, the theme editor, and the Agent Skill / Raycast poster. Short captions are burned into the pictures.
 
-![Arcline unified Command Bar New Tab page](docs/screenshots/arcline-command-bar.png)
-
-### 2. Window-Centered Modals & Context Menus
-| Window-Centered Bilingual Settings | Overflowing Context Menus & Space Submenus |
+### 1. Sidebar and Command Bar
+| Sidebar over a web page | Command Bar window over the page |
 | --- | --- |
-| ![Arcline window-centered 2-pane Settings dialog](docs/screenshots/arcline-settings.png) | ![Arcline context menu and Space submenu extending past the sidebar](docs/screenshots/arcline-context-menu.png) |
+| ![Arcline sidebar](docs/screenshots/arcline-overlay.png) | ![Arcline Command Bar floating over the page](docs/screenshots/arcline-command-bar.png) |
 
-### 3. Space Theme Studio & 4-Step Interactive Start Guide
-| Space Theme Studio (Live OKLCH Orbit + Film Grain) | Interactive 4-Step First-Install Start Guide |
+### 2. Color and shortcuts
+| Gradient for a Space | Theme editor | Shortcuts |
+| --- | --- | --- |
+| ![Arcline gradient sidebar](docs/screenshots/arcline-gradient.png) | ![Arcline Space Theme Studio](docs/screenshots/arcline-theme-studio.png) | ![Arcline shortcuts](docs/screenshots/arcline-settings.png) |
+
+### 3. Move a tab, and the tools outside the browser
+| Move a tab to another Space | Agent Skill and Raycast |
 | --- | --- |
-| ![Arcline Space Theme Studio docked beside the sidebar](docs/screenshots/arcline-theme-studio.png) | ![Arcline interactive 4-step Start Guide](docs/screenshots/arcline-onboarding.png) |
+| ![Arcline context menu](docs/screenshots/arcline-context-menu.png) | ![Arcline Agent Skill and Raycast](docs/screenshots/arcline-tools.png) |
 
 ---
 

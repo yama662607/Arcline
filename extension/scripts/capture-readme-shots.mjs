@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,14 +15,14 @@ const CWS_JA_DIR = resolve(REPO_ROOT, 'release/cws-screenshots/ja');
 const MAC_BRAVE = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 
 const FAVORITES = [
-  ['GitHub', 'https://github.com/'],
-  ['Linear', 'https://linear.app/'],
-  ['Figma', 'https://www.figma.com/'],
-  ['Notion', 'https://www.notion.so/'],
+  ['Arcline', 'https://github.com/yama662607/Arcline'],
+  ['Amazon', 'https://www.amazon.co.jp/'],
+  ['ChatGPT', 'https://chatgpt.com/'],
   ['YouTube', 'https://www.youtube.com/'],
+  ['Notion', 'https://www.notion.so/'],
   ['Gmail', 'https://mail.google.com/'],
   ['Calendar', 'https://calendar.google.com/'],
-  ['arXiv', 'https://arxiv.org/'],
+  ['GitHub', 'https://github.com/'],
 ];
 
 /** Homepages visited once so Chrome's favicon cache can paint real marks. */
@@ -40,13 +40,13 @@ function copyFor(lang) {
       design: 'デザイン',
       reading: '読書',
       folder: '今週',
-      noteTitle: '金曜のレビューで見せるもの',
-      noteKicker: 'orbit · メモ',
-      noteLead: '新しい Space の空の状態、コマンドバー、緑のデザイン用テーマ。この3つを先に通す。',
-      noteItems: ['空の Space でも迷わない', 'タブと履歴を同じ場所から開く', 'デザインの Space は少し緑'],
-      issueTitle: 'ORB-214 新しい Space の空の状態',
-      issueLead: 'はじめて開いた Space に、ピンとフォルダの置き場所がまだない。',
-      studyTitle: '春のパレット',
+      noteTitle: 'Arcline',
+      noteKicker: '',
+      noteLead: '',
+      noteItems: [],
+      issueTitle: 'Amazon',
+      issueLead: '',
+      studyTitle: 'ChatGPT',
       studyLead: '仕事は落ち着いた炭色。デザインの Space だけ、少し緑を足す。',
       docsTitle: 'サイドパネル API',
       colorTitle: 'OKLCH カラー',
@@ -60,14 +60,13 @@ function copyFor(lang) {
     design: 'Design',
     reading: 'Reading',
     folder: 'This week',
-    noteTitle: 'What we show at Friday’s review',
-    noteKicker: 'orbit · notes',
-    noteLead:
-      'Walk through the empty Space, the command bar, and the green Design theme. Those three, first.',
-    noteItems: ['An empty Space still feels finished', 'Tabs and history, one place', 'Design picks up a little green'],
-    issueTitle: 'ORB-214 Empty state for a new Space',
-    issueLead: 'A Space you just created has nowhere obvious to put the first pin.',
-    studyTitle: 'Spring palette',
+    noteTitle: 'Arcline',
+    noteKicker: '',
+    noteLead: '',
+    noteItems: [],
+    issueTitle: 'Amazon',
+    issueLead: '',
+    studyTitle: 'ChatGPT',
     studyLead: 'Work stays a quiet charcoal. Only the Design space picks up a little green.',
     docsTitle: 'Side Panel API',
     colorTitle: 'OKLCH Color',
@@ -80,19 +79,53 @@ function copyFor(lang) {
 function scenesFor(copy) {
   return {
     note: {
-      url: 'https://github.com/orbit-labs/sidebar/pull/128',
+      url: 'https://github.com/yama662607/Arcline',
       title: copy.noteTitle,
       kind: 'note',
     },
     issue: {
-      url: 'https://linear.app/orbit/issue/ORB-214',
+      url: 'https://www.amazon.co.jp/',
       title: copy.issueTitle,
       kind: 'issue',
     },
     study: {
-      url: 'https://www.figma.com/design/orbit-sidebar-color',
+      url: 'https://chatgpt.com/',
       title: copy.studyTitle,
       kind: 'study',
+    },
+  };
+}
+
+function hexToUnit(hex) {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
+}
+
+/** Theme colors taken from the owner's live Spaces. Names and pins stay generic. */
+function arcGradient(hexes, { appearance = 'light', intensity = 56, grain = 0, harmony = 'analogous' } = {}) {
+  return {
+    background: {
+      single: {
+        _0: {
+          contentOverBackgroundAppearance: appearance,
+          style: {
+            color: {
+              _0: {
+                blendedGradient: {
+                  _0: {
+                    baseColors: hexes.map((hex) => {
+                      const [red, green, blue] = hexToUnit(hex);
+                      return { red, green, blue, alpha: 1 };
+                    }),
+                    modifiers: { intensityFactor: intensity / 100, noiseFactor: grain / 100 },
+                    wheel: harmony === 'complementary' ? { complimentary: {} } : { analogous: {} },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
     },
   };
 }
@@ -161,9 +194,12 @@ function demoSidebar(copy) {
               containerIDs: ['pinned', 'pinned-work', 'unpinned', 'unpinned-work'],
               customInfo: {
                 iconType: { icon: 'code' },
-                windowTheme: {
-                  primaryColorPalette: { midTone: { red: 0.16, green: 0.17, blue: 0.2 } },
-                },
+                windowTheme: arcGradient(['#e3c140', '#21b9e2', '#8756e5'], {
+                  appearance: 'light',
+                  intensity: 56,
+                  grain: 65,
+                  harmony: 'complementary',
+                }),
               },
             },
             'space-design',
@@ -173,9 +209,12 @@ function demoSidebar(copy) {
               containerIDs: ['pinned', 'pinned-design', 'unpinned', 'unpinned-design'],
               customInfo: {
                 iconType: { icon: 'sparkles' },
-                windowTheme: {
-                  primaryColorPalette: { midTone: { red: 0.45, green: 0.72, blue: 0.58 } },
-                },
+                windowTheme: arcGradient(['#29e7a3', '#40d5e7', '#5de75e'], {
+                  appearance: 'light',
+                  intensity: 80,
+                  grain: 0,
+                  harmony: 'analogous',
+                }),
               },
             },
             'space-reading',
@@ -185,9 +224,12 @@ function demoSidebar(copy) {
               containerIDs: ['pinned', 'pinned-reading', 'unpinned', 'unpinned-reading'],
               customInfo: {
                 iconType: { icon: 'book' },
-                windowTheme: {
-                  primaryColorPalette: { midTone: { red: 0.32, green: 0.46, blue: 0.74 } },
-                },
+                windowTheme: arcGradient(['#f35473', '#ed9c52', '#f354d1'], {
+                  appearance: 'light',
+                  intensity: 39,
+                  grain: 0,
+                  harmony: 'analogous',
+                }),
               },
             },
           ],
@@ -197,6 +239,119 @@ function demoSidebar(copy) {
       ],
     },
   };
+}
+
+async function dismissBanners(page) {
+  const selectors = ['#sp-cc-accept', 'button:has-text("Accept")', 'button:has-text("Agree")', 'button:has-text("同意")', 'button:has-text("承諾")'];
+  for (const sel of selectors) {
+    const button = page.locator(sel).first();
+    if (await button.isVisible().catch(() => false)) {
+      await button.click({ timeout: 1000 }).catch(() => undefined);
+    }
+  }
+}
+
+async function iconData(domain) {
+  const res = await fetch(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`);
+  const buf = Buffer.from(await res.arrayBuffer());
+  return `data:image/png;base64,${buf.toString('base64')}`;
+}
+
+function toolsPoster(lang, icons) {
+  const ja = lang === 'ja';
+  const copy = ja
+    ? {
+        title: '追加機能',
+        aiTitle: 'Agent Skill',
+        aiBody: 'Claude Code や Codex などの AI エージェントが、Space やお気に入り、ピン留めを編集できます。',
+        rayTitle: 'Raycast 拡張',
+        rayBody: 'どのアプリからでも、Arcline のお気に入りやタブを開け、検索もできます。',
+      }
+    : {
+        title: 'Additional features',
+        aiTitle: 'Agent Skill',
+        aiBody: 'AI agents such as Claude Code and Codex can edit your Spaces, favorites, and pins.',
+        rayTitle: 'Raycast extension',
+        rayBody: 'From any app, open Arcline favorites and tabs, and search them too.',
+      };
+  return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; }
+    body { margin: 0; height: 100vh; display: grid; place-items: center;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", sans-serif;
+      background: linear-gradient(165deg, #f7e7a8 0%, #d7f6ff 42%, #efe4ff 100%); color: #1c1a17; }
+    main { width: 1080px; }
+    h1 { margin: 0 0 28px; font-size: 56px; letter-spacing: -.04em; line-height: 1.05; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    article { background: rgba(255,255,255,.82); border: 1px solid rgba(255,255,255,.95);
+      border-radius: 28px; padding: 28px; min-height: 300px;
+      box-shadow: 0 18px 50px rgba(60, 40, 20, .08); }
+    .icons { display: flex; gap: 10px; margin-bottom: 18px; }
+    .icons img, .ray img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; background: white; }
+    h2 { margin: 0 0 10px; font-size: 26px; letter-spacing: -.03em; }
+    p { margin: 0; font-size: 18px; line-height: 1.55; color: #2c2926; }
+  </style></head><body><main>
+    <h1>${copy.title}</h1>
+    <div class="row">
+      <article>
+        <div class="icons">
+          <img src="${icons.claude}" alt="Claude">
+          <img src="${icons.codex}" alt="Codex">
+          <img src="${icons.anti}" alt="Antigravity">
+        </div>
+        <h2>${copy.aiTitle}</h2>
+        <p>${copy.aiBody}</p>
+      </article>
+      <article>
+        <div class="icons ray"><img src="${icons.raycast}" alt="Raycast"></div>
+        <h2>${copy.rayTitle}</h2>
+        <p>${copy.rayBody}</p>
+      </article>
+    </div>
+  </main></body></html>`;
+}
+
+function captionsFor(lang) {
+  if (lang === 'ja') {
+    return {
+      'arcline-overlay.png': 'サイドバー',
+      'arcline-command-bar.png': 'ページの上に開く',
+      'arcline-gradient.png': 'Space ごとに色を変える',
+      'arcline-theme-studio.png': 'グラデーションを編集',
+      'arcline-settings.png': 'ショートカット',
+      'arcline-context-menu.png': 'タブを別の Space へ',
+    };
+  }
+  return {
+    'arcline-overlay.png': 'Sidebar',
+    'arcline-command-bar.png': 'Opens over the page',
+    'arcline-gradient.png': 'A color for each Space',
+    'arcline-theme-studio.png': 'Edit the gradient',
+    'arcline-settings.png': 'Shortcuts',
+    'arcline-context-menu.png': 'Move a tab to another Space',
+  };
+}
+
+async function stampCaption(context, filePath, caption) {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const src = `data:image/png;base64,${readFileSync(filePath).toString('base64')}`;
+  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; background: #111; }
+    img { width: 1280px; height: 800px; object-fit: cover; display: block; }
+    p { position: absolute; right: 22px; bottom: 20px; margin: 0; padding: 8px 14px;
+      border-radius: 999px; background: rgba(22, 20, 18, .82); color: white;
+      font: 600 18px/1 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      letter-spacing: -.02em; }
+  </style></head><body><img src="${src}"><p>${caption.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</p></body></html>`, {
+    waitUntil: 'load',
+  });
+  await page.waitForFunction(() => {
+    const img = document.querySelector('img');
+    return Boolean(img && img.complete && img.naturalWidth > 0);
+  });
+  await page.screenshot({ path: filePath });
+  await page.close();
 }
 
 function labelsFor(lang) {
@@ -349,16 +504,6 @@ async function captureLocale(lang, outDir, cwsDir) {
     }
     await warmup.close();
 
-    await context.route(scenes.note.url, (route) =>
-      route.fulfill({ contentType: 'text/html; charset=utf-8', body: sceneHtml(scenes.note, copy) }),
-    );
-    await context.route(scenes.issue.url, (route) =>
-      route.fulfill({ contentType: 'text/html; charset=utf-8', body: sceneHtml(scenes.issue, copy) }),
-    );
-    await context.route(scenes.study.url, (route) =>
-      route.fulfill({ contentType: 'text/html; charset=utf-8', body: sceneHtml(scenes.study, copy) }),
-    );
-
     // Seed a lived-in sidebar via the same Arc import a person would run.
     const winId = await worker.evaluate(async () => (await chrome.windows.getLastFocused()).id ?? 1);
     const panel = await context.newPage();
@@ -377,77 +522,120 @@ async function captureLocale(lang, outDir, cwsDir) {
     await panel.getByText(copy.folder).click();
     await panel.close();
 
-    const issue = await context.newPage();
-    await issue.goto(scenes.issue.url, { waitUntil: 'domcontentloaded' });
-    const study = await context.newPage();
-    await study.goto(scenes.study.url, { waitUntil: 'domcontentloaded' });
-    const page = await context.newPage();
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(scenes.note.url, { waitUntil: 'domcontentloaded' });
+    const sites = {
+      repo: 'https://github.com/yama662607/Arcline',
+      wiki:
+        lang === 'ja'
+          ? 'https://ja.wikipedia.org/wiki/P%E2%89%A0NP%E5%95%8F%E9%A1%8C'
+          : 'https://en.wikipedia.org/wiki/P_versus_NP_problem',
+      apple: 'https://www.apple.com/',
+      docs: 'https://nodejs.org/',
+    };
+    const pages = {};
+    for (const [name, url] of Object.entries(sites)) {
+      const tab = await context.newPage();
+      await tab.setViewportSize({ width: 1280, height: 800 });
+      await tab.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 }).catch(() => undefined);
+      await dismissBanners(tab);
+      pages[name] = tab;
+    }
 
-    // Hover left edge to open floating overlay
-    await page.waitForTimeout(300);
-    await page.mouse.move(2, 340);
-    const frame = page.frameLocator('#arcline-overlay-host iframe');
-    await frame.locator('[data-arcline-ready="true"]').waitFor({ state: 'visible' });
-    await page.waitForTimeout(420);
+    async function openSidebar(target) {
+      await target.bringToFront();
+      await target.mouse.move(720, 280);
+      await target.waitForTimeout(250);
+      await target.mouse.move(2, 360);
+      const frame = target.frameLocator('#arcline-overlay-host iframe');
+      await frame.locator('[data-arcline-ready="true"]').waitFor({ state: 'visible', timeout: 15_000 });
+      await target.waitForTimeout(400);
+      return frame;
+    }
 
-    // 1. Sidebar beside a note someone is actually writing.
-    await page.screenshot({ path: join(outDir, 'arcline-overlay.png') });
+    // Sidebar mode, over the Arcline repository. Amazon showed a postal code in the header.
+    const repoFrame = await openSidebar(pages.repo);
+    await pages.repo.screenshot({ path: join(outDir, 'arcline-overlay.png') });
 
-    // 2. Context menu on that note, with the person's other Spaces.
-    const tabBtn = frame.getByRole('button', { name: new RegExp(copy.noteTitle, 'i') }).first();
-    await tabBtn.click({ button: 'right', position: { x: 170, y: 14 } });
-    await frame.getByRole('menuitem', { name: labels.moveToSpace }).hover();
-    await page.waitForTimeout(240);
-    await page.screenshot({ path: join(outDir, 'arcline-context-menu.png') });
-    await page.keyboard.press('Escape');
-    await page.waitForTimeout(180);
+    // Context menu, over Wikipedia. Not the same page as the sidebar shot.
+    const wikiFrame = await openSidebar(pages.wiki);
+    const tabBtn = wikiFrame.locator('button').filter({ hasText: copy.noteTitle }).first();
+    await tabBtn.click({ button: 'right', position: { x: 24, y: 12 } });
+    await wikiFrame.getByRole('menuitem', { name: labels.moveToSpace }).hover();
+    await pages.wiki.waitForTimeout(240);
+    await pages.wiki.screenshot({ path: join(outDir, 'arcline-context-menu.png') });
+    await pages.wiki.keyboard.press('Escape');
+    await pages.wiki.waitForTimeout(180);
 
-    // 3. The Design space, with its own color, and the theme editor open.
-    await frame.getByRole('button', { name: `Space: ${copy.design}` }).click();
-    await page.waitForTimeout(2000);
-    await frame.getByRole('button', { name: labels.editTheme }).click();
-    await page.waitForTimeout(320);
-    await page.screenshot({ path: join(outDir, 'arcline-theme-studio.png') });
-    await frame.getByRole('button', { name: labels.close }).click();
-    await page.waitForTimeout(220);
+    // Gradient sidebar, over the Node.js site. YouTube's signed-out page only said "Get started".
+    const docsFrame = await openSidebar(pages.docs);
+    await docsFrame.getByRole('button', { name: `Space: ${copy.design}` }).click();
+    await pages.docs.waitForTimeout(2000);
+    await pages.docs.screenshot({ path: join(outDir, 'arcline-gradient.png') });
+    await docsFrame
+      .getByRole('button', { name: `Space: ${copy.reading}`, exact: true })
+      .evaluate((el) => el.click());
+    await docsFrame.locator(`[data-active-space="${copy.reading}"]`).waitFor();
+    await pages.docs.waitForTimeout(2000);
+    // A real click's mouseup lands on the backdrop after the window expands and closes the dialog.
+    await docsFrame.getByRole('button', { name: labels.openSettings }).evaluate((el) => el.click());
+    await docsFrame.getByRole('button', { name: labels.shortcuts }).click();
+    await pages.docs.waitForTimeout(260);
+    await pages.docs.screenshot({ path: join(outDir, 'arcline-settings.png') });
+    await docsFrame.getByRole('button', { name: labels.close }).click();
+    await pages.docs.waitForTimeout(200);
 
-    // 4. Shortcuts, the thing people try the same day.
-    await frame.getByRole('button', { name: `Space: ${copy.work}` }).click();
-    await page.waitForTimeout(220);
-    await frame.getByRole('button', { name: labels.openSettings }).click();
-    await frame.getByRole('button', { name: labels.shortcuts, exact: true }).click();
-    await page.waitForTimeout(260);
-    await page.screenshot({ path: join(outDir, 'arcline-settings.png') });
+    // Theme editor, over Apple.
+    const appleFrame = await openSidebar(pages.apple);
+    await appleFrame.getByRole('button', { name: `Space: ${copy.design}` }).click();
+    await pages.apple.waitForTimeout(400);
+    await appleFrame.getByRole('button', { name: labels.editTheme }).click();
+    await pages.apple.waitForTimeout(320);
+    await pages.apple.screenshot({ path: join(outDir, 'arcline-theme-studio.png') });
+    await appleFrame.getByRole('button', { name: labels.close }).click();
+    await pages.apple.waitForTimeout(200);
 
-    // 5. Arc-style Unified Command Bar & New Tab page (clean floating card on Space gradient backdrop)
-    const cmdPage = await context.newPage();
-    await cmdPage.setViewportSize({ width: 1280, height: 800 });
-    await cmdPage.goto(`chrome-extension://${extensionId}/empty-space.html?commandBar=1`);
-    await cmdPage.locator('[data-arcline-command-bar="true"]').waitFor({ state: 'visible' });
-    await cmdPage.locator('[data-command-item-kind]').first().waitFor({ state: 'visible' });
-    await cmdPage.waitForTimeout(400);
-    await cmdPage.screenshot({ path: join(outDir, 'arcline-command-bar.png') });
-    await cmdPage.close();
+    // Command Bar window, over Wikipedia. ChatGPT's logged-out page is a blank white screen.
+    await pages.wiki.bringToFront();
+    await pages.wiki.mouse.move(900, 240);
+    await pages.wiki.waitForTimeout(500);
+    const wikiTabId = await worker.evaluate(async () => {
+      const tabs = await chrome.tabs.query({});
+      return tabs.find((tab) => tab.url?.includes('wikipedia.org/wiki/'))?.id;
+    });
+    await worker.evaluate(async (tabId) => {
+      if (tabId !== undefined) await chrome.tabs.sendMessage(tabId, { arclineCommandBar: 'open' });
+    }, wikiTabId);
+    await pages.wiki.locator('#arcline-overlay-host iframe[title="Arcline Command Bar"]').waitFor({
+      state: 'visible',
+      timeout: 15_000,
+    });
+    await pages.wiki.waitForTimeout(500);
+    await pages.wiki.screenshot({ path: join(outDir, 'arcline-command-bar.png') });
 
-    // 6. Interactive 4-step Onboarding Start Guide
-    const onbPage = await context.newPage();
-    await onbPage.setViewportSize({ width: 1280, height: 800 });
-    await onbPage.goto(`chrome-extension://${extensionId}/onboarding.html`);
-    await onbPage.locator('[data-testid="onboarding-choice-fresh"]').waitFor({ state: 'visible' });
-    await onbPage.waitForTimeout(250);
-    await onbPage.screenshot({ path: join(outDir, 'arcline-onboarding.png') });
-    await onbPage.close();
+    // A poster made for the store, not a crop of the in-app guide.
+    const poster = await context.newPage();
+    await poster.setViewportSize({ width: 1280, height: 800 });
+    const icons = {
+      claude: await iconData('claude.ai'),
+      codex: await iconData('openai.com'),
+      anti: await iconData('antigravity.google'),
+      raycast: await iconData('raycast.com'),
+    };
+    await poster.setContent(toolsPoster(lang, icons), { waitUntil: 'load' });
+    await poster.screenshot({ path: join(outDir, 'arcline-tools.png') });
+    await poster.close();
 
-    // Generate exact 1280x800 Chrome Web Store PNGs for upload
+    const captions = captionsFor(lang);
+    for (const [file, caption] of Object.entries(captions)) {
+      await stampCaption(context, join(outDir, file), caption);
+    }
     for (const file of [
       'arcline-overlay.png',
       'arcline-command-bar.png',
       'arcline-settings.png',
       'arcline-context-menu.png',
       'arcline-theme-studio.png',
-      'arcline-onboarding.png',
+      'arcline-gradient.png',
+      'arcline-tools.png',
     ]) {
       execFileSync('sips', ['-z', '800', '1280', join(outDir, file), '--out', join(cwsDir, file)]);
     }
@@ -463,8 +651,9 @@ async function main() {
   if (!existsSync(join(DIST_DIR, 'manifest.json'))) {
     throw new Error('Build dist first with just build');
   }
-  await captureLocale('en', BASE_OUT_DIR, CWS_EN_DIR);
-  await captureLocale('ja', join(BASE_OUT_DIR, 'ja'), CWS_JA_DIR);
+  const only = process.env.SHOT_LANG;
+  if (only !== 'ja') await captureLocale('en', BASE_OUT_DIR, CWS_EN_DIR);
+  if (only !== 'en') await captureLocale('ja', join(BASE_OUT_DIR, 'ja'), CWS_JA_DIR);
 }
 
 await main();

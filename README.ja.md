@@ -35,22 +35,24 @@
 
 ---
 
-## スクリーンショット一覧（全機能ビジュアルガイド）
+## スクリーンショット一覧
 
-### 1. Arc 風・統合コマンドバー＆新規タブ（`⌘T`）
-開いているタブ・お気に入り・ピン留め・履歴・サイト内検索チップを、アクティブ Space のテーマカラー背景上で即座に検索・切替できます。
+1.0.2 のストア掲載は、サイドバー、コマンドバー、ショートカット、テーマ編集、追加機能の 5 枚です。各画像の端に短い説明が入っています。
 
-![Arcline の統合コマンドバー付き新規タブ画面](docs/screenshots/ja/arcline-command-bar.png)
-
-### 2. ウィンドウ中央の設定画面 ＆ はみ出し右クリックメニュー
-| 言語切替・検索エンジンも備えた設定モーダル | サイドバー幅を超えて展開する右クリックメニュー |
+### 1. サイドバーとコマンドバー
+| ウェブページ上のサイドバー | ページの上に開くコマンドバー |
 | --- | --- |
-| ![Arcline ウィンドウ中央の設定画面](docs/screenshots/ja/arcline-settings.png) | ![Arcline 右クリックメニューと Space 移動サブメニュー](docs/screenshots/ja/arcline-context-menu.png) |
+| ![Arcline のサイドバー](docs/screenshots/ja/arcline-overlay.png) | ![ページ上に浮かぶ Arcline のコマンドバー](docs/screenshots/ja/arcline-command-bar.png) |
 
-### 3. Space テーマスタジオ ＆ 4 ステップ導入ガイド
-| 2D カラーオービット & 粒子ダイヤル | 初回インストール時の 4 ステップスタートガイド |
+### 2. 色とショートカット
+| Space のグラデーション | テーマ編集 | ショートカット |
+| --- | --- | --- |
+| ![Arcline のグラデーション](docs/screenshots/ja/arcline-gradient.png) | ![Arcline Space テーマスタジオ](docs/screenshots/ja/arcline-theme-studio.png) | ![Arcline のショートカット](docs/screenshots/ja/arcline-settings.png) |
+
+### 3. タブの移動と、ブラウザの外のツール
+| タブを別の Space へ移す | Agent Skill と Raycast |
 | --- | --- |
-| ![Arcline Space テーマスタジオ](docs/screenshots/ja/arcline-theme-studio.png) | ![Arcline 初回スタートガイド](docs/screenshots/ja/arcline-onboarding.png) |
+| ![Arcline の右クリックメニュー](docs/screenshots/ja/arcline-context-menu.png) | ![Arcline の追加機能](docs/screenshots/ja/arcline-tools.png) |
 
 ---
 

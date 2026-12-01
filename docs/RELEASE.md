@@ -14,6 +14,8 @@ just package          # Validates manifest/icons/IIFE and builds release/arcline
 
 ## 2. Chrome Web Store Submission
 
+`1.0.2` was submitted on 2026-11-29 from `release/arcline-1.0.2-cws.zip`. That zip includes the context-menu fix built the same day. The listing screenshots are overlay, command bar, settings, theme studio, and tools. Chrome Web Store review was approved.
+
 1. Run `just package` to generate the clean submission archive at `release/arcline-<manifest.version>-cws.zip` (currently `release/arcline-1.0.2-cws.zip`).
    - `extension/scripts/package-cws.mjs` verifies that `manifest_version` is `3`, `description` is `<= 132` characters, all icon sizes exist, `overlay.js` is a pure IIFE with zero ES `import`/`export` statements, and no sourcemaps or dev files are included.
 2. Open the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
@@ -23,7 +25,7 @@ just package          # Validates manifest/icons/IIFE and builds release/arcline
 
 ## 3. GitHub Release
 
-`1.0.0` was tagged on 2026-11-23. `1.0.2` is the Chrome Web Store package and the current GitHub Release. `1.0.1` was not tagged or uploaded.
+`1.0.0` was tagged on 2026-11-23. `1.0.2` is the current GitHub Release tag and the package submitted to the Chrome Web Store. `1.0.1` was not tagged or uploaded. The zip attached to the GitHub Release was uploaded before the context-menu fix; the store submission used the later local `release/arcline-1.0.2-cws.zip`.
 
 1. Ensure `main` is up to date and GitHub Actions CI is green.
 2. Tag and push the store version:

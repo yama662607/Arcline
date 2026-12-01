@@ -176,7 +176,9 @@ Arcline/
    - 同じタブのあいだは iframe を使い回す。タブが隠れたときは破棄して RAM を返す。
    - Escape の優先順位（ヘルプ、クエリ、閉じる）は Command Bar が持つ。ホストページの Escape は iframe へ転送する。
 3. **1.0.2 の公開**:
-   - manifest は `1.0.2`。GitHub Release のタグも `1.0.2`。提出 ZIP は `release/arcline-1.0.2-cws.zip`。
+   - manifest は `1.0.2`。GitHub Release のタグも `1.0.2`。
+   - 2026-11-29 に Chrome Web Store へ `release/arcline-1.0.2-cws.zip` を提出し、審査は通過した。
+   - 掲載画像は overlay、command bar、settings、theme studio、tools の 5 枚。gradient と context menu は用意したが提出していない。
 
 ---
 
