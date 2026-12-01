@@ -1,6 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '../i18n';
+import { menuShiftIntoView } from './menu-position';
 
 export interface ContextMenuActionItem {
   kind: 'action';
@@ -48,6 +49,8 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
 
   const [openSubId, setOpenSubId] = useState<string | null>(null);
   const [subFlipLeft, setSubFlipLeft] = useState(false);
+  const [menuShift, setMenuShift] = useState(0);
+  const [subOpenUp, setSubOpenUp] = useState(false);
 
   useEffect(() => {
     const popover = popoverRef.current;
@@ -55,6 +58,8 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     if (!popover || !anchor) return;
 
     setOpenSubId(null);
+    setSubOpenUp(false);
+    setMenuShift(0);
 
     if (!menu) {
       if (popover.matches(':popover-open')) {
@@ -91,6 +96,7 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
       }
 
       const rect = popover.getBoundingClientRect();
+      setMenuShift(menuShiftIntoView(rect, window.innerHeight));
       setSubFlipLeft(rect.right + 190 > window.innerWidth);
 
       const firstButton = popover.querySelector<HTMLButtonElement>('button:not(:disabled)');
@@ -183,6 +189,7 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
         id={id}
         {...({ popover: 'manual' } as Record<string, string>)}
         className="arcline-menu"
+        style={{ marginTop: menuShift }}
       >
         <div
           role="menu"
@@ -221,7 +228,12 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
                   key={item.id}
                   role="none"
                   className="relative"
-                  onMouseEnter={() => setOpenSubId(item.id)}
+                  onMouseEnter={(e) => {
+                    const rect = e.currentTarget.getBoundingClientRect();
+                    const height = item.items.length * 32 + 16;
+                    setSubOpenUp(window.innerHeight - rect.bottom < height + 8);
+                    setOpenSubId(item.id);
+                  }}
                   onMouseLeave={() => setOpenSubId((cur) => (cur === item.id ? null : cur))}
                 >
                   <button
@@ -258,13 +270,16 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
                     <div
                       role="menu"
                       aria-label={item.label}
-                      className="arcline-submenu absolute top-[-5px] z-30 flex min-w-[172px] max-w-[220px] flex-col gap-0.5 rounded-xl border p-1.5"
+                      className="arcline-submenu absolute z-30 flex min-w-[172px] max-w-[220px] flex-col gap-0.5 rounded-xl border p-1.5"
                       style={{
+                        top: subOpenUp ? 'auto' : -5,
+                        bottom: subOpenUp ? -5 : 'auto',
                         left: subFlipLeft ? undefined : 'calc(100% + 4px)',
                         right: subFlipLeft ? 'calc(100% + 4px)' : undefined,
                         borderColor: 'var(--rule)',
                         backgroundColor: 'var(--menu)',
-                        boxShadow: '0 14px 36px rgb(0 0 0 / 0.34), 0 2px 8px rgb(0 0 0 / 0.16)',
+                        boxShadow:
+                          '0 14px 36px rgb(0 0 0 / 0.34), 0 2px 8px rgb(0 0 0 / 0.16), var(--gloss)',
                       }}
                     >
                       {item.items.map((sub) => (
