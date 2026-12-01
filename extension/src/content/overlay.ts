@@ -1223,6 +1223,43 @@ import type { Settings } from '../core/types';
     }
   }
 
+  /** Drop extension frames whose token and message channel will not survive bfcache. */
+  function suspendForBfcache(): void {
+    if (unloadTimer) clearTimeout(unloadTimer);
+    unloadTimer = undefined;
+    if (overlayRetryTimer) clearTimeout(overlayRetryTimer);
+    overlayRetryTimer = undefined;
+    if (graceCheckTimer) clearTimeout(graceCheckTimer);
+    graceCheckTimer = undefined;
+    forceOpenGraceUntil = 0;
+    closeTabSwitcher();
+    closeCommandBarModal(true);
+    overlaySrcPending = false;
+    overlayAuthRetries = 0;
+    iframeLoaded = false;
+    iframeEl?.remove();
+    iframeEl = null;
+    setStageExpanded(false);
+  }
+
+  function onPageHide(event: PageTransitionEvent): void {
+    // persisted: the document is frozen and this script will not run again.
+    // Tearing down the host here leaves the restored page with no overlay.
+    if (event.persisted) {
+      suspendForBfcache();
+      return;
+    }
+    cleanup();
+  }
+
+  function onPageShow(event: PageTransitionEvent): void {
+    if (!event.persisted || disposed) return;
+    tabHidden = false;
+    if (!hostEl?.isConnected) ensureHostMounted();
+    if (machine.isOpen) ensureSidebarIframeMounted();
+    void loadInitialZoom();
+  }
+
   function cleanup(): void {
     if (disposed) return;
     disposed = true;
@@ -1239,6 +1276,8 @@ import type { Settings } from '../core/types';
     window.removeEventListener('touchstart', onTouchStart, true);
     window.removeEventListener('pointerup', onPointerUp, true);
     window.removeEventListener('blur', onWindowBlur);
+    window.removeEventListener('pagehide', onPageHide);
+    window.removeEventListener('pageshow', onPageShow);
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
     window.removeEventListener('message', onWindowMessage);
@@ -1513,7 +1552,8 @@ import type { Settings } from '../core/types';
   window.addEventListener('touchstart', onTouchStart, { capture: true, passive: true });
   window.addEventListener('pointerup', onPointerUp, true);
   window.addEventListener('blur', onWindowBlur);
-  window.addEventListener('pagehide', cleanup);
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp, true);
   window.addEventListener('message', onWindowMessage);

@@ -428,4 +428,37 @@ test.describe('Left-edge auto-hide hover overlay', () => {
       )
       .toContain('/page/beta');
   });
+
+  test('back-forward cache restore keeps the edge trigger', async ({ arcline }) => {
+    await arcline.setSettings({
+      edgeHoverEnabled: true,
+      edgeTriggerWidthPx: 6,
+      edgeOpenDelayMs: 40,
+      edgeCloseDelayMs: 120,
+      overlayWidthPx: 280,
+    });
+
+    const page = await arcline.context.newPage();
+    await page.goto(`${arcline.serverUrl}/page/previous`);
+    await expect.poll(async () => (await readOverlayState(page)).hostPresent).toBe(true);
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: true }));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    });
+
+    const afterCache = await readOverlayState(page);
+    expect(afterCache.hostPresent).toBe(true);
+    expect(afterCache.iframeHasSrc).toBe(false);
+
+    await page.mouse.move(400, 280);
+    await page.mouse.move(2, 280);
+    await expect.poll(async () => (await readOverlayState(page)).open).toBe(true);
+
+    await page.mouse.move(700, 280);
+    await expect.poll(async () => (await readOverlayState(page)).open).toBe(false);
+    await page.evaluate(() => {
+      window.dispatchEvent(new PageTransitionEvent('pagehide', { persisted: false }));
+    });
+    await expect.poll(async () => (await readOverlayState(page)).hostPresent).toBe(false);
+  });
 });
