@@ -2,25 +2,57 @@ import { FolderPlus, Minus, Palette, RotateCcw, VolumeX, X } from 'lucide-react'
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { collectOpenPins, countOpenPins } from '../../core/derive';
 import type { LiveTab, PinnedFolder, PinnedNode, PinnedTab } from '../../core/types';
+import { type FolderHoverApi, useFolderPeek } from '../hooks/use-folder-peek';
 import { useT } from '../i18n';
 import { Favicon } from './Favicon';
 import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
-import { findPinnedFolder } from './folder-peek';
 import { FolderPeek } from './FolderPeek';
 import { SpaceGlyph } from './SpaceGlyph';
-
-const PEEK_OPEN_MS = 160;
-
-interface FolderHoverApi {
-  peekId: string | null;
-  show: (folder: PinnedFolder, top: number) => void;
-  leave: () => void;
-  close: () => void;
-}
 
 const FolderHoverContext = createContext<FolderHoverApi | null>(null);
 
 export { SpaceGlyph };
+
+function InlineRenameInput({
+  initialValue,
+  ariaLabel,
+  className,
+  onCommit,
+}: {
+  initialValue: string;
+  ariaLabel?: string;
+  className: string;
+  onCommit: (nextValue: string | null) => void;
+}) {
+  const [draft, setDraft] = useState(initialValue);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setDraft(initialValue);
+    const id = requestAnimationFrame(() => {
+      inputRef.current?.focus();
+      inputRef.current?.select();
+    });
+    return () => cancelAnimationFrame(id);
+  }, [initialValue]);
+
+  return (
+    <input
+      ref={inputRef}
+      type="text"
+      aria-label={ariaLabel}
+      value={draft}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => onCommit(draft)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') onCommit(draft);
+        if (e.key === 'Escape') onCommit(null);
+      }}
+      className={className}
+      style={{ backgroundColor: 'var(--pill)', color: 'var(--ink)' }}
+    />
+  );
+}
 
 /** Authentic Arc Browser folder icon: crisp outlined folder (closed) & tilted open folder (expanded). */
 function ArcFolderIcon({ open }: { open: boolean }) {
@@ -142,121 +174,10 @@ export function PinnedTree({
 }: PinnedTreeProps) {
   const t = useT();
   const [sectionDragOver, setSectionDragOver] = useState(false);
-  const [peek, setPeek] = useState<{ id: string; top: number; closing: boolean } | null>(null);
-  const peekRef = useRef(peek);
-  const openTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const graceUntilRef = useRef(0);
-  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
-  peekRef.current = peek;
-
-  useEffect(() => {
-    const onMove = (event: PointerEvent) => {
-      lastPointRef.current = { x: event.clientX, y: event.clientY };
-    };
-    window.addEventListener('pointermove', onMove, true);
-    return () => window.removeEventListener('pointermove', onMove, true);
-  }, []);
-
-  const closePeek = () => {
-    if (openTimerRef.current) clearTimeout(openTimerRef.current);
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    peekRef.current = null;
-    setPeek(null);
-  };
-
-  const showPeek = (folder: PinnedFolder, top: number) => {
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    if (openTimerRef.current) clearTimeout(openTimerRef.current);
-    const current = peekRef.current;
-    if (current && !current.closing && current.id === folder.id) return;
-    const next = {
-      id: folder.id,
-      top: current && current.id === folder.id ? current.top : top,
-      closing: false,
-    };
-    if (current) {
-      graceUntilRef.current = Date.now() + 280;
-      peekRef.current = next;
-      setPeek(next);
-      return;
-    }
-    openTimerRef.current = setTimeout(() => {
-      graceUntilRef.current = Date.now() + 380;
-      peekRef.current = next;
-      setPeek(next);
-    }, PEEK_OPEN_MS);
-  };
-
-  const leavePeek = () => {
-    if (openTimerRef.current) clearTimeout(openTimerRef.current);
-    openTimerRef.current = undefined;
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    if (!peekRef.current) return;
-    if (Date.now() < graceUntilRef.current) {
-      closeTimerRef.current = setTimeout(leavePeek, graceUntilRef.current - Date.now() + 16);
-      return;
-    }
-    const point = lastPointRef.current;
-    if (point) {
-      const hit = document.elementFromPoint(point.x, point.y);
-      if (hit?.closest('[data-folder-peek], [data-folder-row]')) return;
-    }
-    if (peekRef.current.closing) return;
-    const closing = { ...peekRef.current, closing: true };
-    peekRef.current = closing;
-    setPeek(closing);
-    closeTimerRef.current = setTimeout(() => {
-      peekRef.current = null;
-      setPeek(null);
-    }, 110);
-  };
-
-  const holdPeek = () => {
-    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    const current = peekRef.current;
-    if (!current?.closing) return;
-    const next = { ...current, closing: false };
-    graceUntilRef.current = Date.now() + 200;
-    peekRef.current = next;
-    setPeek(next);
-  };
-
-  useEffect(() => {
-    onPeekActive?.(peek !== null);
-  }, [peek, onPeekActive]);
-
-  useEffect(() => {
-    if (peek && !findPinnedFolder(nodes, peek.id)) setPeek(null);
-  }, [nodes, peek]);
-
-  useEffect(
-    () => () => {
-      if (openTimerRef.current) clearTimeout(openTimerRef.current);
-      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
-    },
-    [],
+  const { peek, peekFolder, hoverApi, showPeek, leavePeek, holdPeek, closePeek } = useFolderPeek(
+    nodes,
+    onPeekActive,
   );
-
-  const peekFolder = peek ? findPinnedFolder(nodes, peek.id) : null;
-  const hoverApi: FolderHoverApi = {
-    peekId: peek?.id ?? null,
-    show: showPeek,
-    leave: leavePeek,
-    close: closePeek,
-  };
-  const [draftSpaceName, setDraftSpaceName] = useState(spaceName);
-  const spaceInputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (renamingSpace) {
-      setDraftSpaceName(spaceName);
-      requestAnimationFrame(() => {
-        spaceInputRef.current?.focus();
-        spaceInputRef.current?.select();
-      });
-    }
-  }, [renamingSpace, spaceName]);
 
   return (
     <FolderHoverContext.Provider value={hoverApi}>
@@ -306,19 +227,11 @@ export function PinnedTree({
             </button>
 
             {renamingSpace ? (
-              <input
-                ref={spaceInputRef}
-                type="text"
-                aria-label={t('sidebar.pinned.renameSpaceLabel')}
-                value={draftSpaceName}
-                onChange={(e) => setDraftSpaceName(e.target.value)}
-                onBlur={() => onFinishRenameSpace(draftSpaceName)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') onFinishRenameSpace(draftSpaceName);
-                  if (e.key === 'Escape') onFinishRenameSpace(null);
-                }}
+              <InlineRenameInput
+                initialValue={spaceName}
+                ariaLabel={t('sidebar.pinned.renameSpaceLabel')}
+                onCommit={onFinishRenameSpace}
                 className="h-6 min-w-0 flex-1 rounded-md px-1.5 text-[13px] font-semibold outline-1 outline-[var(--accent)]"
-                style={{ backgroundColor: 'var(--pill)', color: 'var(--ink)' }}
               />
             ) : (
               <button
@@ -481,18 +394,8 @@ function PinnedNodeRow({
   const folderHover = useContext(FolderHoverContext);
   const [dropZone, setDropZone] = useState<DropZone | null>(null);
   const [draggingSelf, setDraggingSelf] = useState(false);
-  const [draftTitle, setDraftTitle] = useState(node.title);
-  const inputRef = useRef<HTMLInputElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
   const isRenaming = renamingId === node.id;
-
-  useEffect(() => {
-    if (isRenaming) {
-      setDraftTitle(node.title);
-      inputRef.current?.focus();
-      inputRef.current?.select();
-    }
-  }, [isRenaming, node.title]);
 
   const isActivePin = node.kind === 'pin' && node.tabId !== undefined && node.tabId === activeTabId;
   const isFolderOpen = node.kind === 'folder' && openFolders.has(node.id);
@@ -596,18 +499,10 @@ function PinnedNodeRow({
           }}
         >
           {isRenaming ? (
-            <input
-              ref={inputRef}
-              type="text"
-              value={draftTitle}
-              onChange={(e) => setDraftTitle(e.target.value)}
-              onBlur={() => onFinishRename(node.id, draftTitle)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') onFinishRename(node.id, draftTitle);
-                if (e.key === 'Escape') onFinishRename(node.id, null);
-              }}
+            <InlineRenameInput
+              initialValue={node.title}
+              onCommit={(nextTitle) => onFinishRename(node.id, nextTitle)}
               className="w-full rounded-md px-1.5 py-0.5 text-[13.5px] outline-1 outline-[var(--accent)]"
-              style={{ backgroundColor: 'var(--pill)', color: 'var(--ink)' }}
             />
           ) : (
             <button
@@ -769,18 +664,10 @@ function PinnedNodeRow({
         }}
       >
         {isRenaming ? (
-          <input
-            ref={inputRef}
-            type="text"
-            value={draftTitle}
-            onChange={(e) => setDraftTitle(e.target.value)}
-            onBlur={() => onFinishRename(node.id, draftTitle)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') onFinishRename(node.id, draftTitle);
-              if (e.key === 'Escape') onFinishRename(node.id, null);
-            }}
+          <InlineRenameInput
+            initialValue={node.title}
+            onCommit={(nextTitle) => onFinishRename(node.id, nextTitle)}
             className="w-full rounded-md px-1.5 py-0.5 text-[13.5px] outline-1 outline-[var(--accent)]"
-            style={{ backgroundColor: 'var(--pill)', color: 'var(--ink)' }}
           />
         ) : (
           <>

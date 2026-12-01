@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { menuShiftIntoView, submenuBox } from './menu-position';
+import { menuShiftIntoView, shouldSubmenuOpenUp } from './menu-position';
 
 describe('menuShiftIntoView', () => {
   it('pulls a menu up when its bottom is past the viewport', () => {
@@ -15,34 +15,12 @@ describe('menuShiftIntoView', () => {
   });
 });
 
-describe('submenuBox', () => {
-  it('opens to the right of the item', () => {
-    expect(
-      submenuBox({
-        itemTop: 100,
-        itemBottom: 132,
-        itemLeft: 20,
-        itemRight: 220,
-        submenuWidth: 180,
-        submenuHeight: 80,
-        viewportWidth: 800,
-        viewportHeight: 600,
-      }),
-    ).toEqual({ top: 100, left: 224 });
+describe('shouldSubmenuOpenUp', () => {
+  it('opens downward when there is enough space below the item', () => {
+    expect(shouldSubmenuOpenUp(200, 3, 600)).toBe(false);
   });
 
-  it('opens upward when the item is near the bottom', () => {
-    const box = submenuBox({
-      itemTop: 540,
-      itemBottom: 572,
-      itemLeft: 20,
-      itemRight: 220,
-      submenuWidth: 180,
-      submenuHeight: 160,
-      viewportWidth: 800,
-      viewportHeight: 600,
-    });
-    expect(box.top).toBeLessThan(540);
-    expect(box.top + 160).toBeLessThanOrEqual(600);
+  it('opens upward when the item is near the bottom of the viewport', () => {
+    expect(shouldSubmenuOpenUp(540, 4, 600)).toBe(true);
   });
 });

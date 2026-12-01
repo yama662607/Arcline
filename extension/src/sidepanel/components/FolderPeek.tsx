@@ -65,9 +65,21 @@ export function FolderPeek({
     return () => window.clearTimeout(focusTimer);
   }, [folder.id]);
 
+  const pinUrlsKey = useMemo(
+    () =>
+      folder.children
+        .filter((child) => child.kind === 'pin')
+        .map((pin) => `${pin.id}\0${pin.url}`)
+        .join('\n'),
+    [folder.children],
+  );
+
   useEffect(() => {
     const pins = folder.children.filter((child) => child.kind === 'pin');
-    if (pins.length === 0 || !chrome.history?.getVisits) return;
+    if (pins.length === 0 || !chrome.history?.getVisits) {
+      setVisitedAt({});
+      return;
+    }
     let cancelled = false;
     void Promise.all(
       pins.map(async (pin) => {
@@ -84,7 +96,7 @@ export function FolderPeek({
     return () => {
       cancelled = true;
     };
-  }, [folder]);
+  }, [pinUrlsKey]);
 
   const needle = query.trim().toLowerCase();
   const items = useMemo(

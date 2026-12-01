@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-  moveFavoriteCommandIndex,
-  reorderToSlot,
-  slotIndexAtPoint,
-  slotIndexInGrid,
-} from './favorite-reorder';
+import { moveFavoriteCommandIndex, reorderToSlot, slotIndexInGrid } from './favorite-reorder';
 
 describe('reorderToSlot', () => {
   const items = ['a', 'b', 'c', 'd'];
@@ -39,20 +34,10 @@ describe('slotIndexInGrid', () => {
     expect(slotIndexInGrid(grid, cell, 8, 8, 4, 4, 40, 30)).toBe(0);
     expect(slotIndexInGrid(grid, cell, 8, 8, 4, 8, 40, 90)).toBe(4);
   });
-});
 
-describe('slotIndexAtPoint', () => {
-  const rects = [
-    { left: 0, top: 0, right: 40, bottom: 40 },
-    { left: 48, top: 0, right: 88, bottom: 40 },
-  ];
-
-  it('returns the cell that contains the pointer', () => {
-    expect(slotIndexAtPoint(rects, 60, 10)).toBe(1);
-  });
-
-  it('returns the nearest cell when the pointer is in the gap', () => {
-    expect(slotIndexAtPoint(rects, 46, 10)).toBe(1);
-    expect(slotIndexAtPoint(rects, 42, 10)).toBe(0);
+  it('clamps out-of-bounds coordinates to valid slot indices', () => {
+    expect(slotIndexInGrid(grid, cell, 8, 8, 4, 5, -50, -50)).toBe(0);
+    expect(slotIndexInGrid(grid, cell, 8, 8, 4, 5, 999, 999)).toBe(4);
+    expect(slotIndexInGrid(grid, cell, 8, 8, 4, 0, 40, 30)).toBe(0);
   });
 });

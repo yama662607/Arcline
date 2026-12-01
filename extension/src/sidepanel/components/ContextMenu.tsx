@@ -1,7 +1,7 @@
 import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { useT } from '../i18n';
-import { menuShiftIntoView } from './menu-position';
+import { menuShiftIntoView, shouldSubmenuOpenUp } from './menu-position';
 
 export interface ContextMenuActionItem {
   kind: 'action';
@@ -223,17 +223,19 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
             }
             if (item.kind === 'submenu') {
               const isOpen = openSubId === item.id;
+              const openSubmenuFrom = (el: HTMLElement) => {
+                const rect = el.getBoundingClientRect();
+                setSubOpenUp(
+                  shouldSubmenuOpenUp(rect.bottom, item.items.length, window.innerHeight),
+                );
+                setOpenSubId(item.id);
+              };
               return (
                 <div
                   key={item.id}
                   role="none"
                   className="relative"
-                  onMouseEnter={(e) => {
-                    const rect = e.currentTarget.getBoundingClientRect();
-                    const height = item.items.length * 32 + 16;
-                    setSubOpenUp(window.innerHeight - rect.bottom < height + 8);
-                    setOpenSubId(item.id);
-                  }}
+                  onMouseEnter={(e) => openSubmenuFrom(e.currentTarget)}
                   onMouseLeave={() => setOpenSubId((cur) => (cur === item.id ? null : cur))}
                 >
                   <button
@@ -241,11 +243,17 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
                     type="button"
                     aria-haspopup="menu"
                     aria-expanded={isOpen}
-                    onClick={() => setOpenSubId((cur) => (cur === item.id ? null : item.id))}
+                    onClick={(e) => {
+                      if (openSubId === item.id) {
+                        setOpenSubId(null);
+                      } else {
+                        openSubmenuFrom(e.currentTarget);
+                      }
+                    }}
                     onKeyDown={(e) => {
                       if (e.key === 'ArrowRight') {
                         e.preventDefault();
-                        setOpenSubId(item.id);
+                        openSubmenuFrom(e.currentTarget);
                       } else if (e.key === 'ArrowLeft') {
                         e.preventDefault();
                         setOpenSubId(null);

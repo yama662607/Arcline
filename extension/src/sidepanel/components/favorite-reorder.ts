@@ -1,10 +1,3 @@
-export interface SlotRect {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-}
-
 /** Places `from` into `slot`, shifting the other items around the held one. */
 export function reorderToSlot<T>(items: readonly T[], from: number, slot: number): T[] {
   if (from === slot || from < 0 || slot < 0 || from >= items.length || slot >= items.length) {
@@ -43,29 +36,6 @@ export function slotIndexInGrid(
   const rows = Math.ceil(count / columns);
   const row = Math.min(rows - 1, Math.max(0, Math.floor((y - grid.top) / rowStride)));
   return Math.min(count - 1, row * columns + col);
-}
-
-/** Cell under the pointer, or the nearest cell when the pointer is in a gap. */
-export function slotIndexAtPoint(rects: readonly SlotRect[], x: number, y: number): number {
-  if (rects.length === 0) return 0;
-  let containing = -1;
-  let nearest = 0;
-  let nearestDist = Number.POSITIVE_INFINITY;
-  for (let i = 0; i < rects.length; i++) {
-    const rect = rects[i];
-    if (!rect) continue;
-    if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-      containing = i;
-    }
-    const dx = x - (rect.left + rect.right) / 2;
-    const dy = y - (rect.top + rect.bottom) / 2;
-    const dist = dx * dx + dy * dy;
-    if (dist < nearestDist) {
-      nearestDist = dist;
-      nearest = i;
-    }
-  }
-  return containing >= 0 ? containing : nearest;
 }
 
 /**
