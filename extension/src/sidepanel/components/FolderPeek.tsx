@@ -57,10 +57,12 @@ export function FolderPeek({
   const t = useT();
   const searchRef = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState('');
+  const [activeIndex, setActiveIndex] = useState(0);
   const [visitedAt, setVisitedAt] = useState<Record<string, number>>({});
 
   useEffect(() => {
     setQuery('');
+    setActiveIndex(0);
     const focusTimer = window.setTimeout(() => searchRef.current?.focus(), 140);
     return () => window.clearTimeout(focusTimer);
   }, [folder.id]);
@@ -107,9 +109,21 @@ export function FolderPeek({
     [folder.children, needle],
   );
 
+  useEffect(() => {
+    setActiveIndex((cur) => (items.length === 0 ? 0 : Math.min(cur, items.length - 1)));
+  }, [items.length, needle]);
+
   const top = Math.min(Math.max(8, anchorTop - 10), Math.max(8, window.innerHeight - 160));
   const maxHeight = Math.max(160, window.innerHeight - top - 12);
   const panelLeft = left;
+
+  const activateItem = (node: PinnedNode, rowTop?: number) => {
+    if (node.kind === 'folder') {
+      onShowFolder(node, rowTop ?? top);
+      return;
+    }
+    onOpenPin(node.id);
+  };
 
   return createPortal(
     <div
@@ -127,6 +141,18 @@ export function FolderPeek({
           if (event.key === 'Escape') {
             event.stopPropagation();
             onClose();
+          } else if (event.key === 'ArrowDown' && items.length > 0) {
+            event.preventDefault();
+            setActiveIndex((cur) => (cur + 1) % items.length);
+          } else if (event.key === 'ArrowUp' && items.length > 0) {
+            event.preventDefault();
+            setActiveIndex((cur) => (cur - 1 + items.length) % items.length);
+          } else if (event.key === 'Enter' && items.length > 0) {
+            const target = items[activeIndex];
+            if (target) {
+              event.preventDefault();
+              activateItem(target);
+            }
           }
         }}
         data-closing={closing ? 'true' : 'false'}
@@ -163,15 +189,16 @@ export function FolderPeek({
               {t('sidebar.search.noResults')}
             </li>
           )}
-          {items.map((child) => (
+          {items.map((child, idx) => (
             <PeekRow
               key={child.id}
               node={child}
               tabs={tabs}
               visitedAt={visitedAt[child.id]}
+              active={idx === activeIndex}
+              onHover={() => setActiveIndex(idx)}
               ageText={(age) => ageLabel(t, age)}
-              onOpenPin={onOpenPin}
-              onShowFolder={onShowFolder}
+              onActivate={activateItem}
             />
           ))}
         </ul>
@@ -185,16 +212,18 @@ function PeekRow({
   node,
   tabs,
   visitedAt,
+  active,
+  onHover,
   ageText,
-  onOpenPin,
-  onShowFolder,
+  onActivate,
 }: {
   node: PinnedNode;
   tabs: Map<number, LiveTab>;
   visitedAt?: number;
+  active: boolean;
+  onHover: () => void;
   ageText: (age: PeekAge) => string;
-  onOpenPin: (pinId: string) => void;
-  onShowFolder: (folder: PinnedFolder, top: number) => void;
+  onActivate: (node: PinnedNode, rowTop?: number) => void;
 }) {
   const live = node.kind === 'pin' && node.tabId !== undefined ? tabs.get(node.tabId) : undefined;
   const age = node.kind === 'pin' && visitedAt ? peekAge(Date.now(), visitedAt) : null;
@@ -202,15 +231,11 @@ function PeekRow({
     <li>
       <button
         type="button"
-        onClick={(event) => {
-          if (node.kind === 'folder') {
-            const rect = event.currentTarget.getBoundingClientRect();
-            onShowFolder(node, rect.top);
-            return;
-          }
-          onOpenPin(node.id);
-        }}
+        data-active={active ? 'true' : undefined}
+        onMouseEnter={onHover}
+        onClick={(event) => onActivate(node, event.currentTarget.getBoundingClientRect().top)}
         className="flex w-full items-center gap-2.5 rounded-[9px] px-2 py-1.5 text-left hover:bg-[var(--hover)] cursor-pointer"
+        style={{ backgroundColor: active ? 'var(--hover)' : undefined }}
       >
         {node.kind === 'folder' ? (
           <Folder

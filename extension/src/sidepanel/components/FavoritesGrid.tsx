@@ -291,7 +291,7 @@ export function FavoritesGrid({
             className="arcline-fav-lift grid h-full w-full place-items-center rounded-[12px]"
             style={{
               backgroundColor: 'var(--tile-active)',
-              boxShadow: '0 14px 32px rgb(0 0 0 / 0.34), inset 0 0 0 1px rgb(255 255 255 / 0.32)',
+              boxShadow: '0 14px 32px rgb(0 0 0 / 0.34), var(--gloss)',
             }}
           >
             <Favicon

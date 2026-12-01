@@ -257,6 +257,50 @@ async function iconData(domain) {
   return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
+function smallPromoPoster(lang, iconSrc) {
+  const ja = lang === 'ja';
+  const copy = ja
+    ? { line1: 'アカウント不要。', line2: 'すべてローカル。' }
+    : { line1: 'No account.', line2: '100% local.' };
+  return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
+    body {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 18px;
+      padding: 28px 34px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", sans-serif;
+      background:
+        radial-gradient(circle at 12% 16%, rgba(255, 224, 102, 0.78), transparent 52%),
+        radial-gradient(circle at 88% 22%, rgba(62, 198, 238, 0.62), transparent 56%),
+        radial-gradient(circle at 74% 90%, rgba(149, 102, 238, 0.58), transparent 56%),
+        linear-gradient(155deg, #f9ebb2 0%, #d8f4ff 48%, #e9dcff 100%);
+      color: #161412;
+    }
+    .brand {
+      display: inline-flex; align-items: center; gap: 9px; align-self: flex-start;
+      padding: 5px 13px 5px 6px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.95);
+      box-shadow: 0 6px 18px rgba(40, 30, 20, 0.08);
+      font-size: 14px; font-weight: 700; letter-spacing: -.02em;
+    }
+    .brand img { width: 22px; height: 22px; border-radius: 6px; display: block; }
+    h1 {
+      margin: 0;
+      font-size: ${ja ? '40px' : '48px'};
+      font-weight: 800;
+      letter-spacing: -.045em;
+      line-height: 1.08;
+    }
+  </style></head><body>
+    <div class="brand"><img src="${iconSrc}" alt=""><span>Arcline</span></div>
+    <h1>${copy.line1}<br>${copy.line2}</h1>
+  </body></html>`;
+}
+
 function heroPoster(lang, overlaySrc, iconSrc) {
   const ja = lang === 'ja';
   const copy = ja
@@ -806,6 +850,24 @@ async function captureLocale(lang, outDir, cwsDir) {
     );
     await heroPage.screenshot({ path: join(outDir, 'arcline-hero.png') });
     await heroPage.close();
+
+    // CWS Small Promo Tile (440x280 opaque PNG) for search cards.
+    const promoPage = await context.newPage();
+    await promoPage.setViewportSize({ width: 440, height: 280 });
+    await promoPage.setContent(smallPromoPoster(lang, appIconSrc), { waitUntil: 'load' });
+    await promoPage.waitForFunction(() =>
+      [...document.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0),
+    );
+    await promoPage.screenshot({ path: join(outDir, 'arcline-promo-small.png') });
+    await promoPage.close();
+    execFileSync('sips', [
+      '-z',
+      '280',
+      '440',
+      join(outDir, 'arcline-promo-small.png'),
+      '--out',
+      join(cwsDir, 'arcline-promo-small.png'),
+    ]);
 
     // Slide 5: Dedicated store poster ("Additional features"), not a crop of the in-app guide.
     const poster = await context.newPage();

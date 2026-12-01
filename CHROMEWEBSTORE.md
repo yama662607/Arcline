@@ -20,6 +20,9 @@ Arcline brings an Arc Browser-inspired vertical sidebar and unified Command Bar 
 
 Key Features
 
+100% Local, No Account Required
+Everything stays on your device. Arcline needs no sign-in, no cloud sync account, and makes zero outbound network requests or telemetry calls. Your Favorites, Spaces, and folders live natively inside your browser's own bookmarks.
+
 Left-Edge Auto-Hide Hover & Native Side Panel Sync
 Keep 100% of your screen for webpages. Move your cursor to the left edge of any webpage to slide out the frosted-glass sidebar, and move away to hide it automatically. Arcline stays zoom-invariant when zooming pages and unloads inactive background frames to keep RAM low. On internal browser pages (`chrome://`, `brave://`) where floating overlays cannot run, Arcline switches seamlessly to Chrome's native Side Panel with matching rounded styling.
 
@@ -58,7 +61,10 @@ Arcline は、Arc Browser の洗練された縦型サイドバー体験と「お
 
 主な機能
 
-1. 左端ホバー自動表示オーバーレイ ＆ ネイティブサイドパネル連携
+1. アカウント不要・完全ローカル完結
+サインインやクラウド登録は一切不要。外部サーバーへの通信やトラッキングを一切行わず、お気に入り・Space・履歴検索まですべてお使いのデバイス内だけで完結します。
+
+2. 左端ホバー自動表示オーバーレイ ＆ ネイティブサイドパネル連携
 普段は幅 0px で隠れており、画面左端にカーソルを近づけた瞬間だけすりガラス製のサイドバーが滑らかに展開します。ページの拡大・縮小（Cmd+/Cmd-）を行っても UI サイズが崩れず、非アクティブタブではメモリを自動解放します。設定ページや拡張機能管理ページ（chrome:// / brave://）でも Ctrl+B や Space 切替に連動し、同じ角丸カードデザインでネイティブサイドパネルが開きます。
 
 2. お気に入り・ピン留め・タブ・閲覧履歴を融合した Arc 風コマンドバー新規タブ
@@ -91,6 +97,7 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 | Asset | Dimensions | Status | EN / Universal Path | JA Path |
 | --- | --- | --- | --- | --- |
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `extension/public/icons/icon-128.png` | `extension/public/icons/icon-128.png` |
+| Small Promo Tile | 440×280 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-promo-small.png` | `release/cws-screenshots/ja/arcline-promo-small.png` |
 | Screenshot 1 — Hero poster (local-first, no account) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-hero.png` | `release/cws-screenshots/ja/arcline-hero.png` |
 | Screenshot 2 — Left-edge sidebar over GitHub | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
 | Screenshot 3 — Command Bar over Wikipedia (⌘T) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
