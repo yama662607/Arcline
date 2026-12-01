@@ -10,10 +10,6 @@
 
 [**English README**](README.md) · [**日本語**](README.ja.md) · [**Raycast 拡張機能**](integrations/raycast/README.md#japanese) · [**AI 連携 CLI & Skill**](packages/arcline-cli/README.md) · [**llms.txt**](llms.txt) · [**プライバシーポリシー**](PRIVACY.md)
 
-<br/>
-
-![Arcline のすりガラス製フローティングサイドバー](docs/screenshots/ja/arcline-overlay.png)
-
 </div>
 
 ---
@@ -35,24 +31,9 @@
 
 ---
 
-## スクリーンショット一覧
+## スクリーンショット
 
-1.0.2 のストア掲載は、サイドバー、コマンドバー、ショートカット、テーマ編集、追加機能の 5 枚です。各画像の端に短い説明が入っています。
-
-### 1. サイドバーとコマンドバー
-| ウェブページ上のサイドバー | ページの上に開くコマンドバー |
-| --- | --- |
-| ![Arcline のサイドバー](docs/screenshots/ja/arcline-overlay.png) | ![ページ上に浮かぶ Arcline のコマンドバー](docs/screenshots/ja/arcline-command-bar.png) |
-
-### 2. 色とショートカット
-| Space のグラデーション | テーマ編集 | ショートカット |
-| --- | --- | --- |
-| ![Arcline のグラデーション](docs/screenshots/ja/arcline-gradient.png) | ![Arcline Space テーマスタジオ](docs/screenshots/ja/arcline-theme-studio.png) | ![Arcline のショートカット](docs/screenshots/ja/arcline-settings.png) |
-
-### 3. タブの移動と、ブラウザの外のツール
-| タブを別の Space へ移す | Agent Skill と Raycast |
-| --- | --- |
-| ![Arcline の右クリックメニュー](docs/screenshots/ja/arcline-context-menu.png) | ![Arcline の追加機能](docs/screenshots/ja/arcline-tools.png) |
+製品のスクリーンショットはリポジトリに置かない。英語と日本語の参考コピーは Mac Studio の `~/Code/Reference/Arcline/screenshots/` にある。撮影スクリプトはローカルの `docs/screenshots/` に書き出す。
 
 ---
 

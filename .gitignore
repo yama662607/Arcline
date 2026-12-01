@@ -79,8 +79,9 @@ apps/
 scripts/arc-investigation/
 test_output.txt
 
-# Reference repositories (local only)
+# Reference repositories and product screenshots (local / studio only)
 refs/
+docs/screenshots/**/*.png
 release/
 .playwright-mcp/
 integrations/raycast/raycast-env.d.ts

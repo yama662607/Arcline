@@ -97,7 +97,7 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 | Screenshot 4 — Space Theme Studio (Reading theme) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
 | Screenshot 5 — Agent Skill and Raycast poster | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-tools.png` | `release/cws-screenshots/ja/arcline-tools.png` |
 
-*(High-DPI 2x Retina `2560×1600` originals for GitHub live in `docs/screenshots/` and `docs/screenshots/ja/`. The CWS listing uses five images in order: hero, overlay, command bar, theme studio, and tools.)*
+*(High-DPI originals are not in git. Reference copies are on the Mac Studio at `~/Code/Reference/Arcline/screenshots/` (`en` at the top level, Japanese under `ja/`). Store-size 1280×800 copies from the capture script are under `cws/`. The CWS listing uses five images in order: hero, overlay, command bar, theme studio, and tools.)*
 
 ---
 

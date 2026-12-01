@@ -149,7 +149,7 @@ Arcline/
 7. **macOS Chromium `popover="auto"` × 右クリック競合**: macOS では `contextmenu` が `mousedown` 時に発火するため、直後の `mouseup` が `popover="auto"` を即座に light-dismiss してしまう。`ContextMenu.tsx` では `popover="manual"` + 次 tick 登録のメニュー外 `pointerdown` / `Escape` 監視を使い、Top Layer・CSS Anchor Positioning・アニメーションを保ちつつ安定動作させている。
 8. **二本指横スワイプとブラウザ戻る／進むの非競合**: サイドバー側ルートに `overscroll-behavior-x: none`（ホストページは `auto` のまま無変更）＋ `window` への非パッシブ `wheel` リスナー（`preventDefault()`）＋ `SpaceSwipeMachine` の慣性（140ms）吸収により、Space 切替と Web ページの戻る／進むを完全分離している。
 9. **プライベートデータの扱い**: OSS 公開予定のため、ユーザーの `StorableSidebar.json`・実データスクショ（`extension/test-results/`）・参考リポジトリ（`refs/`）は **絶対に git にコミットしない**（`.gitignore` で除外済み）。
-   - `docs/screenshots/` の 4 枚は `extension/scripts/capture-readme-shots.mjs` が 100% 合成ダミーデータで生成した公開用スクショ。
+   - 製品スクショ（`docs/screenshots/`）も GitHub には置かない。参考コピーは Mac Studio の `~/Code/Reference/Arcline/screenshots/`。撮影スクリプトはローカルの `docs/screenshots/` に書き出す。
 
 ---
 

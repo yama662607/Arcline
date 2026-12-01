@@ -10,10 +10,6 @@
 
 [**English**](README.md) · [**日本語 (README.ja.md)**](README.ja.md) · [**Raycast Extension**](integrations/raycast/README.md) · [**CLI & AI Skill**](packages/arcline-cli/README.md) · [**llms.txt**](llms.txt) · [**Privacy Policy**](PRIVACY.md)
 
-<br/>
-
-![Arcline floating frosted-glass sidebar over a webpage](docs/screenshots/arcline-overlay.png)
-
 </div>
 
 ---
@@ -35,24 +31,9 @@ Arcline recreates the signature workflow of **Arc Browser** inside Chrome, Brave
 
 ---
 
-## Visual Tour
+## Screenshots
 
-The 1.0.2 Chrome Web Store listing uses five of these pictures: the sidebar, the Command Bar, shortcuts, the theme editor, and the Agent Skill / Raycast poster. Short captions are burned into the pictures.
-
-### 1. Sidebar and Command Bar
-| Sidebar over a web page | Command Bar window over the page |
-| --- | --- |
-| ![Arcline sidebar](docs/screenshots/arcline-overlay.png) | ![Arcline Command Bar floating over the page](docs/screenshots/arcline-command-bar.png) |
-
-### 2. Color and shortcuts
-| Gradient for a Space | Theme editor | Shortcuts |
-| --- | --- | --- |
-| ![Arcline gradient sidebar](docs/screenshots/arcline-gradient.png) | ![Arcline Space Theme Studio](docs/screenshots/arcline-theme-studio.png) | ![Arcline shortcuts](docs/screenshots/arcline-settings.png) |
-
-### 3. Move a tab, and the tools outside the browser
-| Move a tab to another Space | Agent Skill and Raycast |
-| --- | --- |
-| ![Arcline context menu](docs/screenshots/arcline-context-menu.png) | ![Arcline Agent Skill and Raycast](docs/screenshots/arcline-tools.png) |
+Product screenshots are not stored in this repository. Reference copies, English and Japanese, are on the Mac Studio at `~/Code/Reference/Arcline/screenshots/`. The capture script still writes local files under `docs/screenshots/`.
 
 ---
 
