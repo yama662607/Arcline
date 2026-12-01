@@ -8,13 +8,17 @@ Run all automated quality gates before packaging or tagging a release:
 just check            # Biome format/lint + TypeScript strict typecheck + Vitest unit & engine tests
 just build            # Production Manifest V3 bundle -> extension/dist/
 just check-extension  # Real-browser chrome.developerPrivate 0-error diagnostics + 2x live reload
-just e2e              # Real-browser Playwright E2E test suite (10 tests, 3 spec files)
+just e2e              # Real-browser Playwright E2E (Brave / Chromium). The 1.0.2 tag had 10 tests in 3 files.
 just package          # Validates manifest/icons/IIFE and builds release/arcline-<manifest.version>-cws.zip
 ```
 
 ## 2. Chrome Web Store Submission
 
-`1.0.2` was submitted on 2026-11-29 from `release/arcline-1.0.2-cws.zip`. That zip includes the context-menu fix built the same day. The listing screenshots are overlay, command bar, settings, theme studio, and tools. Chrome Web Store review was approved.
+`1.0.2` was submitted on 2026-11-29 from a local `release/arcline-1.0.2-cws.zip` that includes the context-menu fix built that day. Chrome Web Store review was approved. The images in that approved listing are overlay, command bar, settings, theme studio, and tools.
+
+[CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) now describes a later, prepared listing: hero, overlay, command bar, theme studio, and tools, plus a 440×280 promo tile, with short copy that leads with local-first and no account. Those images are not in git. They have not been re-uploaded in the Developer Dashboard. Use that file when preparing the next upload. It does not describe the listing that review already approved.
+
+The steps below are how the approved `1.0.2` upload was made. Step 4 used the listing text from that day. Today's [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) is the prepared follow-up, not a second copy of the approved listing.
 
 1. Run `just package` to generate the clean submission archive at `release/arcline-<manifest.version>-cws.zip` (currently `release/arcline-1.0.2-cws.zip`).
    - `extension/scripts/package-cws.mjs` verifies that `manifest_version` is `3`, `description` is `<= 132` characters, all icon sizes exist, `overlay.js` is a pure IIFE with zero ES `import`/`export` statements, and no sourcemaps or dev files are included.
@@ -25,7 +29,13 @@ just package          # Validates manifest/icons/IIFE and builds release/arcline
 
 ## 3. GitHub Release
 
-`1.0.0` was tagged on 2026-11-23. `1.0.2` is the current GitHub Release tag and the package submitted to the Chrome Web Store. `1.0.1` was not tagged or uploaded. The zip attached to the GitHub Release was uploaded before the context-menu fix; the store submission used the later local `release/arcline-1.0.2-cws.zip`.
+GitHub tag `1.0.0` is `2cab6d5`. Tag `1.0.2` is `ec7c868`. `1.0.1` was not tagged or uploaded.
+
+The Release asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 bytes, sha256 `9a8b9e2e231ce808b46f6043d84efb8b7a0e09bda0df35d6df25149c2ead16c5`). That zip is older than the store submission: it does not include the context-menu fix. It also does not include commits on `main` after the tag.
+
+On 2026-12-01, `origin/main` is `4302816`, 11 commits after `1.0.2`. The manifest on that commit is still `1.0.2`, so the version number does not mean the Release zip matches `main`. Do not move the `1.0.2` tag or replace its asset. A newer downloadable build needs a new version. The store upload stays a separate dashboard step.
+
+The steps below are how `1.0.2` was published. Do not run them again for the same tag.
 
 1. Ensure `main` is up to date and GitHub Actions CI is green.
 2. Tag and push the store version:

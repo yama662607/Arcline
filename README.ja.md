@@ -20,7 +20,7 @@
 
 | 機能 | できること |
 | --- | --- |
-| **左端ホバー自動表示オーバーレイ** | 普段は幅 **0px** で画面を一切邪魔せず、左端にカーソルを当てた瞬間だけすりガラスのサイドバーが出現。Web ページ側には React を一切読ませない `overlay.js`（gzip `10.45 kB`）を採用し、`Cmd+` / `Cmd-` ズーム時でも UI サイズ不変・非アクティブタブでは自動メモリ解放を行います。 |
+| **左端ホバー自動表示オーバーレイ** | 普段は幅 **0px** で画面を一切邪魔せず、左端にカーソルを当てた瞬間だけすりガラスのサイドバーが出現。Web ページ側には React を一切読ませない `overlay.js`（タグ `1.0.2` のパッケージで gzip `10.45 kB`）を採用し、`Cmd+` / `Cmd-` ズーム時でも UI サイズ不変・非アクティブタブでは自動メモリ解放を行います。 |
 | **制限ページとのシームレス連携** | `brave://extensions` などの拡張スクリプト注入不可ページへタブ・Space を移動した際は、自動的に同サイズ（幅・6px マージン・角丸カード）のネイティブ Side Panel へ切り替わります（Web ページへ戻ると自動クローズ）。 |
 | **Arc 風・統合コマンドバー新規タブ (`⌘T`)** | 新規タブを開くたびに、**開いているタブ（タブに切替 ↗）**・**全 Space 共通 Favorites**・**Space 別ピン留め/フォルダ**・**閲覧履歴**・**アーカイブ**・**クイックアクション**・**サイト内検索チップ（`g `, `gh `, `yt `, `wiki `, `gpt `, `pplx ` + `Tab`）** を 1 か所でファジー検索できます。 |
 | **Favorites & Bookmark 同期 Spaces** | お気に入りと Space ごとのネストフォルダは標準ブックマーク（`その他のブックマーク / Arcline`）へ直接保存されるため、再起動やアップデートでもリンクが一切失われません。 |
@@ -125,7 +125,7 @@ arcline export --out arcline-context.json --json
 
 ```bash
 pnpm install
-just check            # Biome format/lint + TypeScript 7 型チェック + Vitest (22 files, 197 tests)
+just check            # Biome format/lint + TypeScript 7 型チェック + Vitest（タグ 1.0.2 の計測は 22 files, 197 tests）
 just build            # 本番 MV3 ビルド -> extension/dist/
 just check-extension  # 実機 Brave 0エラー診断＋ライブ reload 2回
 just e2e              # 実機 Playwright E2E テスト一式

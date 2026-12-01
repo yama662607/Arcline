@@ -178,7 +178,9 @@ Arcline/
 3. **1.0.2 の公開**:
    - manifest は `1.0.2`。GitHub Release のタグも `1.0.2`。
    - 2026-11-29 に Chrome Web Store へ `release/arcline-1.0.2-cws.zip` を提出し、審査は通過した。
-   - 掲載画像は overlay、command bar、settings、theme studio、tools の 5 枚。gradient と context menu は用意したが提出していない。
+   - 審査に出した画像は overlay、command bar、settings、theme studio、tools の 5 枚。gradient と context menu は用意したが提出していない。
+   - その後の `CHROMEWEBSTORE.md` は、hero を先頭にした別の 5 枚と 440×280 のプロモ枠を用意している。画像は git に無く、ダッシュボードへの再アップロードはまだである。
+   - `main` はタグ `1.0.2`（`ec7c868`）より新しい。2026-12-01 の確認時点で `origin/main` は `4302816`（タグの 11 コミット後）。manifest はまだ `1.0.2` なので、GitHub Release の zip を今のソースだと思わない。続きは [HANDOFF_2026-12-01.md](HANDOFF_2026-12-01.md)。
 
 ---
 
