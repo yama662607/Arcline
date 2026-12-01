@@ -3,7 +3,7 @@
     "message": "Arcline"
   },
   "extDescription": {
-    "message": "Arc-style vertical sidebar with Spaces, global Favorites, left-edge hover, and a unified Command Bar new tab page."
+    "message": "Local-first, no-account Arc-style vertical sidebar with Spaces, global Favorites, left-edge hover, and a unified Command Bar."
   },
   "actionTitle": {
     "message": "Open Arcline Sidebar"

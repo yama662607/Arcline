@@ -257,6 +257,100 @@ async function iconData(domain) {
   return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
+function heroPoster(lang, overlaySrc, iconSrc) {
+  const ja = lang === 'ja';
+  const copy = ja
+    ? {
+        line1: 'アカウント不要。',
+        line2: 'すべてローカル。',
+        sub: 'Brave・Chrome で使える Arc 風サイドバー',
+      }
+    : {
+        line1: 'No account.',
+        line2: '100% local.',
+        sub: 'Arc-style vertical sidebar for Brave & Chrome',
+      };
+  return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; }
+    body {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1.18fr 0.82fr;
+      align-items: center;
+      padding: 64px 72px;
+      gap: 44px;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", sans-serif;
+      background:
+        radial-gradient(circle at 12% 16%, rgba(255, 224, 102, 0.72), transparent 48%),
+        radial-gradient(circle at 86% 24%, rgba(62, 198, 238, 0.56), transparent 52%),
+        radial-gradient(circle at 72% 88%, rgba(149, 102, 238, 0.52), transparent 54%),
+        linear-gradient(155deg, #f9ebb2 0%, #d8f4ff 48%, #e9dcff 100%);
+      color: #161412;
+    }
+    .copy { display: flex; flex-direction: column; gap: 24px; z-index: 2; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 12px; align-self: flex-start;
+      padding: 8px 18px 8px 10px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.92);
+      box-shadow: 0 10px 28px rgba(40, 30, 20, 0.08);
+      font-size: 20px; font-weight: 700; letter-spacing: -.02em;
+    }
+    .brand img { width: 32px; height: 32px; border-radius: 8px; display: block; }
+    h1 {
+      margin: 0;
+      font-size: ${ja ? '74px' : '86px'};
+      font-weight: 800;
+      letter-spacing: -.045em;
+      line-height: 1.06;
+    }
+    p {
+      margin: 0;
+      font-size: 24px;
+      font-weight: 500;
+      letter-spacing: -.02em;
+      color: rgba(22, 20, 18, 0.76);
+    }
+    .preview-wrap {
+      position: relative;
+      height: 672px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .shot-card {
+      width: 440px;
+      height: 650px;
+      border-radius: 26px;
+      overflow: hidden;
+      background: #18181b;
+      border: 1.5px solid rgba(255, 255, 255, 0.85);
+      box-shadow:
+        0 32px 80px rgba(28, 22, 48, 0.24),
+        0 6px 18px rgba(28, 22, 48, 0.12);
+    }
+    .shot-card img {
+      width: 1280px;
+      height: 800px;
+      object-fit: cover;
+      object-position: left top;
+      transform: scale(0.84);
+      transform-origin: left top;
+      display: block;
+    }
+  </style></head><body>
+    <section class="copy">
+      <div class="brand"><img src="${iconSrc}" alt=""><span>Arcline</span></div>
+      <h1>${copy.line1}<br>${copy.line2}</h1>
+      <p>${copy.sub}</p>
+    </section>
+    <div class="preview-wrap">
+      <div class="shot-card"><img src="${overlaySrc}" alt=""></div>
+    </div>
+  </body></html>`;
+}
+
 function toolsPoster(lang, icons) {
   const ja = lang === 'ja';
   const copy = ja
@@ -310,42 +404,129 @@ function toolsPoster(lang, icons) {
   </main></body></html>`;
 }
 
-function captionsFor(lang) {
+function calloutsFor(lang) {
   if (lang === 'ja') {
     return {
-      'arcline-overlay.png': 'サイドバー',
-      'arcline-command-bar.png': 'ページの上に開く',
-      'arcline-gradient.png': 'Space ごとに色を変える',
-      'arcline-theme-studio.png': 'グラデーションを編集',
-      'arcline-settings.png': 'ショートカット',
-      'arcline-context-menu.png': 'タブを別の Space へ',
+      'arcline-overlay.png': {
+        label: '左端にカーソル',
+        labelX: 392,
+        labelY: 96,
+        fromX: 392,
+        fromY: 126,
+        ctrlX: 344,
+        ctrlY: 146,
+        toX: 312,
+        toY: 196,
+      },
+      'arcline-command-bar.png': {
+        label: '⌘T でページ上に開く',
+        labelX: 882,
+        labelY: 88,
+        fromX: 882,
+        fromY: 122,
+        ctrlX: 842,
+        ctrlY: 158,
+        toX: 794,
+        toY: 204,
+      },
+      'arcline-theme-studio.png': {
+        label: 'Space ごとに色を変える',
+        labelX: 756,
+        labelY: 112,
+        fromX: 756,
+        fromY: 146,
+        ctrlX: 724,
+        ctrlY: 186,
+        toX: 694,
+        toY: 236,
+      },
     };
   }
   return {
-    'arcline-overlay.png': 'Sidebar',
-    'arcline-command-bar.png': 'Opens over the page',
-    'arcline-gradient.png': 'A color for each Space',
-    'arcline-theme-studio.png': 'Edit the gradient',
-    'arcline-settings.png': 'Shortcuts',
-    'arcline-context-menu.png': 'Move a tab to another Space',
+    'arcline-overlay.png': {
+      label: 'Hover the left edge',
+      labelX: 392,
+      labelY: 96,
+      fromX: 392,
+      fromY: 126,
+      ctrlX: 344,
+      ctrlY: 146,
+      toX: 312,
+      toY: 196,
+    },
+    'arcline-command-bar.png': {
+      label: 'Press ⌘T over any page',
+      labelX: 868,
+      labelY: 88,
+      fromX: 868,
+      fromY: 122,
+      ctrlX: 834,
+      ctrlY: 158,
+      toX: 794,
+      toY: 204,
+    },
+    'arcline-theme-studio.png': {
+      label: 'A color for each Space',
+      labelX: 756,
+      labelY: 112,
+      fromX: 756,
+      fromY: 146,
+      ctrlX: 724,
+      ctrlY: 186,
+      toX: 694,
+      toY: 236,
+    },
   };
 }
 
-async function stampCaption(context, filePath, caption) {
+async function stampCallout(context, filePath, callout) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 1280, height: 800 });
   const src = `data:image/png;base64,${readFileSync(filePath).toString('base64')}`;
-  await page.setContent(`<!doctype html><html><head><meta charset="utf-8"><style>
-    * { box-sizing: border-box; }
-    html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; background: #111; }
-    img { width: 1280px; height: 800px; object-fit: cover; display: block; }
-    p { position: absolute; right: 22px; bottom: 20px; margin: 0; padding: 8px 14px;
-      border-radius: 999px; background: rgba(22, 20, 18, .82); color: white;
-      font: 600 18px/1 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
-      letter-spacing: -.02em; }
-  </style></head><body><img src="${src}"><p>${caption.replaceAll('&', '&amp;').replaceAll('<', '&lt;')}</p></body></html>`, {
-    waitUntil: 'load',
-  });
+  await page.setContent(
+    `<!doctype html><html><head><meta charset="utf-8"><style>
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; background: #111; }
+      img { width: 1280px; height: 800px; object-fit: cover; display: block; }
+      svg { position: absolute; inset: 0; width: 1280px; height: 800px; pointer-events: none; overflow: visible; }
+      .pill {
+        position: absolute;
+        left: ${callout.labelX}px;
+        top: ${callout.labelY}px;
+        margin: 0;
+        padding: 12px 22px;
+        border-radius: 999px;
+        background: rgba(20, 19, 22, 0.9);
+        border: 1px solid rgba(255, 255, 255, 0.22);
+        box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32);
+        color: #fff;
+        font: 700 22px/1.1 -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", sans-serif;
+        letter-spacing: -.02em;
+        white-space: nowrap;
+      }
+    </style></head><body>
+      <img src="${src}">
+      <svg viewBox="0 0 1280 800" fill="none">
+        <defs>
+          <filter id="s" x="-20%" y="-20%" width="140%" height="140%">
+            <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000" flood-opacity="0.35"/>
+          </filter>
+          <marker id="ah" viewBox="0 0 12 12" refX="9" refY="6" markerWidth="10" markerHeight="10" orient="auto-start-reverse">
+            <path d="M1.5 1.5L10.5 6L1.5 10.5" fill="none" stroke="#141316" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M1.5 1.5L10.5 6L1.5 10.5" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </marker>
+        </defs>
+        <g filter="url(#s)">
+          <path d="M ${callout.fromX} ${callout.fromY} Q ${callout.ctrlX} ${callout.ctrlY} ${callout.toX} ${callout.toY}"
+            stroke="#141316" stroke-width="6" stroke-linecap="round" opacity="0.72" />
+          <path d="M ${callout.fromX} ${callout.fromY} Q ${callout.ctrlX} ${callout.ctrlY} ${callout.toX} ${callout.toY}"
+            stroke="#ffffff" stroke-width="3" stroke-linecap="round" marker-end="url(#ah)" />
+        </g>
+      </svg>
+      <p class="pill">${escapeHtml(callout.label)}</p>
+    </body></html>`,
+    { waitUntil: 'load' },
+  );
   await page.waitForFunction(() => {
     const img = document.querySelector('img');
     return Boolean(img && img.complete && img.naturalWidth > 0);
@@ -583,10 +764,13 @@ async function captureLocale(lang, outDir, cwsDir) {
     await docsFrame.getByRole('button', { name: labels.close }).click();
     await pages.docs.waitForTimeout(200);
 
-    // Theme editor, over Apple.
+    // Theme editor, over Apple, using the Reading (pink/orange) theme for visual variety across slides.
     const appleFrame = await openSidebar(pages.apple);
-    await appleFrame.getByRole('button', { name: `Space: ${copy.design}` }).click();
-    await pages.apple.waitForTimeout(400);
+    await appleFrame
+      .getByRole('button', { name: `Space: ${copy.reading}`, exact: true })
+      .evaluate((el) => el.click());
+    await appleFrame.locator(`[data-active-space="${copy.reading}"]`).waitFor();
+    await pages.apple.waitForTimeout(2000);
     await appleFrame.getByRole('button', { name: labels.editTheme }).click();
     await pages.apple.waitForTimeout(320);
     await pages.apple.screenshot({ path: join(outDir, 'arcline-theme-studio.png') });
@@ -611,7 +795,19 @@ async function captureLocale(lang, outDir, cwsDir) {
     await pages.wiki.waitForTimeout(500);
     await pages.wiki.screenshot({ path: join(outDir, 'arcline-command-bar.png') });
 
-    // A poster made for the store, not a crop of the in-app guide.
+    // Slide 1: Hero poster for the search card (built before stamping callout onto overlay.png).
+    const rawOverlaySrc = `data:image/png;base64,${readFileSync(join(outDir, 'arcline-overlay.png')).toString('base64')}`;
+    const appIconSrc = `data:image/png;base64,${readFileSync(join(EXT_ROOT, 'public/icons/icon-128.png')).toString('base64')}`;
+    const heroPage = await context.newPage();
+    await heroPage.setViewportSize({ width: 1280, height: 800 });
+    await heroPage.setContent(heroPoster(lang, rawOverlaySrc, appIconSrc), { waitUntil: 'load' });
+    await heroPage.waitForFunction(() =>
+      [...document.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0),
+    );
+    await heroPage.screenshot({ path: join(outDir, 'arcline-hero.png') });
+    await heroPage.close();
+
+    // Slide 5: Dedicated store poster ("Additional features"), not a crop of the in-app guide.
     const poster = await context.newPage();
     await poster.setViewportSize({ width: 1280, height: 800 });
     const icons = {
@@ -624,23 +820,28 @@ async function captureLocale(lang, outDir, cwsDir) {
     await poster.screenshot({ path: join(outDir, 'arcline-tools.png') });
     await poster.close();
 
-    const captions = captionsFor(lang);
-    for (const [file, caption] of Object.entries(captions)) {
-      await stampCaption(context, join(outDir, file), caption);
+    // Stamp single-arrow callouts onto the 3 real-site slides.
+    const callouts = calloutsFor(lang);
+    for (const [file, callout] of Object.entries(callouts)) {
+      await stampCallout(context, join(outDir, file), callout);
     }
-    for (const file of [
+
+    // Export the exact 5 curated CWS screenshots (1280x800 opaque PNG) and clear stale ones.
+    const cwsFiles = [
+      'arcline-hero.png',
       'arcline-overlay.png',
       'arcline-command-bar.png',
-      'arcline-settings.png',
-      'arcline-context-menu.png',
       'arcline-theme-studio.png',
-      'arcline-gradient.png',
       'arcline-tools.png',
-    ]) {
+    ];
+    for (const stale of ['arcline-settings.png', 'arcline-context-menu.png', 'arcline-gradient.png']) {
+      rmSync(join(cwsDir, stale), { force: true });
+    }
+    for (const file of cwsFiles) {
       execFileSync('sips', ['-z', '800', '1280', join(outDir, file), '--out', join(cwsDir, file)]);
     }
 
-    console.log(`Captured 6 Retina + 6 CWS (1280x800) screenshots [${lang}] -> ${outDir}`);
+    console.log(`Captured 5 CWS (1280x800) + Retina screenshots [${lang}] -> ${cwsDir}`);
   } finally {
     await context.close().catch(() => undefined);
     rmSync(profileDir, { recursive: true, force: true });

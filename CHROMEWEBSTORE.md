@@ -12,8 +12,8 @@ Arcline ships with `_locales/en` and `_locales/ja` inside the extension bundle (
 **Extension Name** [REQUIRED]
 `__MSG_extName__` → **Arcline**
 
-**Short Description** [REQUIRED] (`<= 132` chars; `114` chars in `_locales/en/messages.json`)
-Arc-style vertical sidebar with Spaces, global Favorites, left-edge hover, and a unified Command Bar new tab page.
+**Short Description** [REQUIRED] (`<= 132` chars; `125` chars in `_locales/en/messages.json`)
+Local-first, no-account Arc-style vertical sidebar with Spaces, global Favorites, left-edge hover, and a unified Command Bar.
 
 **Detailed Description** [REQUIRED]
 Arcline brings an Arc Browser-inspired vertical sidebar and unified Command Bar new tab page to Chrome and Brave — lightweight, bilingual (English & Japanese), and 100% local-first.
@@ -50,8 +50,8 @@ Arcline makes zero outbound network requests and includes no analytics or tracki
 **拡張機能名**
 **Arcline**
 
-**概要（短い説明）** (`57` 文字 / 上限 `132` 文字以内)
-Arc風の縦型サイドバー。Space、共通お気に入り、左端ホバー表示、コマンドバー付き新規タブページを提供します。
+**概要（短い説明）** (`60` 文字 / 上限 `132` 文字以内)
+ローカル完結・アカウント不要のArc風縦型サイドバー。Space、共通お気に入り、左端ホバー表示、コマンドバーを搭載。
 
 **詳細な説明**
 Arcline は、Arc Browser の洗練された縦型サイドバー体験と「お気に入り・タブ・履歴融合コマンドバー」を、超軽量・テレメトリゼロの環境で Chrome / Brave に再現するオープンソース拡張機能です。
@@ -91,15 +91,13 @@ Arcline は外部サーバーへの通信や利用統計の収集を一切行い
 | Asset | Dimensions | Status | EN / Universal Path | JA Path |
 | --- | --- | --- | --- | --- |
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `extension/public/icons/icon-128.png` | `extension/public/icons/icon-128.png` |
-| Screenshot 1 — Sidebar mode | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
-| Screenshot 2 — Command Bar window over the page | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
-| Screenshot 3 — Shortcuts | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-settings.png` | `release/cws-screenshots/ja/arcline-settings.png` |
-| Screenshot 4 — Gradient editor | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
-| Screenshot 5 — Agent Skill and Raycast poster | 1280×800 PNG | Submitted | `release/cws-screenshots/en/arcline-tools.png` | `release/cws-screenshots/ja/arcline-tools.png` |
-| Gradient sidebar | 1280×800 PNG | Not submitted | `release/cws-screenshots/en/arcline-gradient.png` | `release/cws-screenshots/ja/arcline-gradient.png` |
-| Move a tab between Spaces | 1280×800 PNG | Not submitted | `release/cws-screenshots/en/arcline-context-menu.png` | `release/cws-screenshots/ja/arcline-context-menu.png` |
+| Screenshot 1 — Hero poster (local-first, no account) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-hero.png` | `release/cws-screenshots/ja/arcline-hero.png` |
+| Screenshot 2 — Left-edge sidebar over GitHub | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
+| Screenshot 3 — Command Bar over Wikipedia (⌘T) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
+| Screenshot 4 — Space Theme Studio (Reading theme) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
+| Screenshot 5 — Agent Skill and Raycast poster | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-tools.png` | `release/cws-screenshots/ja/arcline-tools.png` |
 
-*(High-DPI 2x Retina `2560×1600` originals for GitHub live in `docs/screenshots/` and `docs/screenshots/ja/`. The 1.0.2 listing uses five images: overlay, command bar, settings, theme studio, and tools.)*
+*(High-DPI 2x Retina `2560×1600` originals for GitHub live in `docs/screenshots/` and `docs/screenshots/ja/`. The CWS listing uses five images in order: hero, overlay, command bar, theme studio, and tools.)*
 
 ---
 
