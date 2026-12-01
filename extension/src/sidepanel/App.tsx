@@ -90,6 +90,7 @@ export function App() {
 
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
+  const [folderPeekOpen, setFolderPeekOpen] = useState(false);
   const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(DEFAULT_SETTINGS.overlayWidthPx);
   const [hostStageExpanded, setHostStageExpanded] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -123,7 +124,7 @@ export function App() {
   }, []);
 
   const stageExpanded = Boolean(
-    isOverlay && (settingsOpen || spaceModal || themeModalSpace || menu),
+    isOverlay && (settingsOpen || spaceModal || themeModalSpace || menu || folderPeekOpen),
   );
 
   const overlayLocked = Boolean(
@@ -135,7 +136,8 @@ export function App() {
       renamingId ||
       renamingSpace ||
       isDragging ||
-      searchOpen,
+      searchOpen ||
+      folderPeekOpen,
   );
 
   // Register live port when mounted inside the browser's native Side Panel so Ctrl+B can toggle it closed
@@ -648,7 +650,7 @@ export function App() {
             className="flex h-[34px] flex-1 items-center gap-1.5 rounded-[10px] px-2.5 transition-[background-color,box-shadow] duration-150"
             style={{
               backgroundColor: searchOpen ? 'var(--pill)' : 'var(--urlbar)',
-              boxShadow: searchOpen ? 'var(--pill-shadow)' : 'none',
+              boxShadow: 'var(--pill-shadow)',
             }}
           >
             <Search
@@ -751,6 +753,7 @@ export function App() {
         }}
         onDropPayload={handleDropOnFavorites}
         onContextMenu={openFavoriteMenu}
+        onGestureLock={setIsDragging}
       />
 
       {/* Main scrollable area with Space swipe stage + empty-area context menu */}
@@ -893,6 +896,10 @@ export function App() {
                 void runCmd({ type: 'openPin', windowId, pinId });
               }}
               onUnloadPin={(pinId) => void runCmd({ type: 'unloadPin', windowId, pinId })}
+              onUnpin={(pinId) => {
+                void runCmd({ type: 'deleteBookmark', windowId, id: pinId });
+                showToast(t('common.toast.unpinned'));
+              }}
               onResetPin={(pinId) => {
                 void runCmd({ type: 'resetPin', windowId, pinId });
                 showToast(t('sidebar.toast.pinReset'));
@@ -918,6 +925,8 @@ export function App() {
               onDropOnParent={handleDropOnPinnedParent}
               onPinContextMenu={openPinMenu}
               onFolderContextMenu={openFolderMenu}
+              flyoutLeft={(isOverlay ? 6 : 0) + hostSidebarWidth + 12}
+              onPeekActive={setFolderPeekOpen}
             />
 
             <TemporaryTabs

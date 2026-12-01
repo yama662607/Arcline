@@ -1,11 +1,24 @@
-import { FolderPlus, Minus, Palette, RotateCcw, VolumeX } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { FolderPlus, Minus, Palette, RotateCcw, VolumeX, X } from 'lucide-react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { collectOpenPins, countOpenPins } from '../../core/derive';
 import type { LiveTab, PinnedFolder, PinnedNode, PinnedTab } from '../../core/types';
 import { useT } from '../i18n';
 import { Favicon } from './Favicon';
 import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
+import { findPinnedFolder } from './folder-peek';
+import { FolderPeek } from './FolderPeek';
 import { SpaceGlyph } from './SpaceGlyph';
+
+const PEEK_OPEN_MS = 160;
+
+interface FolderHoverApi {
+  peekId: string | null;
+  show: (folder: PinnedFolder, top: number) => void;
+  leave: () => void;
+  close: () => void;
+}
+
+const FolderHoverContext = createContext<FolderHoverApi | null>(null);
 
 export { SpaceGlyph };
 
@@ -80,6 +93,7 @@ interface PinnedTreeProps {
   onToggleFolder: (folderId: string) => void;
   onOpenPin: (pinId: string) => void;
   onUnloadPin: (pinId: string) => void;
+  onUnpin: (pinId: string) => void;
   onResetPin: (pinId: string) => void;
   onToggleMute: (tabId: number) => void;
   onCreateFolder: (parentId: string) => void;
@@ -88,6 +102,9 @@ interface PinnedTreeProps {
   onDropOnParent: (payload: DragPayload, parentId: string, index?: number) => void;
   onPinContextMenu: (e: React.MouseEvent, pin: PinnedTab) => void;
   onFolderContextMenu: (e: React.MouseEvent, folder: PinnedFolder) => void;
+  /** Left edge of the preview, in viewport pixels. Overlay mode places it beside the sidebar. */
+  flyoutLeft: number;
+  onPeekActive?: (active: boolean) => void;
 }
 
 type DropZone = 'before' | 'inside' | 'after';
@@ -111,6 +128,7 @@ export function PinnedTree({
   onToggleFolder,
   onOpenPin,
   onUnloadPin,
+  onUnpin,
   onResetPin,
   onToggleMute,
   onCreateFolder,
@@ -119,9 +137,114 @@ export function PinnedTree({
   onDropOnParent,
   onPinContextMenu,
   onFolderContextMenu,
+  flyoutLeft,
+  onPeekActive,
 }: PinnedTreeProps) {
   const t = useT();
   const [sectionDragOver, setSectionDragOver] = useState(false);
+  const [peek, setPeek] = useState<{ id: string; top: number; closing: boolean } | null>(null);
+  const peekRef = useRef(peek);
+  const openTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const graceUntilRef = useRef(0);
+  const lastPointRef = useRef<{ x: number; y: number } | null>(null);
+  peekRef.current = peek;
+
+  useEffect(() => {
+    const onMove = (event: PointerEvent) => {
+      lastPointRef.current = { x: event.clientX, y: event.clientY };
+    };
+    window.addEventListener('pointermove', onMove, true);
+    return () => window.removeEventListener('pointermove', onMove, true);
+  }, []);
+
+  const closePeek = () => {
+    if (openTimerRef.current) clearTimeout(openTimerRef.current);
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    peekRef.current = null;
+    setPeek(null);
+  };
+
+  const showPeek = (folder: PinnedFolder, top: number) => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    if (openTimerRef.current) clearTimeout(openTimerRef.current);
+    const current = peekRef.current;
+    if (current && !current.closing && current.id === folder.id) return;
+    const next = {
+      id: folder.id,
+      top: current && current.id === folder.id ? current.top : top,
+      closing: false,
+    };
+    if (current) {
+      graceUntilRef.current = Date.now() + 280;
+      peekRef.current = next;
+      setPeek(next);
+      return;
+    }
+    openTimerRef.current = setTimeout(() => {
+      graceUntilRef.current = Date.now() + 380;
+      peekRef.current = next;
+      setPeek(next);
+    }, PEEK_OPEN_MS);
+  };
+
+  const leavePeek = () => {
+    if (openTimerRef.current) clearTimeout(openTimerRef.current);
+    openTimerRef.current = undefined;
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    if (!peekRef.current) return;
+    if (Date.now() < graceUntilRef.current) {
+      closeTimerRef.current = setTimeout(leavePeek, graceUntilRef.current - Date.now() + 16);
+      return;
+    }
+    const point = lastPointRef.current;
+    if (point) {
+      const hit = document.elementFromPoint(point.x, point.y);
+      if (hit?.closest('[data-folder-peek], [data-folder-row]')) return;
+    }
+    if (peekRef.current.closing) return;
+    const closing = { ...peekRef.current, closing: true };
+    peekRef.current = closing;
+    setPeek(closing);
+    closeTimerRef.current = setTimeout(() => {
+      peekRef.current = null;
+      setPeek(null);
+    }, 110);
+  };
+
+  const holdPeek = () => {
+    if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    const current = peekRef.current;
+    if (!current?.closing) return;
+    const next = { ...current, closing: false };
+    graceUntilRef.current = Date.now() + 200;
+    peekRef.current = next;
+    setPeek(next);
+  };
+
+  useEffect(() => {
+    onPeekActive?.(peek !== null);
+  }, [peek, onPeekActive]);
+
+  useEffect(() => {
+    if (peek && !findPinnedFolder(nodes, peek.id)) setPeek(null);
+  }, [nodes, peek]);
+
+  useEffect(
+    () => () => {
+      if (openTimerRef.current) clearTimeout(openTimerRef.current);
+      if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
+    },
+    [],
+  );
+
+  const peekFolder = peek ? findPinnedFolder(nodes, peek.id) : null;
+  const hoverApi: FolderHoverApi = {
+    peekId: peek?.id ?? null,
+    show: showPeek,
+    leave: leavePeek,
+    close: closePeek,
+  };
   const [draftSpaceName, setDraftSpaceName] = useState(spaceName);
   const spaceInputRef = useRef<HTMLInputElement>(null);
 
@@ -136,158 +259,178 @@ export function PinnedTree({
   }, [renamingSpace, spaceName]);
 
   return (
-    <section
-      aria-label={t('sidebar.pinned.sectionLabel', { name: spaceName })}
-      onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
-        e.preventDefault();
-        setSectionDragOver(true);
-      }}
-      onDragLeave={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+    <FolderHoverContext.Provider value={hoverApi}>
+      <section
+        aria-label={t('sidebar.pinned.sectionLabel', { name: spaceName })}
+        onDragOver={(e) => {
+          if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+          e.preventDefault();
+          setSectionDragOver(true);
+        }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            setSectionDragOver(false);
+          }
+        }}
+        onDrop={(e) => {
+          if (e.defaultPrevented) return;
+          e.preventDefault();
           setSectionDragOver(false);
-        }
-      }}
-      onDrop={(e) => {
-        if (e.defaultPrevented) return;
-        e.preventDefault();
-        setSectionDragOver(false);
-        const payload = readDragPayload(e.dataTransfer);
-        if (payload) onDropOnParent(payload, spaceId);
-      }}
-      className="px-3 pt-1 pb-1"
-    >
-      {/* Authentic Arc Quiet Space Header (clickable icon picker + double-click inline rename + right-click menu) */}
-      <div
-        className="group/spacehead mb-1.5 flex items-center justify-between gap-2 border-b pb-1.5 pl-0.5 pr-0.5"
-        style={{ borderColor: 'var(--rule)' }}
+          const payload = readDragPayload(e.dataTransfer);
+          if (payload) onDropOnParent(payload, spaceId);
+        }}
+        className="px-3 pt-1 pb-1"
       >
+        {/* Authentic Arc Quiet Space Header (clickable icon picker + double-click inline rename + right-click menu) */}
         <div
-          className="flex min-w-0 flex-1 items-center gap-1.5"
-          style={{ color: 'var(--ink-muted)' }}
+          className="group/spacehead mb-1.5 flex items-center justify-between gap-2 border-b pb-1.5 pl-0.5 pr-0.5"
+          style={{ borderColor: 'var(--rule)' }}
         >
-          <button
-            type="button"
-            title={t('sidebar.pinned.changeIcon')}
-            aria-label={t('sidebar.pinned.changeIcon')}
-            onClick={onOpenIconPicker}
-            onContextMenu={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              onSpaceHeaderContextMenu(e);
-            }}
-            className="grid size-6 shrink-0 place-items-center rounded-md transition-all hover:bg-[var(--hover)] hover:text-[var(--ink)] active:scale-95 cursor-pointer"
+          <div
+            className="flex min-w-0 flex-1 items-center gap-1.5"
+            style={{ color: 'var(--ink-muted)' }}
           >
-            <SpaceGlyph icon={spaceIcon} size={14} />
-          </button>
-
-          {renamingSpace ? (
-            <input
-              ref={spaceInputRef}
-              type="text"
-              aria-label={t('sidebar.pinned.renameSpaceLabel')}
-              value={draftSpaceName}
-              onChange={(e) => setDraftSpaceName(e.target.value)}
-              onBlur={() => onFinishRenameSpace(draftSpaceName)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') onFinishRenameSpace(draftSpaceName);
-                if (e.key === 'Escape') onFinishRenameSpace(null);
-              }}
-              className="h-6 min-w-0 flex-1 rounded-md px-1.5 text-[13px] font-semibold outline-1 outline-[var(--accent)]"
-              style={{ backgroundColor: 'var(--pill)', color: 'var(--ink)' }}
-            />
-          ) : (
             <button
               type="button"
-              data-space-header-title="true"
-              title={t('sidebar.pinned.spaceNameHint')}
-              onDoubleClick={onStartRenameSpace}
+              title={t('sidebar.pinned.changeIcon')}
+              aria-label={t('sidebar.pinned.changeIcon')}
+              onClick={onOpenIconPicker}
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
                 onSpaceHeaderContextMenu(e);
               }}
-              className="min-w-0 flex-1 truncate rounded border-0 bg-transparent px-0.5 py-0.5 text-left text-[13px] font-semibold tracking-[-0.005em] transition-colors hover:text-[var(--ink)] cursor-pointer"
-              style={{ color: 'inherit' }}
+              className="grid size-6 shrink-0 place-items-center rounded-md transition-all hover:bg-[var(--hover)] hover:text-[var(--ink)] active:scale-95 cursor-pointer"
             >
-              {spaceName}
+              <SpaceGlyph icon={spaceIcon} size={14} />
             </button>
-          )}
+
+            {renamingSpace ? (
+              <input
+                ref={spaceInputRef}
+                type="text"
+                aria-label={t('sidebar.pinned.renameSpaceLabel')}
+                value={draftSpaceName}
+                onChange={(e) => setDraftSpaceName(e.target.value)}
+                onBlur={() => onFinishRenameSpace(draftSpaceName)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') onFinishRenameSpace(draftSpaceName);
+                  if (e.key === 'Escape') onFinishRenameSpace(null);
+                }}
+                className="h-6 min-w-0 flex-1 rounded-md px-1.5 text-[13px] font-semibold outline-1 outline-[var(--accent)]"
+                style={{ backgroundColor: 'var(--pill)', color: 'var(--ink)' }}
+              />
+            ) : (
+              <button
+                type="button"
+                data-space-header-title="true"
+                title={t('sidebar.pinned.spaceNameHint')}
+                onDoubleClick={onStartRenameSpace}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  onSpaceHeaderContextMenu(e);
+                }}
+                className="min-w-0 flex-1 truncate rounded border-0 bg-transparent px-0.5 py-0.5 text-left text-[13px] font-semibold tracking-[-0.005em] transition-colors hover:text-[var(--ink)] cursor-pointer"
+                style={{ color: 'inherit' }}
+              >
+                {spaceName}
+              </button>
+            )}
+          </div>
+
+          <div className="flex shrink-0 items-center gap-0.5">
+            <button
+              type="button"
+              title={t('sidebar.pinned.editThemeTitle')}
+              aria-label={t('sidebar.pinned.editThemeLabel')}
+              onClick={onOpenTheme}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-55 transition-all hover:bg-[var(--hover)] hover:text-[var(--ink)] hover:opacity-100 active:scale-95 cursor-pointer"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              <Palette size={13.5} strokeWidth={1.85} />
+            </button>
+            <button
+              type="button"
+              title={t('sidebar.pinned.newFolder')}
+              aria-label={t('sidebar.pinned.newFolder')}
+              onClick={() => onCreateFolder(spaceId)}
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-60 transition-all hover:bg-[var(--hover)] hover:text-[var(--ink)] hover:opacity-100 active:scale-95 cursor-pointer"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              <FolderPlus size={14} strokeWidth={1.85} />
+            </button>
+          </div>
         </div>
 
-        <div className="flex shrink-0 items-center gap-0.5">
-          <button
-            type="button"
-            title={t('sidebar.pinned.editThemeTitle')}
-            aria-label={t('sidebar.pinned.editThemeLabel')}
-            onClick={onOpenTheme}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-55 transition-all hover:bg-[var(--hover)] hover:text-[var(--ink)] hover:opacity-100 active:scale-95 cursor-pointer"
-            style={{ color: 'var(--ink-muted)' }}
+        {nodes.length === 0 ? (
+          <div
+            className="mt-1 rounded-[10px] border border-dashed px-3 py-2.5 text-center text-[12px] transition-colors"
+            style={{
+              borderColor: sectionDragOver ? 'var(--accent)' : 'var(--rule)',
+              color: 'var(--ink-muted)',
+              backgroundColor: sectionDragOver
+                ? 'color-mix(in oklch, var(--accent) 10%, var(--hover))'
+                : 'transparent',
+            }}
           >
-            <Palette size={13.5} strokeWidth={1.85} />
-          </button>
-          <button
-            type="button"
-            title={t('sidebar.pinned.newFolder')}
-            aria-label={t('sidebar.pinned.newFolder')}
-            onClick={() => onCreateFolder(spaceId)}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md opacity-60 transition-all hover:bg-[var(--hover)] hover:text-[var(--ink)] hover:opacity-100 active:scale-95 cursor-pointer"
-            style={{ color: 'var(--ink-muted)' }}
-          >
-            <FolderPlus size={14} strokeWidth={1.85} />
-          </button>
-        </div>
-      </div>
-
-      {nodes.length === 0 ? (
-        <div
-          className="mt-1 rounded-[10px] border border-dashed px-3 py-2.5 text-center text-[12px] transition-colors"
-          style={{
-            borderColor: sectionDragOver ? 'var(--accent)' : 'var(--rule)',
-            color: 'var(--ink-muted)',
-            backgroundColor: sectionDragOver
-              ? 'color-mix(in oklch, var(--accent) 10%, var(--hover))'
-              : 'transparent',
+            <p className="m-0">{t('sidebar.pinned.emptyHint')}</p>
+            <button
+              type="button"
+              onClick={() => onPinActiveTab(spaceId)}
+              className="mt-1 font-medium underline underline-offset-2 cursor-pointer"
+              style={{ color: 'var(--ink)' }}
+            >
+              {t('sidebar.pinned.pinCurrent')}
+            </button>
+          </div>
+        ) : (
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {nodes.map((node, index) => (
+              <PinnedNodeRow
+                key={node.id}
+                node={node}
+                parentId={spaceId}
+                index={index}
+                depth={0}
+                tabs={tabs}
+                activeTabId={activeTabId}
+                openFolders={openFolders}
+                showOpenInCollapsedFolders={showOpenInCollapsedFolders}
+                renamingId={renamingId}
+                onFinishRename={onFinishRename}
+                onToggleFolder={onToggleFolder}
+                onOpenPin={onOpenPin}
+                onUnloadPin={onUnloadPin}
+                onUnpin={onUnpin}
+                onResetPin={onResetPin}
+                onToggleMute={onToggleMute}
+                onDropOnParent={onDropOnParent}
+                onPinContextMenu={onPinContextMenu}
+                onFolderContextMenu={onFolderContextMenu}
+              />
+            ))}
+          </ul>
+        )}
+      </section>
+      {peek && peekFolder && (
+        <FolderPeek
+          folder={peekFolder}
+          anchorTop={peek.top}
+          left={flyoutLeft}
+          tabs={tabs}
+          onOpenPin={(pinId) => {
+            closePeek();
+            onOpenPin(pinId);
           }}
-        >
-          <p className="m-0">{t('sidebar.pinned.emptyHint')}</p>
-          <button
-            type="button"
-            onClick={() => onPinActiveTab(spaceId)}
-            className="mt-1 font-medium underline underline-offset-2 cursor-pointer"
-            style={{ color: 'var(--ink)' }}
-          >
-            {t('sidebar.pinned.pinCurrent')}
-          </button>
-        </div>
-      ) : (
-        <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-          {nodes.map((node, index) => (
-            <PinnedNodeRow
-              key={node.id}
-              node={node}
-              parentId={spaceId}
-              index={index}
-              depth={0}
-              tabs={tabs}
-              activeTabId={activeTabId}
-              openFolders={openFolders}
-              showOpenInCollapsedFolders={showOpenInCollapsedFolders}
-              renamingId={renamingId}
-              onFinishRename={onFinishRename}
-              onToggleFolder={onToggleFolder}
-              onOpenPin={onOpenPin}
-              onUnloadPin={onUnloadPin}
-              onResetPin={onResetPin}
-              onToggleMute={onToggleMute}
-              onDropOnParent={onDropOnParent}
-              onPinContextMenu={onPinContextMenu}
-              onFolderContextMenu={onFolderContextMenu}
-            />
-          ))}
-        </ul>
+          onShowFolder={showPeek}
+          onPointerEnter={holdPeek}
+          onPointerLeave={leavePeek}
+          onClose={closePeek}
+          closing={peek.closing}
+        />
       )}
-    </section>
+    </FolderHoverContext.Provider>
   );
 }
 
@@ -305,6 +448,7 @@ interface PinnedNodeRowProps {
   onToggleFolder: (folderId: string) => void;
   onOpenPin: (pinId: string) => void;
   onUnloadPin: (pinId: string) => void;
+  onUnpin: (pinId: string) => void;
   onResetPin: (pinId: string) => void;
   onToggleMute: (tabId: number) => void;
   onDropOnParent: (payload: DragPayload, parentId: string, index?: number) => void;
@@ -326,6 +470,7 @@ function PinnedNodeRow({
   onToggleFolder,
   onOpenPin,
   onUnloadPin,
+  onUnpin,
   onResetPin,
   onToggleMute,
   onDropOnParent,
@@ -333,6 +478,7 @@ function PinnedNodeRow({
   onFolderContextMenu,
 }: PinnedNodeRowProps) {
   const t = useT();
+  const folderHover = useContext(FolderHoverContext);
   const [dropZone, setDropZone] = useState<DropZone | null>(null);
   const [draggingSelf, setDraggingSelf] = useState(false);
   const [draftTitle, setDraftTitle] = useState(node.title);
@@ -400,6 +546,7 @@ function PinnedNodeRow({
         style={{ opacity: draggingSelf ? 0.42 : 1 }}
         onDragStart={(e) => {
           e.stopPropagation();
+          folderHover?.close();
           setDraggingSelf(true);
           e.dataTransfer.setData(
             DRAG_MIME,
@@ -432,7 +579,21 @@ function PinnedNodeRow({
       >
         <div
           className={`group flex h-[36px] items-center gap-3 rounded-[10px] pr-2.5 text-[13.5px] transition-[background-color,outline-color] duration-100 hover:bg-[var(--hover)] ${dropClass}`}
-          style={{ paddingLeft }}
+          data-folder-row=""
+          style={{
+            paddingLeft,
+            backgroundColor: folderHover?.peekId === node.id ? 'var(--hover)' : undefined,
+          }}
+          onPointerEnter={(event) => {
+            if (event.pointerType !== 'mouse' || isRenaming || draggingSelf) return;
+            folderHover?.show(node, event.currentTarget.getBoundingClientRect().top);
+          }}
+          onPointerLeave={(event) => {
+            const next = event.relatedTarget;
+            if (!(next instanceof Node)) return;
+            if (next instanceof Element && next.closest('[data-folder-peek]')) return;
+            folderHover?.leave();
+          }}
         >
           {isRenaming ? (
             <input
@@ -507,6 +668,7 @@ function PinnedNodeRow({
                     onToggleFolder={onToggleFolder}
                     onOpenPin={onOpenPin}
                     onUnloadPin={onUnloadPin}
+                    onUnpin={onUnpin}
                     onResetPin={onResetPin}
                     onToggleMute={onToggleMute}
                     onDropOnParent={onDropOnParent}
@@ -536,6 +698,7 @@ function PinnedNodeRow({
                 onToggleFolder={onToggleFolder}
                 onOpenPin={onOpenPin}
                 onUnloadPin={onUnloadPin}
+                onUnpin={onUnpin}
                 onResetPin={onResetPin}
                 onToggleMute={onToggleMute}
                 onDropOnParent={onDropOnParent}
@@ -698,7 +861,7 @@ function PinnedNodeRow({
                   <RotateCcw size={12} />
                 </button>
               )}
-              {isOpen && (
+              {isOpen ? (
                 <button
                   type="button"
                   title={t('sidebar.pinned.closeTabTitle')}
@@ -708,6 +871,17 @@ function PinnedNodeRow({
                   style={{ color: 'var(--ink-muted)' }}
                 >
                   <Minus size={13} />
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  title={t('sidebar.pinned.unpinTitle')}
+                  aria-label={t('sidebar.pinned.unpinLabel', { title: node.title })}
+                  onClick={() => onUnpin(node.id)}
+                  className="hidden h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-[var(--hover)] group-hover:flex cursor-pointer"
+                  style={{ color: 'var(--ink-muted)' }}
+                >
+                  <X size={13} strokeWidth={2.2} />
                 </button>
               )}
               {isOpen && !isPlaying && !isMuted && (

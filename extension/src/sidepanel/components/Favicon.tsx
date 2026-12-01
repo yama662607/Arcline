@@ -52,6 +52,7 @@ export function Favicon({ url, favIconUrl, size = 16 }: FaviconProps) {
       loading="lazy"
       decoding="async"
       onError={() => setFailed(true)}
+      draggable={false}
       className="shrink-0 rounded-[3px] object-contain"
       style={{ width: size, height: size }}
     />

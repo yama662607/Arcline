@@ -88,6 +88,7 @@ export function ArchiveFan({
           style={{
             borderColor: 'var(--rule)',
             backgroundColor: 'color-mix(in oklch, var(--menu) 92%, transparent)',
+            boxShadow: 'var(--gloss)',
             color: 'var(--ink-muted)',
           }}
         >
@@ -107,6 +108,7 @@ export function ArchiveFan({
                 style={{
                   borderColor: 'var(--rule)',
                   backgroundColor: 'color-mix(in oklch, var(--menu) 94%, transparent)',
+                  boxShadow: 'var(--gloss)',
                   transform: `translateX(${fanOffsetX}px) rotate(${fanAngle}deg)`,
                   transformOrigin: 'left bottom',
                 }}

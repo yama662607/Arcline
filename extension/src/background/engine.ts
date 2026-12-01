@@ -221,6 +221,22 @@ async function switchSpace(
   await collapseOtherSpaces(ctx, spaceId);
 }
 
+/**
+ * Puts a favorite in `slot` (0-based index in the folder after the move).
+ * Chrome decrements the index when an item moves forward inside the same folder,
+ * so that case is passed one past the slot. `moveBookmarkSafe` clamps that away.
+ */
+async function moveFavoriteToSlot(id: string, parentId: string, slot: number): Promise<void> {
+  const [node] = await chrome.bookmarks.get(id);
+  if (!node) return;
+  const children = await chrome.bookmarks.getChildren(parentId);
+  const from = node.parentId === parentId ? node.index : undefined;
+  if (from === slot) return;
+  const chromeIndex = from !== undefined && from < slot ? slot + 1 : slot;
+  const index = Math.max(0, Math.min(chromeIndex, children.length));
+  await chrome.bookmarks.move(id, { parentId, index });
+}
+
 async function moveBookmarkSafe(id: string, parentId: string, index?: number): Promise<void> {
   const [node] = await chrome.bookmarks.get(id);
   if (!node) return;
@@ -651,7 +667,7 @@ export class Engine {
 
       case 'moveFavorite': {
         const ids = await ensureRoot();
-        await moveBookmarkSafe(cmd.favoriteId, ids.favoritesId, cmd.index);
+        await moveFavoriteToSlot(cmd.favoriteId, ids.favoritesId, cmd.index);
         return;
       }
 
