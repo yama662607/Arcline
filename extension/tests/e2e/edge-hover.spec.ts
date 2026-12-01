@@ -179,6 +179,10 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     await expect(frame.getByRole('menuitem', { name: 'フォルダ名を変更' })).toBeVisible();
     await folderBtn.press('Escape');
     await expect(menu).toBeHidden();
+    await expect(frame.locator('[data-arcline-ready="true"]')).toHaveAttribute(
+      'data-stage-expanded',
+      'false',
+    );
 
     const tabBtn = frame.getByRole('button', { name: /Page CURRENT/i }).first();
     await tabBtn.click({ button: 'right', position: { x: 155, y: 14 } });
@@ -197,6 +201,10 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     await expect(frame.getByRole('menuitem', { name: 'TargetSpace' })).toBeVisible();
     await frame.getByRole('menuitem', { name: 'URLをコピー' }).click();
     await expect(frame.getByRole('status')).toContainText('コピー');
+    await expect(frame.locator('[data-arcline-ready="true"]')).toHaveAttribute(
+      'data-stage-expanded',
+      'false',
+    );
 
     // 2. Horizontal two-finger Space swipe: overscroll isolation, inertia swallow, instant reverse
     const hostOverscroll = await page.evaluate(

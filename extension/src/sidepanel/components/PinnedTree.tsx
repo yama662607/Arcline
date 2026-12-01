@@ -137,6 +137,7 @@ interface PinnedTreeProps {
   /** Left edge of the preview, in viewport pixels. Overlay mode places it beside the sidebar. */
   flyoutLeft: number;
   onPeekActive?: (active: boolean) => void;
+  peekDisabled?: boolean;
 }
 
 type DropZone = 'before' | 'inside' | 'after';
@@ -171,12 +172,14 @@ export function PinnedTree({
   onFolderContextMenu,
   flyoutLeft,
   onPeekActive,
+  peekDisabled = false,
 }: PinnedTreeProps) {
   const t = useT();
   const [sectionDragOver, setSectionDragOver] = useState(false);
   const { peek, peekFolder, hoverApi, showPeek, leavePeek, holdPeek, closePeek } = useFolderPeek(
     nodes,
     onPeekActive,
+    peekDisabled,
   );
 
   return (
@@ -512,6 +515,7 @@ function PinnedNodeRow({
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                folderHover?.close();
                 onFolderContextMenu(e, node);
               }}
               className="flex h-full min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
@@ -689,6 +693,7 @@ function PinnedNodeRow({
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
+                folderHover?.close();
                 onPinContextMenu(e, node);
               }}
               className="flex h-full min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"

@@ -927,6 +927,7 @@ export function App() {
               onFolderContextMenu={openFolderMenu}
               flyoutLeft={(isOverlay ? 6 : 0) + hostSidebarWidth + 12}
               onPeekActive={setFolderPeekOpen}
+              peekDisabled={Boolean(menu || settingsOpen || spaceModal || themeModalSpace)}
             />
 
             <TemporaryTabs

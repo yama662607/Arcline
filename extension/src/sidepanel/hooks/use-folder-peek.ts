@@ -25,9 +25,15 @@ export interface FolderPeekState {
  * Manages the hover-to-peek folder preview lifecycle: delayed open, grace periods
  * against flicker while the overlay stage expands, pointer hit-testing, and closing animation.
  */
-export function useFolderPeek(nodes: PinnedNode[], onPeekActive?: (active: boolean) => void) {
+export function useFolderPeek(
+  nodes: PinnedNode[],
+  onPeekActive?: (active: boolean) => void,
+  disabled = false,
+) {
   const [peek, setPeek] = useState<FolderPeekState | null>(null);
   const peekRef = useRef(peek);
+  const disabledRef = useRef(disabled);
+  disabledRef.current = disabled;
   const openTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const graceUntilRef = useRef(0);
@@ -52,6 +58,7 @@ export function useFolderPeek(nodes: PinnedNode[], onPeekActive?: (active: boole
   }, []);
 
   const showPeek = useCallback((folder: PinnedFolder, top: number) => {
+    if (disabledRef.current) return;
     if (closeTimerRef.current) clearTimeout(closeTimerRef.current);
     if (openTimerRef.current) clearTimeout(openTimerRef.current);
     const current = peekRef.current;
@@ -68,6 +75,7 @@ export function useFolderPeek(nodes: PinnedNode[], onPeekActive?: (active: boole
       return;
     }
     openTimerRef.current = setTimeout(() => {
+      if (disabledRef.current) return;
       graceUntilRef.current = Date.now() + PEEK_OPEN_GRACE_MS;
       peekRef.current = next;
       setPeek(next);
@@ -107,6 +115,10 @@ export function useFolderPeek(nodes: PinnedNode[], onPeekActive?: (active: boole
     peekRef.current = next;
     setPeek(next);
   }, []);
+
+  useEffect(() => {
+    if (disabled) closePeek();
+  }, [disabled, closePeek]);
 
   useEffect(() => {
     onPeekActive?.(peek !== null);
