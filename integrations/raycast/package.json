@@ -83,8 +83,22 @@
       "name": "add-pin",
       "title": "Add Pin to Arcline Space",
       "subtitle": "Arcline",
-      "description": "Save a URL directly into any Arcline Space folder.",
+      "description": "Save the active tab or any URL directly into an Arcline Space or Global Favorites.",
       "mode": "view"
+    },
+    {
+      "name": "switch-space",
+      "title": "Switch Arcline Space",
+      "subtitle": "Arcline",
+      "description": "Focus your browser and switch directly to any Arcline Space.",
+      "mode": "view"
+    },
+    {
+      "name": "pin-current-tab",
+      "title": "Pin Current Tab to Arcline",
+      "subtitle": "Arcline",
+      "description": "Pin the active browser tab into Arcline with a single global hotkey.",
+      "mode": "no-view"
     }
   ],
   "dependencies": {

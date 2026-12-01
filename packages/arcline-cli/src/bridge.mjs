@@ -249,6 +249,7 @@ export const READ_ONLY_BRIDGE_METHODS = new Set([
   'space.tree',
   'bookmarks.tree',
   'siteSearch.list',
+  'tabs.list',
 ]);
 
 const TRANSIENT_BRIDGE_CODES = new Set(['BRIDGE_RECONNECTING', 'BRIDGE_CLOSED']);

@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { getPreferenceValues } from '@raycast/api';
+import { getPreferenceValues, Icon, type Image } from '@raycast/api';
+import { focusLiveTab, type LiveBrowserTab, listLiveTabs } from './bridge';
 
 const execFileAsync = promisify(execFile);
 
@@ -277,7 +278,22 @@ function collectLinks(
 const SHORTCUT_CONFIG_BOOKMARK_TITLE = '__arcline_shortcuts_v1__';
 const SHORTCUT_CONFIG_URL_PREFIX = 'https://arcline.local/config#';
 
-function normalizeUrlKey(url: string): string {
+export function faviconForUrl(url: string, fallback: Icon = Icon.Globe): Image.ImageLike {
+  try {
+    const parsed = new URL(url);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+      return {
+        source: `https://www.google.com/s2/favicons?domain=${encodeURIComponent(parsed.hostname)}&sz=64`,
+        fallback,
+      };
+    }
+  } catch {
+    /* fall through */
+  }
+  return fallback;
+}
+
+export function normalizeUrlKey(url: string): string {
   try {
     const u = new URL(url);
     const host = u.host.toLowerCase().replace(/^www\./, '');
@@ -380,9 +396,44 @@ export function loadArclineWorkspace(prefs?: Partial<RaycastPreferences>): {
   return { favorites, spaces, customSiteSearches, bookmarksFound: true };
 }
 
+const HISTORY_CACHE_TTL_MS = 30_000;
+let historyCache: { historyPath: string; tmpDir: string; tmpDb: string; copiedAt: number } | null =
+  null;
+
+function cleanupHistoryCache(): void {
+  if (!historyCache) return;
+  fs.rmSync(historyCache.tmpDir, { recursive: true, force: true });
+  historyCache = null;
+}
+
+process.once('exit', cleanupHistoryCache);
+
+function getCachedHistoryDb(historyPath: string): string {
+  const now = Date.now();
+  if (
+    historyCache &&
+    historyCache.historyPath === historyPath &&
+    now - historyCache.copiedAt < HISTORY_CACHE_TTL_MS &&
+    fs.existsSync(historyCache.tmpDb)
+  ) {
+    return historyCache.tmpDb;
+  }
+  cleanupHistoryCache();
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arcline-raycast-hist-'));
+  const tmpDb = path.join(tmpDir, 'History');
+  fs.copyFileSync(historyPath, tmpDb);
+  for (const suffix of ['-wal', '-shm']) {
+    if (fs.existsSync(`${historyPath}${suffix}`)) {
+      fs.copyFileSync(`${historyPath}${suffix}`, `${tmpDb}${suffix}`);
+    }
+  }
+  historyCache = { historyPath, tmpDir, tmpDb, copiedAt: now };
+  return tmpDb;
+}
+
 /**
- * Safely searches browser History by copying the SQLite DB (+ WAL/SHM) to a temporary
- * directory first so a running Brave/Chrome process is never locked or corrupted.
+ * Safely searches browser History using a short-lived snapshot of the SQLite DB (+ WAL/SHM)
+ * so a running Brave/Chrome process is never locked and keystrokes stay instantaneous.
  */
 export async function searchBrowserHistory(
   query: string,
@@ -392,15 +443,8 @@ export async function searchBrowserHistory(
   const { historyPath } = getProfilePaths(prefs);
   if (!fs.existsSync(historyPath)) return [];
 
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arcline-raycast-hist-'));
   try {
-    const tmpDb = path.join(tmpDir, 'History');
-    fs.copyFileSync(historyPath, tmpDb);
-    for (const suffix of ['-wal', '-shm']) {
-      if (fs.existsSync(`${historyPath}${suffix}`)) {
-        fs.copyFileSync(`${historyPath}${suffix}`, `${tmpDb}${suffix}`);
-      }
-    }
+    const tmpDb = getCachedHistoryDb(historyPath);
 
     const escapedQuery = query
       .trim()
@@ -433,9 +477,68 @@ export async function searchBrowserHistory(
     return rows.filter((r) => isSafeNavigableUrl(r.url));
   } catch {
     return [];
-  } finally {
-    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
+}
+
+export async function activateBrowser(browser: BrowserKind): Promise<void> {
+  if (process.platform !== 'darwin') return;
+  try {
+    await execFileAsync('open', ['-a', macAppName(browser)]);
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * Focuses an already-open tab matching `url` via the live bridge when available;
+ * otherwise opens the URL in the configured browser.
+ */
+export async function openOrFocusUrl(
+  url: string,
+  browser: BrowserKind,
+  liveTabs?: readonly LiveBrowserTab[] | null,
+): Promise<'focused' | 'opened'> {
+  if (liveTabs && liveTabs.length > 0) {
+    const key = normalizeUrlKey(url);
+    const match = liveTabs.find((t) => normalizeUrlKey(t.url) === key);
+    if (match && (await focusLiveTab(match.id))) {
+      await activateBrowser(browser);
+      return 'focused';
+    }
+  }
+  await openUrlInBrowser(url, browser);
+  return 'opened';
+}
+
+/** Returns the active browser tab (via live bridge, falling back to macOS AppleScript). */
+export async function getActiveBrowserTab(
+  browser: BrowserKind,
+): Promise<{ title: string; url: string } | null> {
+  const tabs = await listLiveTabs();
+  const liveActive = tabs?.find((t) => t.active && isSafeNavigableUrl(t.url));
+  if (liveActive) return { title: liveActive.title, url: liveActive.url };
+
+  if (process.platform === 'darwin') {
+    const app = macAppName(browser);
+    const script = `
+      tell application "${app}"
+        if (count of windows) > 0 then
+          set t to active tab of front window
+          return (URL of t) & "\n" & (title of t)
+        end if
+      end tell
+    `;
+    try {
+      const { stdout } = await execFileAsync('osascript', ['-e', script], { timeout: 1500 });
+      const [rawUrl, ...titleParts] = stdout.trim().split('\n');
+      if (rawUrl && isSafeNavigableUrl(rawUrl)) {
+        return { url: rawUrl, title: titleParts.join(' ').trim() || rawUrl };
+      }
+    } catch {
+      /* browser not running or permission denied */
+    }
+  }
+  return null;
 }
 
 function macAppName(browser: BrowserKind): string {
