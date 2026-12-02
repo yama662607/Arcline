@@ -3,7 +3,7 @@
     "message": "Arcline"
   },
   "extDescription": {
-    "message": "フローティングと固定サイドバー両対応のArc風タブ管理。横断コマンドバー、Spaceテーマ編集、AI Skill・Arc移行対応。"
+    "message": "Chrome と Brave の縦サイドバー。左端に隠すか、固定するか。タブ、ピン、履歴をまとめて検索。"
   },
   "actionTitle": {
     "message": "Arcline サイドバーを開く"
@@ -21,6 +21,6 @@
     "message": "アクティブなタブをピン留め / 解除"
   },
   "cmdOpenCommandBar": {
-    "message": "どこからでも Arcline コマンドバーを開く"
+    "message": "Arcline のコマンドバーを開く"
   }
 }

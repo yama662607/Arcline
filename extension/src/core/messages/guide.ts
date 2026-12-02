@@ -1,7 +1,7 @@
 export const guideEn = {
   'guide.header': 'Guide',
   'guide.title': 'How to use Arcline',
-  'guide.subtitle': 'The everyday moves, and everything else Arcline can do.',
+  'guide.subtitle': 'Everyday actions, and the rest.',
   'guide.toc': 'Contents',
   'guide.unassigned': 'Not set',
 
@@ -17,7 +17,7 @@ export const guideEn = {
     'Docks the sidebar in the browser’s side panel; press again to close it. The [dock] button at the bottom left of the sidebar does the same.',
 
   'guide.spaces.title': 'Spaces',
-  'guide.spaces.lead': 'Separate places for your tabs—work, hobbies, anything.',
+  'guide.spaces.lead': 'Separate places for your tabs—work, hobbies, the rest.',
   'guide.spaces.create.label': 'Create',
   'guide.spaces.create.body': 'Click [plus] at the bottom right of the sidebar.',
   'guide.spaces.switch.label': 'Switch',
@@ -28,8 +28,7 @@ export const guideEn = {
     'Use [palette] next to the Space name to edit its theme color and gradient.',
 
   'guide.pins.title': 'Pins, folders and favorites',
-  'guide.pins.lead':
-    'Places for pages you keep coming back to. They are saved as browser bookmarks (Other bookmarks / Arcline), so restarts and updates never lose them.',
+  'guide.pins.lead': 'Saved in bookmarks (Other bookmarks / Arcline), so they survive restarts.',
   'guide.pins.pin.label': 'Pin',
   'guide.pins.pin.body':
     'Drag a tab into the pinned area, or click “Pin current tab”. Pins belong to the current Space.',
@@ -37,7 +36,7 @@ export const guideEn = {
   'guide.pins.folder.body': 'Create one with [folderPlus] in the pinned area to group pins.',
   'guide.pins.favorite.label': 'Favorites',
   'guide.pins.favorite.body':
-    'The icons at the top of the sidebar, shared by every Space. Drag a tab there, or right-click a tab and choose “Add to Favorites (all Spaces)”.',
+    'The icons at the top of the sidebar, shared by every Space. Drag a tab there, or right-click a tab and choose “Add to Favorites”.',
 
   'guide.temp.title': 'Temporary tabs and the archive',
   'guide.temp.lead': 'Tabs you haven’t pinned are temporary and sit below the divider.',
@@ -65,15 +64,15 @@ export const guideEn = {
     'By default, ⌘T briefly opens a new tab before the Command Bar appears. Bind ⌘T straight to Arcline and it opens instantly over the current page.',
   'guide.flicker.step1': 'In Brave’s shortcut settings, remove ⌘T from “New tab”.',
   'guide.flicker.step2':
-    'In extension shortcuts, set ⌘T for Arcline’s “Open Arcline Command Bar from anywhere” (scope: In Brave).',
+    'In extension shortcuts, set ⌘T for Arcline’s “Open the Arcline Command Bar” (scope: In Brave).',
   'guide.flicker.openBrave': 'Open Brave shortcuts',
   'guide.flicker.openExt': 'Open extension shortcuts',
   'guide.flicker.undo': 'To undo, add ⌘T back to “New tab” in Brave’s shortcut settings.',
   'guide.flicker.chrome':
-    'In Chrome, assign any key you like to “Open Arcline Command Bar from anywhere” in extension shortcuts; it opens the Command Bar without the flash.',
+    'In Chrome, assign any key you like to “Open the Arcline Command Bar” in extension shortcuts; it opens the Command Bar without the flash.',
   'guide.tools.title': 'Companion tools',
   'guide.tools.lead': 'Use Arcline from outside the browser.',
-  'guide.tools.ai.title': 'Let AI organize it (CLI & Agent Skill)',
+  'guide.tools.ai.title': 'CLI and Agent Skill',
   'guide.tools.ai.body':
     'AI agents such as Claude Code or Codex can look through your Spaces, pins and history, and add pins for you.',
   'guide.tools.ai.how':
@@ -116,7 +115,7 @@ export const guideJa: Record<keyof typeof guideEn, string> = {
     'ブラウザのサイドパネルにサイドバーを固定表示します。もう一度押すと閉じます。サイドバー左下の [dock] でも切り替えられます。',
 
   'guide.spaces.title': 'Space',
-  'guide.spaces.lead': '仕事・趣味など、用途ごとにタブを分ける場所です。',
+  'guide.spaces.lead': '仕事用、趣味用、という置き場です。',
   'guide.spaces.create.label': '作る',
   'guide.spaces.create.body': 'サイドバー右下の [plus] を押します。',
   'guide.spaces.switch.label': '切り替える',
@@ -128,7 +127,7 @@ export const guideJa: Record<keyof typeof guideEn, string> = {
 
   'guide.pins.title': 'ピン・フォルダ・お気に入り',
   'guide.pins.lead':
-    'よく使うページを残しておく場所です。ブラウザのブックマーク（その他のブックマーク / Arcline）に保存されるので、再起動やアップデートでも消えません。',
+    'よく使うページを残しておく場所です。ブラウザのブックマーク（その他のブックマーク / Arcline）に保存されるので、再起動しても残ります。',
   'guide.pins.pin.label': 'ピン留め',
   'guide.pins.pin.body':
     'タブをピンの欄へドラッグするか、「現在のタブをピン留め」を押します。ピンはその Space だけに表示されます。',
@@ -136,7 +135,7 @@ export const guideJa: Record<keyof typeof guideEn, string> = {
   'guide.pins.folder.body': 'ピンの欄の [folderPlus] から作り、ピンをまとめられます。',
   'guide.pins.favorite.label': 'お気に入り',
   'guide.pins.favorite.body':
-    'サイドバー上部に並び、すべての Space で共通です。タブをそこへドラッグするか、タブを右クリックして「全Space共通 Favorite に追加」を選びます。',
+    'サイドバー上部に並び、すべての Space で共通です。タブをそこへドラッグするか、タブを右クリックして「お気に入りに追加」を選びます。',
 
   'guide.temp.title': '一時タブとアーカイブ',
   'guide.temp.lead': 'ピン留めしていないタブは一時タブとして、区切り線の下に並びます。',
@@ -164,20 +163,20 @@ export const guideJa: Record<keyof typeof guideEn, string> = {
     '標準の ⌘T は、一瞬新しいタブを開いてからコマンドバーを出します。⌘T を Arcline に直接割り当てると、今のページの上にすぐ開きます。',
   'guide.flicker.step1': 'Brave のショートカット設定で、「新しいタブ」から ⌘T を外します。',
   'guide.flicker.step2':
-    '拡張機能のショートカット設定で、Arcline の「どこからでも Arcline コマンドバーを開く」に ⌘T を割り当てます（範囲は「Brave 内」）。',
+    '拡張機能のショートカット設定で、Arcline の「Arcline のコマンドバーを開く」に ⌘T を割り当てます（範囲は「Brave 内」）。',
   'guide.flicker.openBrave': 'Brave のショートカット設定を開く',
   'guide.flicker.openExt': '拡張機能のショートカット設定を開く',
   'guide.flicker.undo':
     '元に戻すときは、Brave のショートカット設定で「新しいタブ」に ⌘T を登録し直します。',
   'guide.flicker.chrome':
-    'Chrome では、拡張機能のショートカット設定で「どこからでも Arcline コマンドバーを開く」に好きなキーを割り当てると、ちらつかずに開けます。',
+    'Chrome では、拡張機能のショートカット設定で「Arcline のコマンドバーを開く」に好きなキーを割り当てると、ちらつかずに開けます。',
   'guide.tools.title': '連携ツール',
   'guide.tools.lead': 'ブラウザの外から Arcline を使うためのツールです。',
-  'guide.tools.ai.title': 'AI に整理してもらう（CLI・Agent Skill）',
+  'guide.tools.ai.title': 'CLI と Agent Skill',
   'guide.tools.ai.body':
     'Claude Code や Codex などの AI エージェントが、Space・ピン・履歴を調べたり、ピンを追加したりできます。',
   'guide.tools.ai.how':
-    'セットアップ用の指示をコピーして AI エージェントに貼り付けると、CLI と Skill を導入してくれます。',
+    'セットアップ用の指示をコピーして AI エージェントに貼り付けると、CLI と Skill を入れます。',
   'guide.tools.copy': 'セットアップ用の指示をコピー',
   'guide.tools.copied': 'コピーしました',
   'guide.tools.raycast.title': 'Raycast 拡張',

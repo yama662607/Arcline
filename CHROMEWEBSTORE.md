@@ -12,39 +12,39 @@ Arcline ships with `_locales/en` and `_locales/ja` inside the extension bundle (
 **Extension Name** [REQUIRED]
 `__MSG_extName__` → **Arcline**
 
-**Short Description** [REQUIRED] (`<= 132` chars; `119` chars in `_locales/en/messages.json`)
-Arc-style floating & docked sidebar for Chrome/Brave. Unified Command Bar, Space themes, 1-click Arc import & AI Skill.
+**Short Description** [REQUIRED] (`<= 132` chars; `96` chars in `_locales/en/messages.json`)
+Vertical sidebar for Chrome and Brave. Floats until you dock it. Search tabs, pins, and history.
 
 **Detailed Description** [REQUIRED]
-Arcline brings an Arc Browser-inspired vertical sidebar, unified Command Bar, Space themes, 1-click Arc import, and AI Agent Skill support to Chrome and Brave — lightweight and bilingual (English & Japanese).
+Arcline is a vertical sidebar for Chrome and Brave. It stays off the left edge until you hover, or sits in the browser side panel. Press `⌃G` to switch.
 
 Key Features
 
-1. Floating Overlay & Docked Sidebar (`⌃G`)
-Switch freely between a 0px auto-hiding floating overlay (hover the left edge to slide out) and a persistent docked browser Side Panel with `⌃G` or the bottom-left dock button. Zoom-invariant UI, automatic background frame unloading to save RAM, and seamless native Side Panel fallback on `chrome://` and `brave://` pages.
+1. Sidebar (`⌃G`)
+Hover the left edge and it slides out at 0px of layout width. `⌃G`, or the dock button at the bottom left, pins it into the browser side panel. Page zoom does not resize it. On `chrome://` and `brave://` pages it uses the browser's own side panel.
 
-2. Arc-Style Unified Command Bar (`⌘T`)
-Press `⌘T` on any page to search across everything in one place: normal web search (Google, DuckDuckGo, or Brave), open tabs ("Switch to Tab"), Global Favorites, Space pins and folders, browser History, archived tabs, and Site Search shortcuts (`gh `, `yt `, `wiki `, `gpt `, `pplx `, `g ` + Tab).
+2. Command Bar (`⌘T`)
+`⌘T` on any page searches the web (Google, DuckDuckGo, or Brave), open tabs, Favorites, Space pins and folders, history, and archived tabs. Site search shortcuts: `gh`, `yt`, `wiki`, `gpt`, `pplx`, `g`, then Tab.
 
-3. Arc-Style Space Theme Studio & Two-Finger Swipe
-Customize each Space with 1–3 point color gradients, harmony modes (Free / Analogous / Complementary / Triadic), vibrancy, subtle film grain, and per-Space Light or Dark mode. Swipe horizontally with two fingers on the sidebar to switch Spaces without triggering browser Back/Forward.
+3. Space colors
+Each Space can use one to three colors, a harmony (Manual, Analogous, Complementary, Triadic), its own intensity and film grain, and its own light or dark appearance. A two-finger horizontal swipe on the sidebar changes Spaces and does not trigger Back or Forward.
 
-4. Folder Hover Preview, Direct Favorite Reordering & Pin Controls
-Hover any folder to preview its contents and search inside it (`Arrow` + `Enter`) right beside the sidebar. Hold and drag Global Favorites directly to reorder them with smooth tile motion, unload open pins with `−`, or remove closed pins with `×`.
+4. Folders, favorites, pins
+Hover a folder to see and search its contents beside the sidebar. Arrow keys and Enter open a result. Drag Favorites to reorder them. `−` unloads an open pin. `×` removes a closed pin.
 
-5. 1-Click Arc Import (`StorableSidebar.json`)
-Bring your Arc setup over in one click: Spaces (including theme gradients, grain, Light/Dark, and icons), pinned tabs, nested folders, and Top Apps (Favorites) are imported with automatic cleanup of empty folders and duplicates.
+5. Arc import
+Import `StorableSidebar.json`: Spaces (colors, grain, light or dark, icons), pinned tabs, nested folders, and Top Apps. Empty folders and duplicate URLs are removed.
 
-6. AI Agent Skill, Raycast Extension & Native Bookmark Storage
-Edit Spaces, Favorites, and pins from AI coding agents (Claude Code, Codex, Antigravity) using the bundled Agent Skill and CLI, or jump to your open tabs, Spaces, and Favorites from any app via the official Raycast extension (7 commands). Install both from the in-extension Guide ("Tools" tab) or at https://github.com/yama662607/Arcline/tree/main/integrations/raycast. All Favorites and Space folders are stored in your browser's native bookmarks ("Other Bookmarks / Arcline") so nothing is lost across restarts, with automatic archiving for idle tabs.
+6. CLI, Raycast, bookmarks
+A bundled skill and CLI let Claude Code, Codex, and other coding agents edit Spaces, Favorites, and pins. The Raycast extension has seven commands for tabs, Spaces, and Favorites. Install both from the Guide, under Tools (or at https://github.com/yama662607/Arcline/tree/main/integrations/raycast). Favorites and Space folders are saved in Other Bookmarks / Arcline. Idle temporary tabs are archived.
 
-Permissions Used (100% Local)
+Permissions
 - "Read and change all your data on all websites": Used solely to display the left-edge hover trigger and sidebar overlay on web pages. Page content is never read or transmitted.
 - "Read and change your bookmarks": Saves your Favorites, Spaces, and pinned folders under Other Bookmarks / Arcline.
-- "Read your browsing history": Searches past visited pages inside the unified Command Bar new tab alongside your open tabs and bookmarks.
+- "Read your browsing history": Searches past visited pages inside the Command Bar new tab alongside your open tabs and bookmarks.
 
 Privacy & Support
-Arcline makes zero outbound network requests and includes no analytics or tracking. Report issues or feedback at https://github.com/yama662607/Arcline/issues
+Arcline does not make network requests, and it has no analytics. Issues and feedback: https://github.com/yama662607/Arcline/issues
 
 ---
 
@@ -53,41 +53,45 @@ Arcline makes zero outbound network requests and includes no analytics or tracki
 **拡張機能名**
 **Arcline**
 
-**概要（短い説明）** (`61` 文字 / 上限 `132` 文字以内)
-フローティングと固定サイドバー両対応のArc風タブ管理。横断コマンドバー、Spaceテーマ編集、AI Skill・Arc移行対応。
+**概要（短い説明）** (`48` 文字 / 上限 `132` 文字以内)
+Chrome と Brave の縦サイドバー。左端に隠すか、固定するか。タブ、ピン、履歴をまとめて検索。
 
 **詳細な説明**
-Arcline は、Arc Browser の縦型サイドバー・横断コマンドバー・Space テーマ編集・Arc ワンクリック移行・AI Agent Skill 連携を Chrome / Brave で実現するオープンソース拡張機能です。
+Arcline は、Chrome と Brave の縦サイドバーです。普段は左端に隠れていて、ホバーで出てきます。`⌃G` で、ブラウザのサイドパネルに固定できます。
 
 主な機能
 
-1. フローティング ＆ 固定サイドバー両対応（`⌃G`）
-普段は幅 0px で隠れて左端ホバーで出現する「フローティング」と、ブラウザのサイドパネルに常駐する「固定サイドバー」を `⌃G` または左下ボタンでワンタッチ切替できます。ページの拡大・縮小でも UI サイズが崩れず、`chrome://` や `brave://` ページでもネイティブサイドパネルにシームレス連携します。
+1. サイドバー（`⌃G`）
+普段は幅 0px で、左端をホバーすると出てきます。`⌃G` か左下のボタンで、ブラウザのサイドパネルに固定します。ページを拡大してもサイドバーの大きさは変わりません。`chrome://` と `brave://` では、ブラウザ自身のサイドパネルを使います。
 
-2. Web 検索・タブ・ピン・お気に入り・履歴を横断する Arc 風コマンドバー（`⌘T`）
-どのページ上でも `⌘T` でコマンドバーが展開し、通常の Web 検索（Google / DuckDuckGo / Brave）に加えて、開いているタブへの切替、共通お気に入り、Space のピン留め／フォルダ、閲覧履歴、アーカイブ、サイト内検索チップ（`gh` / `yt` / `wiki` / `gpt` / `pplx` / `g` + Tab）を 1 か所から横断検索できます。
+2. コマンドバー（`⌘T`）
+どのページでも `⌘T` で開きます。Web 検索（Google、DuckDuckGo、Brave）、開いているタブ、お気に入り、Space のピンとフォルダ、履歴、アーカイブを検索します。`gh`、`yt`、`wiki`、`gpt`、`pplx`、`g` のあとに Tab で、サイト内検索になります。
 
-3. Arc 風 Space テーマスタジオ ＆ 2 本指横スワイプ切替
-Space ごとに 1〜3 色のグラデーション配置、調和モード、鮮やかさ、フィルム粒子ノイズ、ライト／ダークを自在に編集できます。サイドバー上のトラックパッド 2 本指横スワイプで、Web ページの戻る／進むと競合せず Space を往復できます。
+3. Space の色
+Space ごとに、1〜3 色、調和（手動、類似色、補色、トライアド）、鮮やかさ、フィルムの粒子、ライトかダークかを決められます。サイドバーを 2 本指で横にスワイプすると Space が変わります。ページの戻る・進むにはなりません。
 
-4. フォルダホバープレビュー ＆ お気に入り直接並べ替え ＆ ピン操作
-フォルダにカーソルを乗せると右外側に中身と検索欄が展開し、そのまま絞り込んで `Enter` で即開けます。共通お気に入りはタイルをつかんで直接並べ替えられ、開いているピンは `−` でタブのみ閉じ、閉じているピンは `×` でピン解除できます。
+4. フォルダ、お気に入り、ピン
+フォルダにカーソルを乗せると、右に中身と検索欄が出ます。矢印キーで選んで `Enter` で開きます。お気に入りはドラッグで並べ替えます。開いているピンは `−` でタブだけ閉じ、閉じているピンは `×` で外します。
 
-5. Arc からのワンクリック移行（`StorableSidebar.json`）
-Arc の Space（色・粒子・ライト／ダーク・アイコン含む）・ピン留め・ネストフォルダ・Top Apps（お気に入り）を 1 クリックで一括取り込み。空フォルダや重複 URL も自動で整理します。
+5. Arc から移す
+`StorableSidebar.json` を読み込みます。Space（色、粒子、ライト／ダーク、アイコン）、ピン、ネストしたフォルダ、Top Apps が対象です。空のフォルダと、URL が重複した項目は除きます。
 
-6. AI Agent Skill・Raycast 拡張 ＆ 標準ブックマーク保存
-同梱の Agent Skill・CLI により、Claude Code / Codex / Antigravity などの AI エージェントから Space・お気に入り・ピンを直接編集可能。公式 Raycast 拡張（7 コマンド：開いているタブ切替・Space 切替・現在タブの即ピン留め等）で他のアプリ作業中でも Arcline を自在に操作できます（拡張内の「ガイド → ツール」または https://github.com/yama662607/Arcline/tree/main/integrations/raycast から簡単導入）。データはブラウザ標準ブックマーク（「その他のブックマーク / Arcline」）に保存されるため再起動や更新でも消えず、一時タブの自動アーカイブにも対応しています。
+6. CLI、Raycast、ブックマーク
+同梱の Skill と CLI から、Claude Code や Codex などのコーディングエージェントが Space、お気に入り、ピンを編集できます。Raycast 拡張は 7 コマンドで、タブ、Space、お気に入りを扱います。どちらもガイドの「ツール」（または https://github.com/yama662607/Arcline/tree/main/integrations/raycast ）から入れます。お気に入りと Space のフォルダは「その他のブックマーク / Arcline」に保存します。使っていない一時タブはアーカイブします。
 
-プライバシーについて
-Arcline はアカウント登録不要・外部サーバーへの通信や利用統計の収集を一切行わず、すべてデバイス内で完結します。
+権限について
+- 「すべてのウェブサイト上のデータの読み取りと変更」: 左端のホバー検知とサイドバー表示のためだけに使います。ページの内容は読みません。送信もしません。
+- 「ブックマークの読み取りと変更」: お気に入り、Space、ピン留めフォルダを「その他のブックマーク / Arcline」に保存します。
+- 「閲覧履歴の読み取り」: コマンドバーから過去に開いたページを検索するために使います。
 
-サポート・ご要望: https://github.com/yama662607/Arcline/issues
+プライバシーとサポート
+アカウントはありません。通信も、利用統計もありません。
+不具合・ご要望: https://github.com/yama662607/Arcline/issues
 
 ---
 
 **Category** [REQUIRED]: Productivity  
-**Single Purpose** [REQUIRED]: Organizes browser tabs, bookmarks, and browsing history into an auto-hiding vertical sidebar with Spaces and a unified Command Bar new tab page.  
+**Single Purpose** [REQUIRED]: Organizes browser tabs, bookmarks, and browsing history into an auto-hiding vertical sidebar with Spaces and a Command Bar on the new tab page.  
 **Primary Language** [REQUIRED]: English (localized in Japanese via `_locales/ja`)
 
 ---

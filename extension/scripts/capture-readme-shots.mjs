@@ -260,8 +260,8 @@ async function iconData(domain) {
 function smallPromoPoster(lang, iconSrc, overlaySrc, cmdSrc) {
   const ja = lang === 'ja';
   const copy = ja
-    ? { line1: '隠れるサイドバー。', line2: '一瞬の横断検索。' }
-    : { line1: 'Float or dock.', line2: 'Search it all.' };
+    ? { line1: '隠すか、固定するか。', line2: '⌘T で検索。' }
+    : { line1: 'Float or dock.', line2: 'Search with ⌘T.' };
   return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
@@ -297,10 +297,11 @@ function smallPromoPoster(lang, iconSrc, overlaySrc, cmdSrc) {
     .brand img { width: 19px; height: 19px; border-radius: 5px; display: block; }
     h1 {
       margin: 0;
-      font-size: ${ja ? '31px' : '38px'};
+      font-size: ${ja ? '25px' : '34px'};
       font-weight: 900;
       letter-spacing: -.045em;
-      line-height: 1.08;
+      line-height: 1.18;
+      white-space: nowrap;
       text-shadow: 0 1px 18px rgba(255, 255, 255, 0.55);
     }
     /* Real floating sidebar preview anchored on the right */
@@ -358,14 +359,14 @@ function heroPoster(lang, overlaySrc, iconSrc) {
   const ja = lang === 'ja';
   const copy = ja
     ? {
-        line1: 'アカウント不要。',
-        line2: 'すべてローカル。',
-        sub: 'Brave・Chrome で使える Arc 風サイドバー',
+        line1: 'アカウントはない。',
+        line2: 'このパソコンの中だけ。',
+        sub: 'Brave と Chrome の縦サイドバー',
       }
     : {
         line1: 'No account.',
-        line2: '100% local.',
-        sub: 'Arc-style vertical sidebar for Brave & Chrome',
+        line2: 'Stays on this computer.',
+        sub: 'A vertical sidebar for Brave and Chrome',
       };
   return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
@@ -452,18 +453,18 @@ function toolsPoster(lang, icons) {
   const ja = lang === 'ja';
   const copy = ja
     ? {
-        title: '追加機能',
+        title: 'ツール',
         aiTitle: 'Agent Skill',
-        aiBody: 'Claude Code や Codex などの AI エージェントが、Space やお気に入り、ピン留めを編集できます。',
+        aiBody: 'Claude Code や Codex から、Space、お気に入り、ピンを編集できます。',
         rayTitle: 'Raycast 拡張',
-        rayBody: 'どのアプリからでも、Arcline のお気に入りやタブを開け、検索もできます。',
+        rayBody: 'Raycast から、タブを切り替え、お気に入りを開き、検索できます。',
       }
     : {
-        title: 'Additional features',
+        title: 'Tools',
         aiTitle: 'Agent Skill',
-        aiBody: 'AI agents such as Claude Code and Codex can edit your Spaces, favorites, and pins.',
+        aiBody: 'Claude Code and Codex can edit Spaces, favorites, and pins.',
         rayTitle: 'Raycast extension',
-        rayBody: 'From any app, open Arcline favorites and tabs, and search them too.',
+        rayBody: 'Switch tabs, open favorites, and search from Raycast.',
       };
   return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
@@ -512,7 +513,7 @@ function calloutsFor(lang) {
     return {
       'arcline-overlay.png': {
         kicker: 'FLOATING × DOCKED · ⌃G',
-        label: '左端から、すっと現れるサイドバー。',
+        label: '左端で出す。⌃G で固定。',
         accent: '#7cd4ff',
         labelX: 382,
         labelY: 56,
@@ -525,7 +526,7 @@ function calloutsFor(lang) {
       },
       'arcline-command-bar.png': {
         kicker: '⌘T COMMAND BAR',
-        label: 'Web・タブ・ピン・履歴を、一瞬で横断。',
+        label: 'Web、タブ、ピン、履歴を検索。',
         accent: '#ffd479',
         labelX: 742,
         labelY: 58,
@@ -538,7 +539,7 @@ function calloutsFor(lang) {
       },
       'arcline-theme-studio.png': {
         kicker: 'SPACE THEME STUDIO',
-        label: 'Space ごとに、自分だけの色を。',
+        label: 'Space ごとに色を持てる。',
         accent: '#ff9ec2',
         labelX: 758,
         labelY: 96,
@@ -550,8 +551,8 @@ function calloutsFor(lang) {
         toY: 236,
       },
       'arcline-arc-import.png': {
-        kicker: '1-CLICK ARC IMPORT',
-        label: 'いまの Arc を、そのまま引っ越し。',
+        kicker: 'ARC IMPORT',
+        label: 'Arc のサイドバーを読み込む。',
         accent: '#8df0c4',
         labelX: 848,
         labelY: 118,
@@ -567,7 +568,7 @@ function calloutsFor(lang) {
   return {
     'arcline-overlay.png': {
       kicker: 'FLOATING × DOCKED · ⌃G',
-      label: 'Hover to float. Dock anytime.',
+      label: 'Hover to float. Dock with ⌃G.',
       accent: '#7cd4ff',
       labelX: 382,
       labelY: 56,
@@ -593,7 +594,7 @@ function calloutsFor(lang) {
     },
     'arcline-theme-studio.png': {
       kicker: 'SPACE THEME STUDIO',
-      label: 'A signature gradient for every Space.',
+      label: 'Each Space keeps its own colors.',
       accent: '#ff9ec2',
       labelX: 758,
       labelY: 96,
@@ -605,8 +606,8 @@ function calloutsFor(lang) {
       toY: 236,
     },
     'arcline-arc-import.png': {
-      kicker: '1-CLICK ARC IMPORT',
-      label: 'Bring your Arc Spaces in one click.',
+      kicker: 'ARC IMPORT',
+      label: 'Import an Arc sidebar.',
       accent: '#8df0c4',
       labelX: 848,
       labelY: 118,
@@ -702,19 +703,19 @@ function labelsFor(lang) {
   if (lang === 'ja') {
     return {
       openSettings: '設定・アーカイブ・Arcインポート',
-      importTab: 'Arc移行 / 出力',
-      importRun: 'インポート実行',
+      importTab: 'Arc',
+      importRun: '読み込む',
       moveToSpace: '他の Space へ移動',
       editTheme: 'テーマカラーを編集',
       close: '閉じる',
       shortcuts: 'ショートカット',
-      fresh: 'いいえ、新しく始める',
+      fresh: '空の状態から始める',
     };
   }
   return {
     openSettings: 'Settings, archive & Arc import',
-    importTab: 'Arc Import / Export',
-    importRun: 'Run import',
+    importTab: 'Arc',
+    importRun: 'Import',
     moveToSpace: 'Move to another Space',
     editTheme: 'Edit theme color',
     close: 'Close',
@@ -855,13 +856,13 @@ async function captureLocale(lang, outDir, cwsDir) {
     await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?windowId=${winId}`);
     await panel.locator('[data-arcline-ready="true"]').waitFor({ state: 'visible' });
     await panel.getByRole('button', { name: labels.openSettings }).click();
-    await panel.getByRole('button', { name: labels.importTab }).click();
+    await panel.getByRole('button', { name: labels.importTab, exact: true }).click();
     await panel.locator('input[type="file"]').setInputFiles({
       name: 'StorableSidebar.json',
       mimeType: 'application/json',
       buffer: Buffer.from(JSON.stringify(demoSidebar(copy)), 'utf-8'),
     });
-    await panel.getByRole('button', { name: labels.importRun }).click();
+    await panel.getByRole('button', { name: labels.importRun, exact: true }).click();
     await panel.getByRole('button', { name: `Space: ${copy.work}` }).click();
     await panel.getByText(copy.folder).click();
     await panel.close();

@@ -46,8 +46,7 @@ export const onboardingEn = {
     'In the file picker, press ⌘⇧G → ⌘V → Enter to jump straight to it.',
   'onboarding.import.where.explorer':
     'Paste the path into the File name box in the picker, then press Enter.',
-  'onboarding.import.sample.banner':
-    'Sample preview — see how Spaces, folders and automatic cleanup look before choosing your real file.',
+  'onboarding.import.sample.banner': 'Sample. Your file replaces this.',
   'onboarding.import.preview.spaces': 'Spaces',
   'onboarding.import.preview.pins': 'Pinned tabs',
   'onboarding.import.preview.folders': 'Folders',
@@ -74,7 +73,7 @@ export const onboardingEn = {
     'Two settings, and ⌘T opens the Command Bar instantly—without a new tab flashing first.',
   'onboarding.shortcut.step1': 'In Brave’s shortcuts, remove ⌘T from “New tab”.',
   'onboarding.shortcut.step2':
-    'In extension shortcuts, set ⌘T for “Open Arcline Command Bar from anywhere” (scope: In Brave).',
+    'In extension shortcuts, set ⌘T for “Open the Arcline Command Bar” (scope: In Brave).',
   'onboarding.shortcut.open1': 'Brave shortcuts',
   'onboarding.shortcut.open2': 'Extension shortcuts',
   'onboarding.shortcut.bound': '⌘T now opens Arcline’s Command Bar.',
@@ -88,8 +87,7 @@ export const onboardingEn = {
 
   // Brave tidy-up (Brave only)
   'onboarding.brave.title': 'Set up Brave',
-  'onboarding.brave.subtitle':
-    'Set these six and Brave’s own tab bar disappears, leaving just Arcline—like Arc.',
+  'onboarding.brave.subtitle': 'Set these six and Brave’s tab bar gets out of the way.',
   'onboarding.brave.open': 'Open Brave settings',
   'onboarding.brave.copied': 'Couldn’t open it. The URL is copied—paste it into the address bar.',
   'onboarding.brave.tabs': 'Tabs',
@@ -105,14 +103,14 @@ export const onboardingEn = {
   'onboarding.brave.collapse': 'Collapse the vertical tab bar',
 
   // Done
-  'onboarding.done.title': 'You’re all set',
+  'onboarding.done.title': 'Ready',
   'onboarding.done.edge': 'Left edge',
   'onboarding.done.edgeLabel': 'Show the sidebar',
   'onboarding.done.commandLabel': 'Command Bar',
   'onboarding.done.toggleLabel': 'Toggle the sidebar',
-  'onboarding.done.ai.title': 'Let AI organize it',
+  'onboarding.done.ai.title': 'CLI and Agent Skill',
   'onboarding.done.ai.body':
-    'With the CLI and Agent Skill, AI agents can look through and tidy your Spaces, pins and history.',
+    'With the CLI and Agent Skill, coding agents can read Spaces, pins, and history, and add pins.',
   'onboarding.done.raycast.title': 'Raycast extension',
   'onboarding.done.raycast.body': 'Search Arcline and open new tabs from any app.',
   'onboarding.done.guide.title': 'Guide',
@@ -135,8 +133,8 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   // Welcome
   'onboarding.welcome.title': 'Arcline へようこそ',
   'onboarding.welcome.subtitle': 'これまで Arc を使っていましたか？',
-  'onboarding.welcome.arc': 'はい、Arc から移行する',
-  'onboarding.welcome.fresh': 'いいえ、新しく始める',
+  'onboarding.welcome.arc': 'Arc から持ってくる',
+  'onboarding.welcome.fresh': '空の状態から始める',
 
   // Arc import
   'onboarding.import.title': 'Arc から取り込む',
@@ -166,8 +164,7 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.import.where.finder': 'ファイル選択画面で ⌘⇧G → ⌘V → Enter を押すとすぐ開けます。',
   'onboarding.import.where.explorer':
     'ファイル選択画面の「ファイル名」欄にパスを貼り付けて Enter を押してください。',
-  'onboarding.import.sample.banner':
-    'サンプルプレビュー — 実際のファイルを選ぶ前に、Space・フォルダ構成や自動整理の動作を体験できます。',
+  'onboarding.import.sample.banner': 'サンプルです。ファイルを選ぶと差し替わります。',
   'onboarding.import.preview.spaces': 'Space',
   'onboarding.import.preview.pins': 'ピン留め',
   'onboarding.import.preview.folders': 'フォルダ',
@@ -185,7 +182,7 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   // Left edge
   'onboarding.edge.title': '左端にカーソルを寄せる',
   'onboarding.edge.subtitle': 'この画面の左端に寄せると、サイドバーが現れます。',
-  'onboarding.edge.tried': 'できました！ カーソルを離すと隠れます。',
+  'onboarding.edge.tried': 'それです。離すと隠れます。',
 
   // Command Bar
   'onboarding.shortcut.title': '⌘T を Arcline に割り当てる',
@@ -193,7 +190,7 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
     '2 つ設定すると、⌘T で新しいタブを経由せず、すぐにコマンドバーが開きます。',
   'onboarding.shortcut.step1': 'Brave のショートカット設定で、「新しいタブ」から ⌘T を外す',
   'onboarding.shortcut.step2':
-    '拡張機能のショートカット設定で、「どこからでも Arcline コマンドバーを開く」に ⌘T を割り当てる（範囲は「Brave 内」）',
+    '拡張機能のショートカット設定で、「Arcline のコマンドバーを開く」に ⌘T を割り当てる（範囲は「Brave 内」）',
   'onboarding.shortcut.open1': 'Brave のショートカット',
   'onboarding.shortcut.open2': '拡張機能のショートカット',
   'onboarding.shortcut.bound': '⌘T でコマンドバーが開くようになりました',
@@ -208,8 +205,7 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
 
   // Brave tidy-up (Brave only)
   'onboarding.brave.title': 'Brave の画面を整える',
-  'onboarding.brave.subtitle':
-    'この 6 つを設定すると、Brave のタブバーが消えて Arc と同じ画面になります。',
+  'onboarding.brave.subtitle': 'この 6 つを設定すると、Brave のタブバーをしまえます。',
   'onboarding.brave.open': 'Brave の設定を開く',
   'onboarding.brave.copied':
     '開けませんでした。URL をコピーしたので、アドレスバーに貼り付けてください。',
@@ -226,14 +222,14 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.brave.collapse': '縦タブバーを折りたたむ',
 
   // Done
-  'onboarding.done.title': '準備ができました',
+  'onboarding.done.title': '使えます',
   'onboarding.done.edge': '左端',
   'onboarding.done.edgeLabel': 'サイドバーを表示',
   'onboarding.done.commandLabel': 'コマンドバー',
   'onboarding.done.toggleLabel': 'サイドバーの開閉',
-  'onboarding.done.ai.title': 'AI に整理してもらう',
+  'onboarding.done.ai.title': 'CLI と Agent Skill',
   'onboarding.done.ai.body':
-    'CLI と Agent Skill を使うと、AI エージェントが Space・ピン・履歴を調べて整理できます。',
+    'CLI と Agent Skill を使うと、Space、ピン、履歴を読み、ピンを追加できます。',
   'onboarding.done.raycast.title': 'Raycast 拡張',
   'onboarding.done.raycast.body': 'どのアプリからでも、Arcline の検索や新規タブを開けます。',
   'onboarding.done.guide.title': '使い方',

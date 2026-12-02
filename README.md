@@ -2,85 +2,51 @@
 
 # Arcline
 
-**Arc's sidebar craft, unified Command Bar New Tab, and Raycast global launcher — built natively for Brave & Chrome.**
+**A sidebar and command bar for Chrome and Brave. Spaces, pins, and history search. Raycast can open it from other apps.**
 
 [![Manifest V3](https://img.shields.io/badge/Manifest-V3-4f46e5?style=flat-square)](extension/public/manifest.json)
 [![Languages: EN / JA](https://img.shields.io/badge/i18n-English%20%7C%20日本語-10b981?style=flat-square)](README.ja.md)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-[**English**](README.md) · [**日本語 (README.ja.md)**](README.ja.md) · [**Raycast Extension**](integrations/raycast/README.md) · [**CLI & AI Skill**](packages/arcline-cli/README.md) · [**llms.txt**](llms.txt) · [**Privacy Policy**](PRIVACY.md)
+[**English**](README.md) · [**日本語**](README.ja.md) · [**Raycast Extension**](integrations/raycast/README.md) · [**CLI**](packages/arcline-cli/README.md) · [**llms.txt**](llms.txt) · [**Privacy**](PRIVACY.md)
 
 </div>
 
 ---
 
-## Why Arcline?
+## Overview
 
-Arcline recreates the signature workflow of **Arc Browser** inside Chrome, Brave, and Chromium without high RAM overhead or data lock-in:
+Arcline is an Arc-like sidebar for Chrome, Brave, and other Chromium browsers. Pins live in your bookmarks. The extension does not send them anywhere.
 
-| Capability | What You Get |
-| --- | --- |
-| **Auto-Hide Left-Edge Overlay** | Occupies **0 px** until your cursor dwells on the left edge (`overlay.js` in the tagged 1.0.2 package is 10.45 kB gzip of Vanilla JS, zero React overhead on websites). Lazy-loads the sidebar `iframe` on demand, resists cross-monitor fly-bys, stays zoom-invariant across `Cmd+`/`Cmd-`, and unloads idle background tabs automatically. |
-| **Native Side Panel Sync** | On `chrome://`, `brave://`, and restricted pages, falls back cleanly to Chrome's native Side Panel with matching `6 px` margin card styling and width (`Ctrl+B`), closing automatically when returning to normal web pages. |
-| **Arc-Style Unified Command Bar** | Every New Tab (`⌘T`) becomes a keyboard-first fuzzy search bar that fuses **Open Tabs** (`Switch to Tab ↗`), **Favorites**, **Space Pinned Links/Folders**, **Browser History**, **Archived Tabs**, **Quick Actions**, and colored **Site Search chips** (`g `, `gh `, `yt `, `wiki `, `gpt `, `pplx ` + `Tab`). |
-| **Global Favorites & Bookmark Spaces** | Favorites and nested Space folders live natively under `Other Bookmarks / Arcline` — surviving browser restarts, updates, and reinstalls with zero data loss. |
-| **Trackpad Swipe & Space Theme Studio** | Two-finger horizontal swipe over the sidebar glides between Spaces with instant reverse-swipe and zero Back/Forward history conflict. Customize multi-node (1–3 color) OKLCH gradients, color harmony, vibrancy, and analog film grain. |
-| **Bilingual EN / JA + 4-Step Start Guide** | Full English & Japanese UI (`_locales/en` & `_locales/ja`, live toggleable) with a guided first-install interactive walkthrough (`onboarding.html`). |
-| **Global Hotkeys (Raycast + Native)** | Summon the Command Bar, browse Spaces, jump to a New Tab, or save a Pin from **any macOS app** via the included [Raycast Extension](integrations/raycast/README.md) or Chromium's global shortcut (`open-command-bar`). |
-| **AI-Ready CLI & Agent Skill** | Zero-dependency [arcline CLI](packages/arcline-cli/README.md) (`--json` mode) + dedicated [Agent Skill](skills/arcline/SKILL.md) lets AI agents inspect Spaces, search bookmarks & copied-DB history, export context, and import Arc's `StorableSidebar.json`. |
+- **Sidebar (`⌃G`)**: Uses no width until the pointer rests on the left edge. A fast pass from another monitor does not open it, and page zoom does not resize it. Press `⌃G` to dock it in the browser Side Panel. On `chrome://` and `brave://` pages, it opens in the Side Panel (`Ctrl+B`) and closes again on a normal web page.
+- **Command Bar (`⌘T`)**: New Tab is a search box for open tabs, Favorites, Space pins, history, archived tabs, and site search (`g`, `gh`, `yt`, `wiki`, `gpt`, `pplx`, then `Tab`).
+- **Spaces & Themes**: Favorites and Space folders are bookmarks under `Other Bookmarks / Arcline`. A two-finger horizontal swipe on the sidebar changes Spaces and does not trigger Back or Forward. Themes are OKLCH gradients (1–3 colors) with optional film grain.
+- **Arc Import**: Import `StorableSidebar.json` with Spaces, colors, grain, icons, pins, nested folders, and Top Apps.
+- **CLI & Agent Skill**: The `arcline` CLI reads Spaces, bookmarks, and a copy of history, and can export JSON or convert an Arc sidebar file. See [packages/arcline-cli](packages/arcline-cli/README.md).
 
 ---
 
-## Screenshots
+## Hotkeys
 
-Product screenshots are not stored in this repository. Reference copies, English and Japanese, are on the Mac Studio at `~/Code/Reference/Arcline/screenshots/`. The capture script still writes local files under `docs/screenshots/`.
+Chrome's suggested global shortcuts are limited to digit keys. Use the Raycast extension, or set **Open the Arcline Command Bar** to **Global** at `chrome://extensions/shortcuts` (or `brave://extensions/shortcuts`).
 
----
+With the [Raycast Extension](integrations/raycast/README.md), bind a global shortcut (such as `⌥ Space` or `⌘ ⇧ K`) to:
 
-## Global Hotkeys Everywhere (Raycast + Browser)
-
-Because Chromium restricts MV3 extension `suggested_key` global shortcuts to `0-9` digit combinations, Arcline gives you two ways to summon the Command Bar from **any application**:
-
-1. **Raycast Extension (Recommended on macOS / Windows)**: [integrations/raycast](integrations/raycast/README.md)
-   - Bind any comfortable global hotkey (such as `⌥ Space`, `⌥ T`, or `⌘ ⇧ K`) directly to:
-     - **Search Arcline Command Bar**: Instantly search Favorites, Space Pins, Browser History, and `gh`/`yt`/`wiki`/`gpt`/`pplx` Site Search without even switching apps.
-     - **Arcline Favorites**: List all Global Favorites and generate individual Raycast Quicklinks for instant global hotkeys.
-     - **Open Arcline New Tab**: Focus Brave/Chrome from anywhere and open an Arcline Command Bar tab immediately.
-     - **Browse Arcline Spaces** & **Add Pin to Arcline Space**.
-   - Setup:
-     ```bash
-     cd integrations/raycast
-     npm install && npm run build
-     ```
-     Then in Raycast, run **Import Extension** and select `integrations/raycast`.
-
-2. **Built-in Chromium Global Command (`open-command-bar`)**:
-   - Open `chrome://extensions/shortcuts` (or `brave://extensions/shortcuts`), find **Open Arcline Command Bar from anywhere**, set Scope to **Global**, and record your shortcut. Works even when the browser window is unfocused or closed (opens a centered popup).
+- **Search Arcline Command Bar**: Search open tabs, Favorites, Space pins, history, and site prefixes in Raycast.
+- **Arcline Favorites**: List Favorites and assign Raycast Quicklink hotkeys.
+- **Open Arcline New Tab**: Focus Brave or Chrome and open a Command Bar tab.
+- **Browse Arcline Spaces**, **Switch Arcline Space**, **Pin Current Tab**, and **Add Pin to Arcline Space**.
 
 ---
 
-## Install CLI, Agent Skill & Raycast with Your AI Agent (Copy-Paste Prompt)
-
-Paste this prompt into **Claude Code, Codex, Cursor, Antigravity, or Gemini CLI** to automatically inspect your machine and install Arcline's CLI (`@arcline/cli`), Agent Skill (`skills/arcline`), and Raycast extension (`integrations/raycast`):
-
-```text
-Install the Arcline CLI (package 1.0.0), Agent Skill, and Raycast extension from https://github.com/yama662607/Arcline on my machine. The extension manifest in this repo is 1.0.2:
-
-1. Inspect my local environment first: OS, Node.js (22+), Bun/pnpm/npm availability, whether Raycast is installed, and which local AI agent skill directories exist.
-2. Install the Arcline Agent Skill using `npx skills add yama662607/Arcline` or `gh skill install yama662607/Arcline` (if neither is available, clone the repo and copy `skills/arcline/` into my detected agent skills directory).
-3. Install/link `packages/arcline-cli` (preferring `bun` or my existing package manager) and verify `arcline --help` and `arcline spaces --json`.
-4. If I am on macOS and Raycast is installed, build `integrations/raycast` (`npm install && npm run build`) so "Search Arcline Command Bar" and "Arcline Favorites" are ready in Raycast, and tell me if I need to run Raycast's "Import Extension" step.
-5. Run a read-only verification check (`arcline doctor --json` and `arcline spaces --json`) and report exactly what was installed. Do NOT modify any browser bookmarks or personal data.
-```
-
-### Standard One-Liners (Manual Install)
+## Install
 
 ```bash
 # 1. Agent Skill (choose either)
 npx skills add yama662607/Arcline
 gh skill install yama662607/Arcline
 
-# 2. Arcline CLI (@arcline/cli, Node.js 22+, zero dependencies)
+# 2. Arcline CLI (@arcline/cli, Node.js 22+, no runtime dependencies)
 git clone https://github.com/yama662607/Arcline.git && cd Arcline
 bun link --cwd packages/arcline-cli   # or: npm link ./packages/arcline-cli
 arcline --help && arcline spaces --json
@@ -90,11 +56,13 @@ cd integrations/raycast && npm install && npm run build
 # Then open Raycast -> Import Extension -> select integrations/raycast
 ```
 
+Agent install prompt: [docs/agent-install.md](docs/agent-install.md)
+
 ---
 
-## AI Integration CLI (`arcline`) & Agent Skill
+## CLI (`arcline`) & Agent Skill
 
-Arcline ships a zero-dependency Node.js 22+ CLI ([packages/arcline-cli](packages/arcline-cli/README.md)), an Agent Skill ([skills/arcline/SKILL.md](skills/arcline/SKILL.md)), and an [llms.txt](llms.txt) index designed for coding & research agents (`--json` envelopes everywhere):
+The CLI prints JSON with `--json`. See [packages/arcline-cli](packages/arcline-cli/README.md), [skills/arcline/SKILL.md](skills/arcline/SKILL.md), and [llms.txt](llms.txt).
 
 ```bash
 arcline doctor --json
@@ -108,43 +76,41 @@ arcline import-arc --file ~/Library/Application\ Support/Arc/StorableSidebar.jso
 
 ---
 
-## Recommended Brave Setup (`0 px` Native Tab Bar)
+## Brave Setup
 
 1. Open Brave **Settings → Appearance → Tabs**:
-   - Enable **Use vertical tabs**
-   - Enable **Hide completely when minimized**
-   - Select **Show on the right** (frees 100% of the left screen edge for Arcline's auto-hide overlay)
-2. Collapse the vertical tab bar (`0 px` native tabs).
-3. Set **Side panel position** to **Left** so internal `brave://` pages open Arcline on the left.
+   - Turn on **Use vertical tabs**
+   - Turn on **Hide completely when minimized**
+   - Select **Show on the right** (puts Brave's own tab strip on the right, so the left edge is free for Arcline)
+2. Collapse the vertical tab bar.
+3. Set **Side panel position** to **Left** so `brave://` pages open Arcline on the left.
 
-> **Tip (Tab Group delete prompt):** Arcline stores Spaces, pinned links, and folders in your browser Bookmarks and uses native Tab Groups only for live open tabs. If Chrome or Brave prompts *"Delete tab group?"* when closing the last tab in a Space, your Space and pins are completely safe—check **Don't ask again** (or turn off *Automatically save tab groups* in Appearance settings).
+> **Tab group prompt:** That prompt is about the live tab group. Arcline's Space and pins are bookmarks, so they stay. You can check **Don't ask again** (or turn off *Automatically save tab groups* in Appearance settings).
 
 ---
 
-## Development & Release
+## Development
 
 Requirements: Node.js 22+, `pnpm` 9+, `just` (optional).
 
 ```bash
 pnpm install
-just check            # Biome format/lint + TypeScript 7 typecheck + Vitest (the 1.0.2 tag measured 22 files, 197 tests)
-just build            # MV3 bundle -> extension/dist/ (sidepanel, command bar newtab, onboarding, SW, IIFE overlay.js)
-just check-extension  # Real-browser chrome.developerPrivate 0-error diagnostics + 2x reload
-just e2e              # Real-browser Playwright E2E suite (Brave / Chromium)
-just package          # Validate manifest/_locales/IIFE and build release/arcline-<manifest.version>-cws.zip (currently 1.0.2)
-node --test packages/arcline-cli/test/cli.test.mjs  # 34 CLI unit tests
+just check            # format, lint, types, tests
+just build            # MV3 bundle -> extension/dist/ (includes standalone IIFE overlay.js)
+just check-extension  # real-browser diagnostics + reload check
+just e2e              # Playwright E2E suite (Brave / Chromium)
+just package          # validate and build release/arcline-<manifest.version>-cws.zip
+node --test packages/arcline-cli/test/cli.test.mjs
 ```
 
 ## Privacy
 
-Arcline makes **zero outbound network requests** and collects **zero telemetry**. Bookmarks, themes, history queries, and archives stay 100% on your device. See [PRIVACY.md](PRIVACY.md) and [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md).
-
-## License
+Arcline does not make network requests. Details are in [PRIVACY.md](PRIVACY.md) and [CHROMEWEBSTORE.md](CHROMEWEBSTORE.md).
 
 ## Feedback & Support
 
-- **Quick Feedback Form (no login required)**: [Submit via Google Form](https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform)
-- **Bug Reports & Feature Requests (GitHub)**: [Open an Issue](https://github.com/yama662607/Arcline/issues/new/choose)
+- **Feedback form (no login required)**: [Submit via Google Form](https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform)
+- **Bug reports & feature requests**: [Open an Issue](https://github.com/yama662607/Arcline/issues/new/choose)
 
 ## License
 

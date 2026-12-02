@@ -3,7 +3,7 @@
     "message": "Arcline"
   },
   "extDescription": {
-    "message": "Arc-style floating & docked sidebar for Chrome/Brave. Unified Command Bar, Space themes, 1-click Arc import & AI Skill."
+    "message": "Vertical sidebar for Chrome and Brave. Floats until you dock it. Search tabs, pins, and history."
   },
   "actionTitle": {
     "message": "Open Arcline Sidebar"
@@ -21,6 +21,6 @@
     "message": "Pin or unpin the active tab"
   },
   "cmdOpenCommandBar": {
-    "message": "Open Arcline Command Bar from anywhere"
+    "message": "Open the Arcline Command Bar"
   }
 }

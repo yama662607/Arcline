@@ -26,7 +26,7 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
     await cdp.send('ServiceWorker.stopAllWorkers');
     await panel.waitForTimeout(250);
 
-    await panel.getByRole('button', { name: '新しいフォルダを作成' }).click();
+    await panel.getByRole('button', { name: '新しいフォルダ' }).click();
     const renameInput = panel.locator('main input');
     await expect(renameInput).toHaveValue('New Folder');
     await renameInput.press('Enter');

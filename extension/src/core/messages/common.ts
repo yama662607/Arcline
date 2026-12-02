@@ -12,7 +12,7 @@ export const commonJa: Record<keyof typeof commonEn, string> = {
   'common.toast.copyFailed': 'クリップボードにコピーできませんでした',
   'common.toast.urlCopied': 'URLをコピーしました',
   'common.toast.markdownCopied': 'Markdown リンクをコピーしました',
-  'common.toast.addedToFavorites': 'Favorite に追加しました',
+  'common.toast.addedToFavorites': 'お気に入りに追加しました',
   'common.toast.pinned': 'ピン留めしました',
   'common.toast.unpinned': 'ピン留めを解除しました',
   'common.toast.movedTo': '「{name}」へ移動しました',

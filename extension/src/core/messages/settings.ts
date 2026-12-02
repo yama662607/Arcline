@@ -3,7 +3,7 @@ export const settingsEn = {
   'settings.title': 'Arcline Settings',
   'settings.close': 'Close',
   'settings.navLabel': 'Settings sections',
-  'settings.privacyNote': 'Arcline makes no network requests and sends no telemetry.',
+  'settings.privacyNote': 'No network. No telemetry.',
 
   // Navigation
   'settings.nav.general': 'General',
@@ -11,24 +11,22 @@ export const settingsEn = {
   'settings.nav.interaction': 'Hover & Gestures',
   'settings.nav.interactionShort': 'Controls',
   'settings.nav.archive': 'Archive ({count})',
-  'settings.nav.import': 'Arc Import / Export',
+  'settings.nav.import': 'Arc',
   'settings.nav.shortcuts': 'Shortcuts',
   'settings.nav.shortcutsShort': 'Keys',
 
   // General: language / search engine / start guide
   'settings.language.label': 'Language',
-  'settings.language.description': 'Choose the language used across Arcline.',
+  'settings.language.description': 'Auto follows the browser language.',
   'settings.language.ariaLabel': 'Language / 言語',
   'settings.language.auto': 'Auto',
   'settings.searchEngine.label': 'Search engine',
-  'settings.searchEngine.description':
-    'Used by the Command Bar when a query is searched on the web.',
+  'settings.searchEngine.description': 'For Command Bar web search.',
   'settings.startGuide.label': 'Start Guide',
-  'settings.startGuide.description': 'Replay the Arcline introduction and setup tips.',
+  'settings.startGuide.description': 'Arc import and initial setup.',
   'settings.startGuide.open': 'Open Start Guide',
   'settings.guide.label': 'Guide',
-  'settings.guide.description':
-    'How everything works, plus the AI tools (CLI & Skill) and Raycast extension.',
+  'settings.guide.description': 'Shortcuts, Arc import, CLI, Raycast.',
   'settings.guide.open': 'Open Guide',
 
   // General: appearance & toggles
@@ -37,13 +35,11 @@ export const settingsEn = {
   'settings.theme.light': 'Light',
   'settings.theme.dark': 'Dark',
   'settings.commandBarMode.title': 'New Tab / Command Bar style',
-  'settings.commandBarMode.description':
-    'Choose whether New Tab pops the Command Bar over your current page or opens a full empty page.',
-  'settings.commandBarMode.popup': 'Popup overlay',
+  'settings.commandBarMode.description': 'Over the current page, or as an empty page.',
+  'settings.commandBarMode.popup': 'Over the page',
   'settings.commandBarMode.newtab': 'Empty page',
   'settings.wallpaper.title': 'Empty page wallpaper (Image / GIF)',
-  'settings.wallpaper.description':
-    'Set a custom image or animated GIF for all Spaces or each individual Space (stored 100% locally).',
+  'settings.wallpaper.description': 'Image or GIF for every Space, or for one Space.',
   'settings.wallpaper.scopeAria': 'Wallpaper target Space',
   'settings.wallpaper.scopeAll': 'All Spaces (shared)',
   'settings.wallpaper.defaultTheme': 'Theme color',
@@ -51,53 +47,45 @@ export const settingsEn = {
   'settings.wallpaper.reset': 'Reset',
   'settings.wallpaper.error': 'Could not save the image. Choose an image/GIF under 25 MB.',
   'settings.topBar.title': 'Show search / URL copy bar at the top',
-  'settings.topBar.description':
-    'Hidden by default, like current Arc. Turn it on if you want it (search is still available with ⌘K when off).',
+  'settings.topBar.description': 'Off by default. ⌘K still searches.',
   'settings.collapsedFolders.title': 'Show open tabs inside closed folders',
-  'settings.collapsedFolders.description':
-    'Like Arc, open pinned tabs are still shown below a collapsed folder.',
-  'settings.emptySpacePage.title': 'Open the theme color page when switching to an empty Space',
-  'settings.emptySpacePage.description':
-    "When the target Space has no open tabs, show a dedicated page with that Space's theme colors.",
-  'settings.emptySpacePage.interactionDescription':
-    'When off, the current page stays open and only the sidebar switches.',
-  'settings.emptySpacePage.interactionAria':
-    'Open the theme color page when switching to an empty Space (Controls tab)',
+  'settings.collapsedFolders.description': 'Open pins stay visible under a collapsed folder.',
+  'settings.emptySpacePage.title': 'Empty Space shows its theme',
+  'settings.emptySpacePage.description': 'Off: stay on the current page.',
+  'settings.emptySpacePage.interactionDescription': 'Off: stay on the current page.',
+  'settings.emptySpacePage.interactionAria': 'Empty Space shows its theme (Controls tab)',
   'settings.ctrlTabSwitcher.title': 'Arc-style Ctrl+Tab switcher (Experimental)',
   'settings.ctrlTabSwitcher.description':
     'Hold Ctrl+Tab on webpages to preview recent tabs and switch on release. Remove Ctrl+Tab / Ctrl+Shift+Tab from Brave shortcuts first (does not run on brave:// or PDF tabs).',
-  'settings.autoArchive.title': 'Auto-archive temporary tabs (saves memory)',
+  'settings.autoArchive.title': 'Auto-archive temporary tabs',
   'settings.autoArchive.off': 'Off',
   'settings.autoArchive.hours12': 'After 12 hours',
-  'settings.autoArchive.hours24': 'After 24 hours (recommended)',
+  'settings.autoArchive.hours24': 'After 24 hours',
   'settings.autoArchive.days7': 'After 7 days',
-  'settings.autoArchive.description':
-    'Temporary tabs that have not been used for the chosen time are closed and moved to the archive to reduce memory usage.',
+  'settings.autoArchive.description': 'Unused temporary tabs are closed and archived.',
   'settings.swipe.title': 'Switch Spaces with a two-finger horizontal swipe',
   'settings.swipe.descriptionGeneral':
-    'Swipe left or right on the sidebar with the trackpad to move between Spaces (no conflict with page back / forward).',
+    'Only on the sidebar. Browser back and forward stay unchanged.',
   'settings.swipe.descriptionInteraction':
-    'Only horizontal scrolling inside the sidebar is captured, so page back / forward gestures are not affected.',
+    'Only on the sidebar. Browser back and forward stay unchanged.',
   'settings.swipe.interactionAria':
     'Switch Spaces with a two-finger horizontal swipe (Controls tab)',
 
   // Interaction tab
   'settings.edgeHover.title': 'Show the sidebar when hovering the left edge',
-  'settings.edgeHover.description':
-    'Normally fully hidden at 0px; it slides in only when the cursor reaches the left screen edge.',
+  'settings.edgeHover.description': 'Hidden until the cursor hits the left edge.',
   'settings.edgeHover.triggerWidth': 'Trigger width',
   'settings.edgeHover.triggerWidthAria': 'Left edge trigger width',
   'settings.edgeHover.openDelay': 'Show delay',
   'settings.edgeHover.openDelayAria': 'Hover show delay',
   'settings.edgeHover.closeDelay': 'Hide delay',
   'settings.edgeHover.closeDelayAria': 'Hover hide delay',
-  'settings.recommendedValue': '{value} (recommended)',
-  'settings.brave.title': "Guide: hide Brave's native tabs at 0px",
-  'settings.brave.step1':
-    '→ turn on "Use vertical tabs" → turn on "Hide completely when minimized"',
+  'settings.recommendedValue': '{value} (default)',
+  'settings.brave.title': "Hide Brave's tab bar",
+  'settings.brave.step1': 'Turn on "Use vertical tabs", then "Hide completely when minimized".',
   'settings.brave.step2Pre': 'To avoid conflicts with left-edge hover, place the vertical tabs',
   'settings.brave.step2Strong': '"Show on the right"',
-  'settings.brave.step2Post': 'and minimize them (the left edge then belongs 100% to Arcline).',
+  'settings.brave.step2Post': 'and minimize them. Then the left edge is Arcline’s.',
   'settings.brave.step3Pre':
     'On pages where the overlay cannot be shown, such as settings or extension management (',
   'settings.brave.step3Mid': '), press',
@@ -132,9 +120,9 @@ export const settingsEn = {
   'settings.import.previewSpaces': 'Spaces ({count}): {names}',
   'settings.import.previewPins': 'Pins: {pins} / Folders: {folders}',
   'settings.import.previewCleanup':
-    'Auto cleanup: excluded {deduped} duplicates / {empty} empty folders / {searches} search URLs',
+    'Skipped: {deduped} duplicates, {empty} empty folders, {searches} search URLs',
   'settings.import.exportBackup': 'Export JSON backup',
-  'settings.import.run': 'Run import',
+  'settings.import.run': 'Import',
   'settings.import.running': 'Importing...',
   'settings.import.errorParse': 'Failed to parse the JSON.',
   'settings.import.errorFile': 'Please select a valid JSON file.',
@@ -146,10 +134,9 @@ export const settingsEn = {
   'settings.shortcuts.keysHint':
     'These work on every page. To change one, open the browser’s shortcut settings.',
   'settings.shortcuts.change': 'Change',
-  'settings.shortcuts.viaNewTab': 'Opens via New Tab — make it instant',
+  'settings.shortcuts.viaNewTab': 'Opens a new tab first. Bind it directly:',
   'settings.shortcuts.extraTitle': 'Extra keys for web pages (advanced)',
-  'settings.shortcuts.extraHint':
-    'On top of the shortcuts above, add keys that only work while you’re on a web page—handy for combinations the browser won’t accept.',
+  'settings.shortcuts.extraHint': 'Use these when the browser rejects a combo.',
   'settings.shortcuts.otherTitle': 'Other controls',
   'settings.shortcuts.customHint':
     'Click a key box and press any combo to customize directly inside Arcline. Works on all webpages.',
@@ -201,11 +188,11 @@ export const settingsEn = {
   'settings.siteSearch.invalid':
     'Enter a lowercase prefix (a-z/0-9), a label, and an http(s):// URL containing %s.',
   'settings.siteSearch.removeAria': 'Remove {label} site search',
-  'settings.siteSearch.builtInTitle': 'Built-in AI & web shortcuts (click to enable / disable)',
+  'settings.siteSearch.builtInTitle': 'Built-in site search',
 
   // Feedback & support
   'settings.feedback.title': 'Feedback & Support',
-  'settings.feedback.description': 'Share ideas or report bugs (no account required).',
+  'settings.feedback.description': 'Ideas and bugs.',
   'settings.feedback.form': 'Feedback Form',
   'settings.feedback.github': 'GitHub Issues',
 } as const;
@@ -214,29 +201,28 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.title': 'Arcline 設定',
   'settings.close': '閉じる',
   'settings.navLabel': '設定セクション',
-  'settings.privacyNote': 'ネットワーク通信・テレメトリは一切行いません。',
+  'settings.privacyNote': '通信も計測もしません。',
 
   'settings.nav.general': '一般',
   'settings.nav.generalShort': '一般',
   'settings.nav.interaction': 'ホバー＆ジェスチャー',
   'settings.nav.interactionShort': '操作',
   'settings.nav.archive': 'アーカイブ ({count})',
-  'settings.nav.import': 'Arc移行 / 出力',
+  'settings.nav.import': 'Arc',
   'settings.nav.shortcuts': 'ショートカット',
   'settings.nav.shortcutsShort': 'キー',
 
   'settings.language.label': '言語',
-  'settings.language.description': 'Arcline 全体の表示言語を選択します。',
+  'settings.language.description': '自動はブラウザの言語に合わせます。',
   'settings.language.ariaLabel': 'Language / 言語',
   'settings.language.auto': '自動',
   'settings.searchEngine.label': '検索エンジン',
-  'settings.searchEngine.description': 'コマンドバーでWeb検索する際に使用します。',
+  'settings.searchEngine.description': 'コマンドバーの Web 検索',
   'settings.startGuide.label': 'スタートガイド',
-  'settings.startGuide.description': 'Arcline の紹介とセットアップのヒントをもう一度表示します。',
+  'settings.startGuide.description': 'Arc の読み込みと初期設定。',
   'settings.startGuide.open': 'スタートガイドを開く',
   'settings.guide.label': '使い方',
-  'settings.guide.description':
-    'すべての機能の使い方と、AI 連携ツール（CLI・Skill）や Raycast 拡張の導入方法。',
+  'settings.guide.description': '操作、CLI、Raycast',
   'settings.guide.open': '使い方を開く',
 
   'settings.theme.label': '外観テーマ',
@@ -244,13 +230,11 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.theme.light': 'ライト',
   'settings.theme.dark': 'ダーク',
   'settings.commandBarMode.title': '新規タブ / コマンドバーの開き方',
-  'settings.commandBarMode.description':
-    '現在のページにポップアップで重ねるか、壁紙付きの空ページへ移動して開くかを選びます。',
-  'settings.commandBarMode.popup': 'ページ上にポップアップ',
-  'settings.commandBarMode.newtab': '空ページで開く',
+  'settings.commandBarMode.description': '今のページに重ねるか、空のページで開くかを選びます。',
+  'settings.commandBarMode.popup': '今のページの上',
+  'settings.commandBarMode.newtab': '空のページ',
   'settings.wallpaper.title': '空ページの壁紙（画像・GIF）',
-  'settings.wallpaper.description':
-    '全 Space 共通または Space ごとに画像・アニメーション GIF を設定できます（完全ローカル保存）。',
+  'settings.wallpaper.description': '全 Space 共通か、Space ごと',
   'settings.wallpaper.scopeAria': '壁紙の適用先 Space',
   'settings.wallpaper.scopeAll': '全 Space 共通',
   'settings.wallpaper.defaultTheme': 'テーマカラー',
@@ -259,50 +243,43 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.wallpaper.error':
     '画像を保存できませんでした。25 MB 以下の画像 / GIF を選んでください。',
   'settings.topBar.title': '上部に検索・URLコピーバーを表示',
-  'settings.topBar.description':
-    '現在の Arc と同様に標準では非表示にし、必要な方だけ表示できます（オフ時も ⌘K で検索可能）',
+  'settings.topBar.description': '標準はオフ。⌘K で検索できます。',
   'settings.collapsedFolders.title': '閉じたフォルダ内の開いているタブを表示',
-  'settings.collapsedFolders.description':
-    'Arc と同様に、折りたたんだフォルダでも開いているピン留めタブを下に表示します',
-  'settings.emptySpacePage.title': '空の Space へ移動時にテーマカラーページを開く',
-  'settings.emptySpacePage.description':
-    '移動先 Space に開いているタブがない場合、その Space のテーマ配色の専用ページを表示します',
-  'settings.emptySpacePage.interactionDescription':
-    'オフにすると現在のページを開いたままサイドバーだけ切り替わります',
-  'settings.emptySpacePage.interactionAria':
-    '空の Space へ移動時にテーマカラーページを開く（操作タブ）',
+  'settings.collapsedFolders.description': '閉じたフォルダの下に、開いているピンを出します。',
+  'settings.emptySpacePage.title': '空の Space ではテーマを表示',
+  'settings.emptySpacePage.description': 'オフだと、今のページのままです。',
+  'settings.emptySpacePage.interactionDescription': 'オフだと、今のページのままです。',
+  'settings.emptySpacePage.interactionAria': '空の Space ではテーマを表示（操作タブ）',
   'settings.ctrlTabSwitcher.title': 'Arc 風 Ctrl+Tab スイッチャー（実験的）',
   'settings.ctrlTabSwitcher.description':
     'Ctrl+Tab 長押しで最近使ったタブ一覧を表示し、Ctrl を離して切り替えます。事前に Brave 設定で Ctrl+Tab / Ctrl+Shift+Tab を削除してください（brave:// や PDF タブでは無効）。',
-  'settings.autoArchive.title': '一時タブの自動アーカイブ（メモリ節約）',
+  'settings.autoArchive.title': '一時タブを自動でアーカイブ',
   'settings.autoArchive.off': 'オフ',
-  'settings.autoArchive.hours12': '12 時間後',
-  'settings.autoArchive.hours24': '24 時間後（推奨）',
-  'settings.autoArchive.days7': '7 日間後',
-  'settings.autoArchive.description':
-    '指定時間アクセスがない一時タブを自動で閉じてアーカイブへ退避し、メモリ使用量を抑えます。',
+  'settings.autoArchive.hours12': '12時間後',
+  'settings.autoArchive.hours24': '24時間後',
+  'settings.autoArchive.days7': '7日後',
+  'settings.autoArchive.description': '開いたままの一時タブを、アーカイブへ移します。',
   'settings.swipe.title': '二本指の横スワイプで Space を切替',
   'settings.swipe.descriptionGeneral':
-    'サイドバー上でトラックパッドを左右にスワイプして Space を移動します（ページの戻る／進むとは競合しません）',
+    'サイドバーの上だけ反応します。ページの戻る・進むはそのままです。',
   'settings.swipe.descriptionInteraction':
-    'サイドバー内の水平スクロールのみを捕捉し、Web ページ側の「戻る／進む」ジェスチャーには干渉しません',
+    'サイドバーの上だけ反応します。ページの戻る・進むはそのままです。',
   'settings.swipe.interactionAria': '二本指の横スワイプで Space を切替（操作タブ）',
 
-  'settings.edgeHover.title': '左端ホバーでサイドバーを自動表示',
-  'settings.edgeHover.description':
-    '通常は 0px で完全非表示にし、カーソルを画面左端に合わせた時だけスライド表示',
+  'settings.edgeHover.title': '左端ホバーでサイドバーを表示',
+  'settings.edgeHover.description': '左端にカーソルが当たると出ます。',
   'settings.edgeHover.triggerWidth': '反応幅',
   'settings.edgeHover.triggerWidthAria': '左端の反応幅',
   'settings.edgeHover.openDelay': '表示遅延',
   'settings.edgeHover.openDelayAria': 'ホバー表示遅延',
   'settings.edgeHover.closeDelay': '非表示遅延',
   'settings.edgeHover.closeDelayAria': 'ホバー非表示遅延',
-  'settings.recommendedValue': '{value}（推奨）',
-  'settings.brave.title': 'Brave 0px ネイティブタブ非表示ガイド',
-  'settings.brave.step1': '→「垂直タブを使用」ON →「最小化時に完全に隠す」ON',
+  'settings.recommendedValue': '{value}（標準）',
+  'settings.brave.title': 'Brave のタブバーを隠す',
+  'settings.brave.step1': '「垂直タブを使用」と「最小化時に完全に隠す」をオンにします。',
   'settings.brave.step2Pre': '左端ホバーの競合を防ぐため、垂直タブの配置を',
   'settings.brave.step2Strong': '「右側に表示（Show on the right）」',
-  'settings.brave.step2Post': 'に設定して最小化（左端が 100% Arcline 専用になります）',
+  'settings.brave.step2Post': 'にして最小化します。これで左端は Arcline の領域です。',
   'settings.brave.step3Pre': '設定画面や拡張機能管理（',
   'settings.brave.step3Mid': '）などオーバーレイが出せない画面では、',
   'settings.brave.step3Post':
@@ -321,7 +298,7 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
 
   'settings.import.introPre': 'Arc の',
   'settings.import.introPost':
-    'を選択すると、Top Apps を全 Space 共通 Favorite に、各 Space のテーマ・アイコン・ピン留め・フォルダを一括取り込みします。',
+    'を選ぶと、Top Apps は全 Space 共通のお気に入りになります。各 Space のテーマ、アイコン、ピン、フォルダも入ります。',
   'settings.import.copied': 'コピー済',
   'settings.import.copyPath': 'パス',
   'settings.import.pickFile': 'StorableSidebar.json を選択',
@@ -330,27 +307,26 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.import.skipSearches': 'Google 検索結果URLを除外する',
   'settings.import.dedupe': 'Space 内の重複URLをまとめる',
   'settings.import.previewTitle': 'インポート内容プレビュー',
-  'settings.import.previewFavorites': '全Space共通 Favorite: {count} 件',
+  'settings.import.previewFavorites': 'お気に入り: {count} 件',
   'settings.import.previewSpaces': 'Spaces ({count}): {names}',
-  'settings.import.previewPins': 'ピン留め: {pins} 件 / フォルダ: {folders} 個',
+  'settings.import.previewPins': 'ピン: {pins} 件 / フォルダ: {folders} 個',
   'settings.import.previewCleanup':
-    '自動整理: 重複 {deduped} / 空フォルダ {empty} / 検索URL {searches} 件を除外',
-  'settings.import.exportBackup': 'JSON バックアップ出力',
-  'settings.import.run': 'インポート実行',
-  'settings.import.running': 'インポート中...',
+    '除いたもの: 重複 {deduped}、空フォルダ {empty}、検索 URL {searches}',
+  'settings.import.exportBackup': 'JSON バックアップ書き出し',
+  'settings.import.run': '読み込む',
+  'settings.import.running': '読み込み中...',
   'settings.import.errorParse': 'JSON の解析に失敗しました。',
   'settings.import.errorFile': '有効な JSON ファイルを選択してください。',
-  'settings.import.errorFailed': 'インポートに失敗しました。',
+  'settings.import.errorFailed': '読み込みに失敗しました。',
 
   'settings.shortcuts.customTitle': 'Arcline ショートカット（カスタム設定）',
   'settings.shortcuts.keysTitle': 'キーボードショートカット',
   'settings.shortcuts.keysHint':
     'どのページでも使えます。変更はブラウザのショートカット設定で行います。',
   'settings.shortcuts.change': '変更する',
-  'settings.shortcuts.viaNewTab': '新しいタブ経由で開きます — すぐ開く設定',
+  'settings.shortcuts.viaNewTab': '新しいタブ経由で開きます — 直接開くには',
   'settings.shortcuts.extraTitle': 'Web ページ上だけの追加キー（上級）',
-  'settings.shortcuts.extraHint':
-    '上のショートカットとは別に、Web ページを見ているときだけ効くキーを追加できます。ブラウザで割り当てられない組み合わせを使いたいときに便利です。',
+  'settings.shortcuts.extraHint': 'ブラウザが受け付けない組み合わせ用です。',
   'settings.shortcuts.otherTitle': 'そのほかの操作',
   'settings.shortcuts.customHint':
     'キー欄をクリックして任意のキーを押すと、Arcline の設定画面から直接変更できます（全 Web ページで動作）。',
@@ -376,10 +352,10 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.shortcuts.escape': '検索・メニュー・オーバーレイを閉じる',
 
   // Favorite aliases & shortcuts
-  'settings.favShortcuts.title': 'Favorite エイリアス ＆ ショートカット',
+  'settings.favShortcuts.title': 'お気に入りのエイリアスとショートカット',
   'settings.favShortcuts.hint':
-    'Alias: 新規タブ検索・Raycast で打つと最上位に表示。ショートカット: ボタンを押して任意のキー組み合わせ（例: ⌥1, ⌃⇧M）を登録するとブラウザのどこからでも 1 発で開けます。',
-  'settings.favShortcuts.empty': 'サイドバーに Favorite を追加すると設定できます。',
+    'エイリアス: 新規タブ検索・Raycast で打つと最上位に表示。ショートカット: キー（例: ⌥1, ⌃⇧M）を押すと、そのお気に入りを開きます。',
+  'settings.favShortcuts.empty': 'サイドバーにお気に入りを追加すると設定できます。',
   'settings.favShortcuts.aliasPlaceholder': 'alias',
   'settings.favShortcuts.aliasAria': '{title} のエイリアス',
   'settings.favShortcuts.keyPlaceholder': 'キー設定…',
@@ -402,12 +378,11 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.siteSearch.invalid':
     '半角英数字の接頭辞、サイト名、および %s を含む http(s):// URL を入力してください。',
   'settings.siteSearch.removeAria': '{label} のサイト検索を削除',
-  'settings.siteSearch.builtInTitle':
-    'ビルトイン AI・Web ショートカット（クリックで有効 / 無効切替）',
+  'settings.siteSearch.builtInTitle': '組み込みのサイト検索',
 
   // Feedback & support
   'settings.feedback.title': 'フィードバック・バグ報告',
-  'settings.feedback.description': '感想・要望・不具合を気軽に送れます（ログイン不要）。',
+  'settings.feedback.description': 'アイデアと不具合。',
   'settings.feedback.form': 'フィードバックフォーム',
   'settings.feedback.github': 'GitHub Issues',
 };

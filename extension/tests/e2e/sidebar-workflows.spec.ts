@@ -133,7 +133,7 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     // 1. Arc JSON import with dedupe/empty/search cleanup preview
     await panel.getByRole('button', { name: '設定・アーカイブ・Arcインポート' }).click();
     await expect(panel.getByRole('heading', { name: 'Arcline 設定' })).toBeVisible();
-    await panel.getByRole('button', { name: 'Arc移行 / 出力' }).click();
+    await panel.getByRole('button', { name: 'Arc', exact: true }).click();
     await panel.locator('input[type="file"]').setInputFiles({
       name: 'StorableSidebar.json',
       mimeType: 'application/json',
@@ -144,7 +144,7 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     await expect(
       panel.getByText('自動整理: 重複 1 件、空フォルダ 1 個、検索 URL 1 件を除外しました。'),
     ).toBeVisible();
-    await panel.getByRole('button', { name: 'インポート実行' }).click();
+    await panel.getByRole('button', { name: '読み込む' }).click();
     await expect(panel.getByRole('heading', { name: 'Arcline 設定' })).toBeHidden();
 
     // 2. Global Favorites persist across Space switches; Folders expand
