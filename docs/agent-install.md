@@ -5,7 +5,7 @@ Paste this prompt into Claude Code, Codex, Cursor, Antigravity, or Gemini CLI to
 ## English
 
 ```text
-Install the Arcline CLI (package 1.0.0), Agent Skill, and Raycast extension from https://github.com/yama662607/Arcline on my machine. The extension manifest in this repo is 1.0.2:
+Install the Arcline CLI (package 1.0.0), Agent Skill, and Raycast extension from https://github.com/yama662607/Arcline on my machine. The extension manifest in this repo is 1.0.3:
 
 1. Check my local environment first: OS, Node.js (22+), Bun/pnpm/npm availability, whether Raycast is installed, and which local agent skill directories exist.
 2. Install the Arcline Agent Skill with `npx skills add yama662607/Arcline` or `gh skill install yama662607/Arcline` (if neither works, clone the repo and copy `skills/arcline/` into my skill directory).
@@ -17,7 +17,7 @@ Install the Arcline CLI (package 1.0.0), Agent Skill, and Raycast extension from
 ## 日本語
 
 ```text
-https://github.com/yama662607/Arcline の Arcline CLI（パッケージ 1.0.0）、Agent Skill、Raycast 拡張をこの環境に導入してください（拡張の manifest は 1.0.2）。
+https://github.com/yama662607/Arcline の Arcline CLI（パッケージ 1.0.0）、Agent Skill、Raycast 拡張をこの環境に導入してください（拡張の manifest は 1.0.3）。
 
 1. まずローカル環境を確認してください（OS、Node.js 22+ / Bun / pnpm / npm の有無、Raycast の有無、エージェントのスキル配置先）。
 2. `npx skills add yama662607/Arcline` または `gh skill install yama662607/Arcline` で Agent Skill を導入してください。どちらも使えない場合はリポジトリをクローンし、`skills/arcline/` をスキル配置先へコピーしてください。

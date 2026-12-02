@@ -18,6 +18,6 @@
 ## プロジェクト制約
 
 - 詳細なアーキテクチャとハマりポイントは [docs/HANDOFF_STUDIO.md](docs/HANDOFF_STUDIO.md) を参照。
-- アプリ名とコードに `v2` 表記を入れない。拡張の版は `extension/public/manifest.json` の **1.0.2**。CLI パッケージ（`packages/arcline-cli`）とポータブル書き出し形式は **1.0.0** のまま別管理する。
+- アプリ名とコードに `v2` 表記を入れない。拡張の版は `extension/public/manifest.json` の **1.0.3**。CLI パッケージ（`packages/arcline-cli`）とポータブル書き出し形式は **1.0.0** のまま別管理する。Chrome Web Store で審査を通ったパッケージは **1.0.2** のまま。
 - `overlay.js` は MV3 `content_scripts` 制約のため `extension/vite.overlay.config.ts` で独立 IIFE ビルド（ES import ゼロ）を維持する。
 - 個人データ（`StorableSidebar.json`・実データスクショ・`refs/`）は絶対にコミットしない。
