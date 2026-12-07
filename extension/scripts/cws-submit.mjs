@@ -21,7 +21,7 @@ import { chromium } from '@playwright/test';
 import { loadListing, prepareFromDocs } from './cws-listing.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
-const PROFILE_DIR = join(homedir(), '.local/share/arcline/cws-browser-profile');
+const PROFILE_DIR = process.env.CWS_PROFILE ?? join(homedir(), '.local/share/cws-publisher/browser-profile');
 const BROWSERS = [
   process.env.CWS_BROWSER,
   '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',

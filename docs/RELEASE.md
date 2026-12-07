@@ -14,7 +14,7 @@ just package          # Validates manifest/icons/IIFE and builds release/arcline
 
 ## 2. Chrome Web Store Submission
 
-The dashboard is filled by `extension/scripts/cws-submit.mjs`. The store blocks extensions (the Playwright extension included) from scripting its pages, so the script drives a dedicated Brave profile at `~/.local/share/arcline/cws-browser-profile` over CDP on port 9333. The first run opens that browser; sign in once to the publisher account and the profile keeps the session.
+The dashboard is filled by `extension/scripts/cws-submit.mjs`. The store blocks extensions (the Playwright extension included) from scripting its pages, so the script drives a dedicated Brave profile at `~/.local/share/cws-publisher/browser-profile` (shared with the chrome-web-store-submit skill) over CDP on port 9333. The first run opens that browser; sign in once to the publisher account and the profile keeps the session.
 
 ### Submission folder
 
