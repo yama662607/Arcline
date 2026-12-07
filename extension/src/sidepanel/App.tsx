@@ -1,5 +1,5 @@
 import { Check, ChevronLeft, ChevronRight, Link2, Search, X } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isNeutralHue } from '../core/colors';
 import { debugWarn } from '../core/debug-log';
 import { DEFAULT_SETTINGS } from '../core/settings';
@@ -17,6 +17,7 @@ import { saveSettings, sendCommand, toggleFolderOpen } from './api';
 import { ArchiveFan } from './components/ArchiveFan';
 import { ContextMenu, type ContextMenuState } from './components/ContextMenu';
 import { Favicon } from './components/Favicon';
+import { FOLDER_PEEK_WIDTH } from './components/FolderPeek';
 import { FavoritesGrid } from './components/FavoritesGrid';
 import { PinnedTree } from './components/PinnedTree';
 import { SettingsModal, type SettingsTabId } from './components/SettingsModal';
@@ -26,6 +27,7 @@ import { SpaceSwitcher } from './components/SpaceSwitcher';
 import { SpaceThemeModal } from './components/SpaceThemeModal';
 import { TemporaryTabs } from './components/TemporaryTabs';
 import { useScrollRestore } from './hooks/use-scroll-restore';
+import { POINTER_LEFT_SIDEBAR_EVENT } from './hooks/use-folder-peek';
 import { useSpaceSwipe } from './hooks/use-space-swipe';
 import { useT } from './i18n';
 import { buildSidebarMenus } from './sidebar-menus';
@@ -39,6 +41,13 @@ interface QuickSearchHit {
   spaceName?: string;
   favIconUrl?: string;
 }
+
+/** Gap between the viewport and the floating overlay sidebar (`top`/`left` of `.arcline-panel`). */
+const OVERLAY_STAGE_INSET_PX = 6;
+/** The full-viewport stage is always far wider than the sidebar; a drag-resize step is not. */
+const STAGE_MIN_EXTRA_PX = 24;
+/** Space between the sidebar's right edge and a folder preview. */
+const FLYOUT_GAP_PX = 12;
 
 function collectPins(nodes: PinnedNode[], spaceName: string): QuickSearchHit[] {
   const hits: QuickSearchHit[] = [];
@@ -92,7 +101,6 @@ export function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [folderPeekOpen, setFolderPeekOpen] = useState(false);
   const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(DEFAULT_SETTINGS.overlayWidthPx);
-  const [hostStageExpanded, setHostStageExpanded] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [spaceAnimDir, setSpaceAnimDir] = useState<'left' | 'right' | null>(null);
 
@@ -127,7 +135,8 @@ export function App() {
     isOverlay && (settingsOpen || spaceModal || themeModalSpace || menu || folderPeekOpen),
   );
 
-  const overlayLocked = Boolean(
+  // A folder preview keeps the overlay open but must not block the two-finger Space swipe.
+  const gestureLocked = Boolean(
     menu ||
       spaceModal ||
       themeModalSpace ||
@@ -136,9 +145,9 @@ export function App() {
       renamingId ||
       renamingSpace ||
       isDragging ||
-      searchOpen ||
-      folderPeekOpen,
+      searchOpen,
   );
+  const overlayLocked = gestureLocked || folderPeekOpen;
 
   // Register live port when mounted inside the browser's native Side Panel so Ctrl+B can toggle it closed
   // and switching back to normal webpages can auto-close it. On restricted pages (brave://extensions, etc.),
@@ -208,6 +217,37 @@ export function App() {
     window.parent.postMessage({ type: 'arcline:overlay-stage', expanded: stageExpanded }, '*');
   }, [isOverlay, stageExpanded]);
 
+  // Pin the shell to the sidebar frame exactly while the iframe is actually full-viewport. The host
+  // resizes the iframe after our request; deciding from the iframe's own size inside `resize` (which
+  // runs in the same rendering update as the new size) keeps the shell from spreading across the page
+  // or shifting 6px for a frame on expand and collapse. A host-metrics round trip arrives too late on
+  // 120Hz displays.
+  const stageRequestedRef = useRef(stageExpanded);
+  stageRequestedRef.current = stageExpanded;
+  const sidebarWidthRef = useRef(hostSidebarWidth);
+  sidebarWidthRef.current = hostSidebarWidth;
+  const syncStageLayout = useCallback(() => {
+    const shell = shellRef.current;
+    if (!shell) return;
+    const iframeIsWide = window.innerWidth > sidebarWidthRef.current + STAGE_MIN_EXTRA_PX;
+    const wasExpanded = shell.dataset.stageExpanded === 'true';
+    const expanded = isOverlay && iframeIsWide && (stageRequestedRef.current || wasExpanded);
+    shell.dataset.stageExpanded = expanded ? 'true' : 'false';
+  }, [isOverlay]);
+  useLayoutEffect(syncStageLayout);
+  useEffect(() => {
+    window.addEventListener('resize', syncStageLayout);
+    return () => window.removeEventListener('resize', syncStageLayout);
+  }, [syncStageLayout]);
+
+  const flyoutLeft = (isOverlay ? OVERLAY_STAGE_INSET_PX : 0) + hostSidebarWidth + FLYOUT_GAP_PX;
+  // The overlay stage spans the page; the browser's Side Panel is only as wide as itself, so a
+  // preview beside the sidebar would be cut off there.
+  const peekFits = useCallback(
+    () => isOverlay || window.innerWidth >= flyoutLeft + FOLDER_PEEK_WIDTH + 8,
+    [isOverlay, flyoutLeft],
+  );
+
   useEffect(() => {
     if (!isOverlay || window.parent === window) return;
     const notifyEnter = () => {
@@ -219,16 +259,17 @@ export function App() {
     };
     const onHostMessage = (e: MessageEvent) => {
       if (!e.isTrusted || e.source !== window.parent) return;
-      const msg = e.data as
-        | { type?: string; sidebarWidth?: number; stageExpanded?: boolean }
-        | undefined;
-      if (msg?.type === 'arcline:host-metrics') {
-        if (typeof msg.sidebarWidth === 'number' && Number.isFinite(msg.sidebarWidth)) {
-          setHostSidebarWidth(Math.max(200, Math.min(600, Math.round(msg.sidebarWidth))));
-        }
-        if (typeof msg.stageExpanded === 'boolean') {
-          setHostStageExpanded(msg.stageExpanded);
-        }
+      const msg = e.data as { type?: string; sidebarWidth?: number } | undefined;
+      if (msg?.type === 'arcline:host-pointer-outside') {
+        window.dispatchEvent(new Event(POINTER_LEFT_SIDEBAR_EVENT));
+        return;
+      }
+      if (
+        msg?.type === 'arcline:host-metrics' &&
+        typeof msg.sidebarWidth === 'number' &&
+        Number.isFinite(msg.sidebarWidth)
+      ) {
+        setHostSidebarWidth(Math.max(200, Math.min(600, Math.round(msg.sidebarWidth))));
       }
     };
     const onDragStart = () => setIsDragging(true);
@@ -378,7 +419,7 @@ export function App() {
   const swipe = useSpaceSwipe({
     spaces: state.spaces,
     activeIndex: activeSpaceIndex,
-    locked: overlayLocked,
+    locked: gestureLocked,
     enabled: settings.swipeToSwitchSpace,
     switchToSpace,
     shellRef,
@@ -618,7 +659,6 @@ export function App() {
       className="arcline-shell flex h-full flex-col"
       data-arcline-ready="true"
       data-arcline-mode={isOverlay ? 'overlay' : 'sidepanel'}
-      data-stage-expanded={hostStageExpanded ? 'true' : 'false'}
       data-active-space={activeSpace.name}
       style={customBackground ? { backgroundImage: customBackground } : undefined}
     >
@@ -925,9 +965,13 @@ export function App() {
               onDropOnParent={handleDropOnPinnedParent}
               onPinContextMenu={openPinMenu}
               onFolderContextMenu={openFolderMenu}
-              flyoutLeft={(isOverlay ? 6 : 0) + hostSidebarWidth + 12}
+              flyoutLeft={flyoutLeft}
+              flyoutTop={isOverlay ? OVERLAY_STAGE_INSET_PX : 0}
               onPeekActive={setFolderPeekOpen}
-              peekDisabled={Boolean(menu || settingsOpen || spaceModal || themeModalSpace)}
+              peekDisabled={Boolean(
+                menu || settingsOpen || spaceModal || themeModalSpace || swipe.dragging,
+              )}
+              peekFits={peekFits}
             />
 
             <TemporaryTabs

@@ -8,7 +8,8 @@ import { useT } from '../i18n';
 import { peekAge, type PeekAge } from './folder-peek';
 import { Favicon } from './Favicon';
 
-const PANEL_WIDTH = 280;
+/** Width of the preview card; callers use it to check the preview fits beside the sidebar. */
+export const FOLDER_PEEK_WIDTH = 280;
 
 interface FolderPeekProps {
   folder: PinnedFolder;
@@ -17,8 +18,6 @@ interface FolderPeekProps {
   tabs: Map<number, LiveTab>;
   onOpenPin: (pinId: string) => void;
   onShowFolder: (folder: PinnedFolder, top: number) => void;
-  onPointerEnter: () => void;
-  onPointerLeave: () => void;
   onClose: () => void;
   closing?: boolean;
 }
@@ -49,8 +48,6 @@ export function FolderPeek({
   tabs,
   onOpenPin,
   onShowFolder,
-  onPointerEnter,
-  onPointerLeave,
   onClose,
   closing = false,
 }: FolderPeekProps) {
@@ -63,7 +60,15 @@ export function FolderPeek({
   useEffect(() => {
     setQuery('');
     setActiveIndex(0);
-    const focusTimer = window.setTimeout(() => searchRef.current?.focus(), 140);
+    // Take focus for type-to-filter, unless the user is typing somewhere else in the sidebar.
+    const focusTimer = window.setTimeout(() => {
+      const active = document.activeElement;
+      const typingElsewhere =
+        active instanceof HTMLElement &&
+        !active.closest('[data-folder-peek]') &&
+        (active.isContentEditable || active.matches('input, textarea, select'));
+      if (!typingElsewhere) searchRef.current?.focus();
+    }, 140);
     return () => window.clearTimeout(focusTimer);
   }, [folder.id]);
 
@@ -115,7 +120,6 @@ export function FolderPeek({
 
   const top = Math.min(Math.max(8, anchorTop - 10), Math.max(8, window.innerHeight - 160));
   const maxHeight = Math.max(160, window.innerHeight - top - 12);
-  const panelLeft = left;
 
   const activateItem = (node: PinnedNode, rowTop?: number) => {
     if (node.kind === 'folder') {
@@ -128,12 +132,9 @@ export function FolderPeek({
   return createPortal(
     <div
       data-folder-peek=""
-      onPointerEnter={onPointerEnter}
-      onPointerLeave={onPointerLeave}
       className="fixed z-40"
-      style={{ top, left: panelLeft - 28, width: PANEL_WIDTH + 28, maxHeight }}
+      style={{ top, left, width: FOLDER_PEEK_WIDTH, maxHeight }}
     >
-      <div aria-hidden="true" className="absolute inset-y-0 left-0 w-7" />
       <div
         role="dialog"
         aria-label={folder.title}
@@ -156,9 +157,9 @@ export function FolderPeek({
           }
         }}
         data-closing={closing ? 'true' : 'false'}
-        className="arcline-folder-peek ml-7 flex max-h-full flex-col overflow-hidden rounded-[14px]"
+        className="arcline-folder-peek flex max-h-full flex-col overflow-hidden rounded-[14px]"
         style={{
-          width: PANEL_WIDTH,
+          width: FOLDER_PEEK_WIDTH,
           maxHeight,
           border: '0.5px solid var(--rule)',
           boxShadow: '0 18px 48px rgb(0 0 0 / 0.28), var(--gloss)',

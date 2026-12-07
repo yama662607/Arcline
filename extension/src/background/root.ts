@@ -25,7 +25,21 @@ async function verifySavedRoot(ids: RootIds): Promise<boolean> {
   }
 }
 
-export async function ensureRoot(): Promise<RootIds> {
+let ensuring: Promise<RootIds> | null = null;
+
+/**
+ * Finds or creates the Arcline folder, its Favorites and a first Space. Concurrent callers on a
+ * fresh profile (onInstalled, shortcut sync, the first sidebar snapshot) share one run; separate
+ * runs would each see an empty tree and create their own root and "Main" Space.
+ */
+export function ensureRoot(): Promise<RootIds> {
+  ensuring ??= findOrCreateRoot().finally(() => {
+    ensuring = null;
+  });
+  return ensuring;
+}
+
+async function findOrCreateRoot(): Promise<RootIds> {
   const saved = await storage.getRootIds();
   if (saved && (await verifySavedRoot(saved))) {
     return saved;

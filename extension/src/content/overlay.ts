@@ -497,20 +497,17 @@ import type { Settings } from '../core/types';
     applyZoomCompensation();
   }
 
-  function postHostMetrics(): void {
+  function postToSidebar(message: { type: string; sidebarWidth?: number }): void {
     if (!iframeLoaded || !iframeEl?.contentWindow || !EXT_ORIGIN) return;
     try {
-      iframeEl.contentWindow.postMessage(
-        {
-          type: 'arcline:host-metrics',
-          sidebarWidth: settings.overlayWidthPx,
-          stageExpanded,
-        },
-        EXT_ORIGIN,
-      );
+      iframeEl.contentWindow.postMessage(message, EXT_ORIGIN);
     } catch {
       // Ignore cross-origin timing races before iframe finishes navigating
     }
+  }
+
+  function postHostMetrics(): void {
+    postToSidebar({ type: 'arcline:host-metrics', sidebarWidth: settings.overlayWidthPx });
   }
 
   function applyDimensions(): void {
@@ -633,6 +630,9 @@ import type { Settings } from '../core/types';
     panel.addEventListener('pointerenter', () => machine.handlePointerEnterPanel());
     panel.addEventListener('mouseenter', () => machine.handlePointerEnterPanel());
     panel.addEventListener('pointerleave', (e) => {
+      // The extension iframe is out-of-process and gets no pointerout when the pointer moves onto the
+      // page, so tell it here: hover state inside it (folder previews) must not outlive the pointer.
+      if (e.relatedTarget !== iframeEl) postToSidebar({ type: 'arcline:host-pointer-outside' });
       if (stageExpanded || Date.now() < forceOpenGraceUntil) return;
       // Ignore synthetic leave when cursor enters the child cross-origin extension iframe (OOPIF)
       // or rests in the 8px left gutter between screen edge and floating panel.

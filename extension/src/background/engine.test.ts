@@ -3,7 +3,7 @@ import { deriveState } from '../core/derive';
 import { NO_GROUP } from '../core/snapshot';
 import type { BookmarkNode, TabGroupColor, TabGroupInfo, TabInfo } from '../core/types';
 import { Engine } from './engine';
-import { loadRoot } from './root';
+import { ensureRoot, loadRoot } from './root';
 import { storage } from './storage';
 
 /**
@@ -277,6 +277,17 @@ describe('Engine integration', () => {
   beforeEach(() => {
     harness = installChromeHarness();
     engine = new Engine();
+  });
+
+  it('creates one Arcline root and one default Space when first-run callers race', async () => {
+    const results = await Promise.all([ensureRoot(), ensureRoot(), loadRoot()]);
+    const { root, ids } = await loadRoot();
+    expect(new Set(results.map((r) => ('ids' in r ? r.ids.rootId : r.rootId)))).toEqual(
+      new Set([ids.rootId]),
+    );
+    expect(root.children?.filter((child) => child.title === 'Main')).toHaveLength(1);
+    const other = await chrome.bookmarks.getChildren('2');
+    expect(other.filter((child) => child.title === 'Arcline')).toHaveLength(1);
   });
 
   it('creates Spaces, switches without forcing tabs on empty Spaces, and persists folders/pins', async () => {

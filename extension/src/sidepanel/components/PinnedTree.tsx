@@ -136,8 +136,12 @@ interface PinnedTreeProps {
   onFolderContextMenu: (e: React.MouseEvent, folder: PinnedFolder) => void;
   /** Left edge of the preview, in viewport pixels. Overlay mode places it beside the sidebar. */
   flyoutLeft: number;
+  /** Where the sidebar shell's top sits when the preview is visible (the overlay stage inset). */
+  flyoutTop: number;
   onPeekActive?: (active: boolean) => void;
   peekDisabled?: boolean;
+  /** Whether a preview beside the sidebar would be fully visible right now. */
+  peekFits?: () => boolean;
 }
 
 type DropZone = 'before' | 'inside' | 'after';
@@ -171,16 +175,20 @@ export function PinnedTree({
   onPinContextMenu,
   onFolderContextMenu,
   flyoutLeft,
+  flyoutTop,
   onPeekActive,
   peekDisabled = false,
+  peekFits,
 }: PinnedTreeProps) {
   const t = useT();
   const [sectionDragOver, setSectionDragOver] = useState(false);
-  const { peek, peekFolder, hoverApi, showPeek, leavePeek, holdPeek, closePeek } = useFolderPeek(
+  const { peek, peekFolder, hoverApi, showPeek, closePeek } = useFolderPeek({
     nodes,
     onPeekActive,
-    peekDisabled,
-  );
+    disabled: peekDisabled,
+    originTop: flyoutTop,
+    canOpen: peekFits,
+  });
 
   return (
     <FolderHoverContext.Provider value={hoverApi}>
@@ -340,8 +348,6 @@ export function PinnedTree({
             onOpenPin(pinId);
           }}
           onShowFolder={showPeek}
-          onPointerEnter={holdPeek}
-          onPointerLeave={leavePeek}
           onClose={closePeek}
           closing={peek.closing}
         />
@@ -485,20 +491,10 @@ function PinnedNodeRow({
       >
         <div
           className={`group flex h-[36px] items-center gap-3 rounded-[10px] pr-2.5 text-[13.5px] transition-[background-color,outline-color] duration-100 hover:bg-[var(--hover)] ${dropClass}`}
-          data-folder-row=""
+          data-folder-row={isOpen || isRenaming || draggingSelf ? undefined : node.id}
           style={{
             paddingLeft,
             backgroundColor: folderHover?.peekId === node.id ? 'var(--hover)' : undefined,
-          }}
-          onPointerEnter={(event) => {
-            if (event.pointerType !== 'mouse' || isRenaming || draggingSelf) return;
-            folderHover?.show(node, event.currentTarget.getBoundingClientRect().top);
-          }}
-          onPointerLeave={(event) => {
-            const next = event.relatedTarget;
-            if (!(next instanceof Node)) return;
-            if (next instanceof Element && next.closest('[data-folder-peek]')) return;
-            folderHover?.leave();
           }}
         >
           {isRenaming ? (
@@ -511,7 +507,10 @@ function PinnedNodeRow({
             <button
               type="button"
               aria-expanded={isOpen}
-              onClick={() => onToggleFolder(node.id)}
+              onClick={() => {
+                folderHover?.close();
+                onToggleFolder(node.id);
+              }}
               onContextMenu={(e) => {
                 e.preventDefault();
                 e.stopPropagation();
