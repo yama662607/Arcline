@@ -1,10 +1,10 @@
 # Arcline — Mac Studio 引き継ぎドキュメント
 
 **作成日**: 2026-11-24  
-**状態更新**: 2026-12-03（拡張 manifest と GitHub Release は **1.0.3**。ストアで審査を通ったパッケージは **1.0.2**。タグ `1.0.0` と `1.0.2` は動かしていない）  
+**状態更新**: 2026-12-07（拡張 manifest と GitHub Release は **1.0.4**。ストアで審査を通ったパッケージは **1.0.2**。タグ `1.0.0` と `1.0.2` は動かしていない）  
 **ブランチ**: `main`（`origin/main` へ push 済み。今後の新機能開発は `main` から都度ブランチを切って実施）  
 **リポジトリ**: `https://github.com/yama662607/Arcline`（公開済み）  
-**バージョン表記ポリシー**: `v2` 表記は入れない。拡張の版は manifest の **1.0.3**。CLI パッケージとポータブル書き出し形式（`format: "arcline"`, `version: "1.0.0"`）は **1.0.0** のまま別管理する。
+**バージョン表記ポリシー**: `v2` 表記は入れない。拡張の版は manifest の **1.0.4**。CLI パッケージとポータブル書き出し形式（`format: "arcline"`, `version: "1.0.0"`）は **1.0.0** のまま別管理する。
 **対象ブラウザ**: **Brave Browser**（ネイティブタブ完全 0px 非表示対応）＋ Chrome / Chromium 互換
 
 ---
@@ -18,7 +18,7 @@ Arc Browser の唯一無二のサイドバー体験を、**超軽量・低メモ
 3. **一時タブ（Today）＋自動アーカイブ**: ネイティブ Tab Groups で Space 分離＋MV3 `chrome.alarms` による自動アーカイブ＆検索復元。
 4. **左端ホバー自動表示（オートハイド）＋ネイティブ Side Panel ハイブリッド**:
    - 通常は完全非表示（0px）。
-   - `http(s)://` ページでは Vanilla JS（**1.0.3 の `dist/overlay.js` は 37.33 kB、gzip 10.54 kB。React ゼロ、ES import ゼロの IIFE**）が左端ホバーを検知し、初回ホバー時のみ拡張オリジン `iframe`（`sidepanel.html?mode=overlay`）を遅延ロードしてすりガラス表示（`backdrop-filter: blur(28px)`）。バックグラウンドタブは 400ms 後に自動アンロードして RAM を解放。
+   - `http(s)://` ページでは Vanilla JS（**1.0.4 の `dist/overlay.js` は 37.53 kB、gzip 10.60 kB。React ゼロ、ES import ゼロの IIFE**）が左端ホバーを検知し、初回ホバー時のみ拡張オリジン `iframe`（`sidepanel.html?mode=overlay`）を遅延ロードしてすりガラス表示（`backdrop-filter: blur(28px)`）。バックグラウンドタブは 400ms 後に自動アンロードして RAM を解放。
    - `chrome://`・`brave://`・New Tab ページではネイティブ `chrome.sidePanel` へフォールバック。
 5. **本物の Arc 実画面忠実 UI ＆ パワーアップ版 Space テーマスタジオ**:
    - マットチャコール（`Main`）＋低彩度スモーキーグラデーション＋プロシージャル SVG `feTurbulence` フィルム粒子ノイズ。
@@ -84,10 +84,10 @@ Arcline/
 ├── .github/workflows/ci.yml                  # CI (Biome + tsc + Vitest + Chromium check-extension + E2E)
 └── extension/
     ├── public/
-    │   ├── manifest.json                     # MV3 (version 1.0.3; sidePanel, tabs, tabGroups, bookmarks, storage, alarms, favicon, history, nativeMessaging)
+    │   ├── manifest.json                     # MV3 (version 1.0.4; sidePanel, tabs, tabGroups, bookmarks, storage, alarms, favicon, history, nativeMessaging)
     │   └── icons/icon-{16,32,48,128}.png     # 生成アイコン（左サイドバー rail + arc デザイン）
     ├── vite.config.ts                        # Side Panel + Service Worker (ES module)
-    ├── vite.overlay.config.ts                # overlay.js 専用 IIFE ビルド（ES import ゼロ、1.0.3 の dist は gzip 10.54 kB）
+    ├── vite.overlay.config.ts                # overlay.js 専用 IIFE ビルド（ES import ゼロ、1.0.4 の dist は gzip 10.60 kB）
     ├── scripts/
     │   ├── check-extension.mjs               # chrome.developerPrivate 0エラー診断 + ライブ reload 2回
     │   └── visual-arc-compare.mjs            # 本物 StorableSidebar.json 自動インポート＆2x Retina 比較撮影
@@ -180,7 +180,7 @@ Arcline/
    - 2026-11-29 に Chrome Web Store へ `release/arcline-1.0.2-cws.zip` を提出し、審査は通過した。
    - 審査に出した画像は overlay、command bar、settings、theme studio、tools の 5 枚。gradient と context menu は用意したが提出していない。
    - その後の `CHROMEWEBSTORE.md` は、hero を先頭にした別の 5 枚と 440×280 のプロモ枠を用意している。画像は git に無く、ダッシュボードへの再アップロードはまだである。
-   - 2026-12-03 に GitHub Release **1.0.3** を切った。中身は当時の `main`。ストアへの再アップロードはまだ。タグ `1.0.2` と、その Release に付いた 2026-11-28 の zip はそのまま。続きは [HANDOFF_2026-12-01.md](HANDOFF_2026-12-01.md)。
+   - 2026-12-03 に GitHub Release **1.0.3** を切った。2026-12-07 に、フォルダプレビューの修正を入れた **1.0.4** を GitHub Release に出した。ストアへのアップロードは 1.0.4 から行う（1.0.3 は出さない）。タグ `1.0.2` と、その Release に付いた 2026-11-28 の zip はそのまま。続きは [HANDOFF_2026-12-01.md](HANDOFF_2026-12-01.md)。
 
 ---
 

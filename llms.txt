@@ -1,6 +1,6 @@
 # Arcline
 
-> Arcline (extension 1.0.3, CLI package 1.0.0) is a local-only, zero-telemetry Chrome and Brave MV3 extension that brings Arc Browser's auto-hide sidebar, unified Command Bar New Tab, zero-dependency CLI, Agent Skill, and Raycast global launcher to Chromium browsers. The Chrome Web Store package that passed review is still 1.0.2.
+> Arcline (extension 1.0.4, CLI package 1.0.0) is a local-only, zero-telemetry Chrome and Brave MV3 extension that brings Arc Browser's auto-hide sidebar, unified Command Bar New Tab, zero-dependency CLI, Agent Skill, and Raycast global launcher to Chromium browsers. The Chrome Web Store package that passed review is still 1.0.2.
 
 ## Documentation
 

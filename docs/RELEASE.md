@@ -20,7 +20,7 @@ just package          # Validates manifest/icons/IIFE and builds release/arcline
 
 The steps below are how the approved `1.0.2` upload was made. Step 4 used the listing text from that day. Today's [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) is the prepared follow-up, not a second copy of the approved listing.
 
-1. Run `just package` to generate the clean submission archive at `release/arcline-<manifest.version>-cws.zip` (the manifest is `1.0.3`, so the file is `release/arcline-1.0.3-cws.zip`).
+1. Run `just package` to generate the clean submission archive at `release/arcline-<manifest.version>-cws.zip` (the manifest is `1.0.4`, so the file is `release/arcline-1.0.4-cws.zip`).
    - `extension/scripts/package-cws.mjs` verifies that `manifest_version` is `3`, `description` is `<= 132` characters, all icon sizes exist, `overlay.js` is a pure IIFE with zero ES `import`/`export` statements, and no sourcemaps or dev files are included.
 2. Open the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
 3. Upload `release/arcline-1.0.2-cws.zip`.
@@ -29,11 +29,13 @@ The steps below are how the approved `1.0.2` upload was made. Step 4 used the li
 
 ## 3. GitHub Release
 
-GitHub tag `1.0.0` is `2cab6d5`. Tag `1.0.2` is `ec7c868`. Tag `1.0.3` is the current source release. `1.0.1` was not tagged or uploaded. Do not move the `1.0.0` or `1.0.2` tags.
+GitHub tag `1.0.0` is `2cab6d5`. Tag `1.0.2` is `ec7c868`. Tag `1.0.3` is `c969373`. Tag `1.0.4` is the current source release. `1.0.1` was not tagged or uploaded. Do not move the `1.0.0`, `1.0.2`, or `1.0.3` tags.
 
 The `1.0.2` asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 bytes, sha256 `9a8b9e2e231ce808b46f6043d84efb8b7a0e09bda0df35d6df25149c2ead16c5`). That zip is older than the store submission: it does not include the context-menu fix. The Chrome Web Store review approved a later local zip from 2026-11-29. The live store listing is still that 1.0.2 package.
 
-`1.0.3` is the GitHub Release of current `main` (2026-12-03). The asset is `arcline-1.0.3-cws.zip` (271713 bytes, sha256 `bbbe0cd4a8d0a31a3a177bd0ca8df1d64dec037c135fb3cab4d9280f9ffd1fc2`). `overlay.js` in that build is 37.33 kB, gzip 10.54 kB. It is not uploaded to the Chrome Web Store. Upload that zip from the Developer Dashboard when the listing should move forward. The prepared listing text is [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md).
+`1.0.3` is the GitHub Release of `main` on 2026-12-03. The asset is `arcline-1.0.3-cws.zip` (271713 bytes, sha256 `bbbe0cd4a8d0a31a3a177bd0ca8df1d64dec037c135fb3cab4d9280f9ffd1fc2`). `overlay.js` in that build is 37.33 kB, gzip 10.54 kB. It was never uploaded to the Chrome Web Store, and it will not be: its folder preview flickers and closes late.
+
+`1.0.4` is the GitHub Release of `main` on 2026-12-07, with the folder preview fixes. The asset is `arcline-1.0.4-cws.zip` (272563 bytes, sha256 `83034e1b4ee81d5765b4556783b725a940520e2a6b052d39b783609e79154618`). `overlay.js` in that build is 37.53 kB, gzip 10.60 kB. Upload that zip from the Developer Dashboard to move the store listing from 1.0.2. The prepared listing text is [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md).
 
 The steps below are how `1.0.2` was published. Do not run them again for the same tag.
 
