@@ -212,9 +212,34 @@ export function App() {
   }, [isOverlay, overlayLocked]);
 
   // Expand overlay iframe transparently to full viewport when centered modals or overflowing menus open
+  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!isOverlay) return;
+    const track = (e: PointerEvent) => {
+      lastPointerRef.current = { x: e.clientX, y: e.clientY };
+    };
+    window.addEventListener('pointermove', track, { passive: true });
+    return () => window.removeEventListener('pointermove', track);
+  }, [isOverlay]);
   useEffect(() => {
     if (!isOverlay || window.parent === window) return;
-    window.parent.postMessage({ type: 'arcline:overlay-stage', expanded: stageExpanded }, '*');
+    // On collapse, tell the host whether the pointer is off the sidebar: the stage was covering the
+    // page, so only this frame knows where the pointer is.
+    const point = lastPointerRef.current;
+    const shell = shellRef.current?.getBoundingClientRect();
+    const pointerOutside = Boolean(
+      !stageExpanded &&
+        point &&
+        shell &&
+        (point.x < shell.left ||
+          point.x > shell.right ||
+          point.y < shell.top ||
+          point.y > shell.bottom),
+    );
+    window.parent.postMessage(
+      { type: 'arcline:overlay-stage', expanded: stageExpanded, pointerOutside },
+      '*',
+    );
   }, [isOverlay, stageExpanded]);
 
   // Pin the shell to the sidebar frame exactly while the iframe is actually full-viewport. The host
@@ -969,7 +994,12 @@ export function App() {
               flyoutTop={isOverlay ? OVERLAY_STAGE_INSET_PX : 0}
               onPeekActive={setFolderPeekOpen}
               peekDisabled={Boolean(
-                menu || settingsOpen || spaceModal || themeModalSpace || swipe.dragging,
+                menu ||
+                  settingsOpen ||
+                  spaceModal ||
+                  themeModalSpace ||
+                  swipe.dragging ||
+                  isDragging,
               )}
               peekFits={peekFits}
             />

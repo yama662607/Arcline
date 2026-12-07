@@ -497,6 +497,20 @@ import type { Settings } from '../core/types';
     applyZoomCompensation();
   }
 
+  /**
+   * The extension iframe is out-of-process and gets no pointerout when the pointer moves onto the
+   * page, so hover state inside it (folder previews) would outlive the pointer. A pointermove on the
+   * page itself is the proof the pointer is out, sent once until the pointer is back on the panel.
+   * The panel's pointerleave is not enough: after the full-viewport stage shrinks, the page still
+   * holds a stale pointer position and fires no leave when the pointer really goes.
+   */
+  let sidebarToldPointerOutside = false;
+  function tellSidebarPointerOutside(): void {
+    if (sidebarToldPointerOutside) return;
+    sidebarToldPointerOutside = true;
+    postToSidebar({ type: 'arcline:host-pointer-outside' });
+  }
+
   function postToSidebar(message: { type: string; sidebarWidth?: number }): void {
     if (!iframeLoaded || !iframeEl?.contentWindow || !EXT_ORIGIN) return;
     try {
@@ -613,25 +627,30 @@ import type { Settings } from '../core/types';
     cmdBackdropEl = cmdModal;
     switcherEl = switcher;
 
-    edge.addEventListener('pointerenter', (e) => {
+    // The edge only opens the sidebar. Once it is open, page pointermoves keep it open. When the
+    // full-viewport stage shrinks, Chromium fires enter here for the page's last pointer position,
+    // which is stale (often the edge the sidebar was opened from) and would cancel the close.
+    const onEdgeEnter = (e: PointerEvent | MouseEvent) => {
       if (document.hidden || tabHidden || nativeSidePanelOpen || unloadTimer !== undefined) return;
+      if (machine.isOpen) return;
       machine.handlePointerMove(1, e.buttons);
-    });
-    edge.addEventListener('mouseenter', (e) => {
-      if (document.hidden || tabHidden || nativeSidePanelOpen || unloadTimer !== undefined) return;
-      machine.handlePointerMove(1, e.buttons);
-    });
+    };
+    edge.addEventListener('pointerenter', onEdgeEnter);
+    edge.addEventListener('mouseenter', onEdgeEnter);
     edge.addEventListener('click', () => {
       if (!document.hidden && !tabHidden && !nativeSidePanelOpen && settings.edgeHoverEnabled) {
         machine.forceOpen();
       }
     });
 
-    panel.addEventListener('pointerenter', () => machine.handlePointerEnterPanel());
+    panel.addEventListener('pointerenter', () => {
+      sidebarToldPointerOutside = false;
+      machine.handlePointerEnterPanel();
+    });
     panel.addEventListener('mouseenter', () => machine.handlePointerEnterPanel());
     panel.addEventListener('pointerleave', (e) => {
-      // The extension iframe is out-of-process and gets no pointerout when the pointer moves onto the
-      // page, so tell it here: hover state inside it (folder previews) must not outlive the pointer.
+      // May come from a stale pointer position after the stage shrinks, so it does not count as the
+      // one page-move notice below; an extra notice only makes the sidebar wait for a real move.
       if (e.relatedTarget !== iframeEl) postToSidebar({ type: 'arcline:host-pointer-outside' });
       if (stageExpanded || Date.now() < forceOpenGraceUntil) return;
       // Ignore synthetic leave when cursor enters the child cross-origin extension iframe (OOPIF)
@@ -893,6 +912,8 @@ import type { Settings } from '../core/types';
   }
 
   function hidePanel(): void {
+    // The pointer is no longer over the sidebar, wherever the iframe last saw it.
+    tellSidebarPointerOutside();
     setStageExpanded(false);
     panelEl?.classList.remove('open');
     reportOverlayState('closed');
@@ -1309,6 +1330,7 @@ import type { Settings } from '../core/types';
     }
     const unzoomedX = toUnzoomedPx(e.clientX);
     lastKnownPointerX = unzoomedX;
+    if (machine.isOpen && e.target !== hostEl) tellSidebarPointerOutside();
     if (nativeSidePanelOpen) return;
     if (machine.isOpen && Date.now() < forceOpenGraceUntil) return;
     machine.handlePointerMove(unzoomedX, e.buttons);
@@ -1455,6 +1477,7 @@ import type { Settings } from '../core/types';
           type?: string;
           locked?: boolean;
           expanded?: boolean;
+          pointerOutside?: boolean;
           scheme?: 'light' | 'dark';
           backdrop?: string;
         }
@@ -1485,6 +1508,9 @@ import type { Settings } from '../core/types';
       machine.setLocked(Boolean(msg.locked));
     } else if (msg?.type === 'arcline:overlay-stage') {
       setStageExpanded(Boolean(msg.expanded));
+      // While the stage covered the page, the sidebar saw every pointer move. If the pointer rests
+      // off the sidebar as the stage shrinks, no page event will follow until it moves again.
+      if (!msg.expanded && msg.pointerOutside) machine.handlePointerLeavePanel();
     } else if (
       msg?.type === 'arcline:overlay-scheme' &&
       (msg.scheme === 'light' || msg.scheme === 'dark')
@@ -1500,6 +1526,7 @@ import type { Settings } from '../core/types';
         glassBackdropEl.style.background = msg.backdrop;
       }
     } else if (msg?.type === 'arcline:overlay-enter') {
+      sidebarToldPointerOutside = false;
       machine.handlePointerEnterPanel();
     } else if (msg?.type === 'arcline:overlay-leave') {
       if (Date.now() >= forceOpenGraceUntil) {

@@ -151,9 +151,9 @@ test.describe('folder peek inside the webpage overlay', () => {
     const left = Date.now();
     await page.mouse.move(box.x + box.width + 160, box.y + 60, { steps: 6 });
     await expect(frame.locator('[data-folder-peek]')).toHaveCount(0, { timeout: 2000 });
-    console.log('peek closed after', Date.now() - left, 'ms');
-    // With the peek gone, the overlay itself must hide too (pointer is over the page).
-    await page.mouse.move(box.x + box.width + 200, box.y + 80, { steps: 3 });
+    // 140ms grace + 110ms fade by design; allow for event and polling latency.
+    expect(Date.now() - left).toBeLessThan(1000);
+    // With the peek gone, the overlay hides too, even though the pointer rests and sends no more moves.
     await expect
       .poll(() =>
         page.evaluate(() => {
@@ -244,6 +244,68 @@ test.describe('folder peek inside the webpage overlay', () => {
       if (!rowBox || !cardBox) throw new Error('boxes');
       offsets.push(Math.round(cardBox.y - rowBox.y));
     }
-    expect(new Set(offsets).size).toBe(1);
+    // The card starts 10px above its row (FolderPeek's anchorTop - 10).
+    expect(offsets).toEqual([-10, -10, -10]);
+  });
+
+  test('the peek closes when the sidebar list scrolls under it', async ({ arcline }) => {
+    await arcline.worker.evaluate(async (rootId) => {
+      const children = await chrome.bookmarks.getChildren(rootId);
+      const space = children.find((child) => child.title !== 'Favorites' && child.title !== 'TargetSpace');
+      if (!space?.id) throw new Error('default Space missing');
+      for (let i = 0; i < 24; i++) {
+        await chrome.bookmarks.create({
+          parentId: space.id,
+          title: `Filler ${i}`,
+          url: `https://filler-${i}.example/`,
+        });
+      }
+    }, arcline.rootId);
+    const page = await arcline.context.newPage();
+    const frame = await openOverlay(page, arcline.serverUrl);
+    const a = await rowCenter(frame, 'PeekA');
+    await page.mouse.move(a.x, a.y, { steps: 4 });
+    await expect(frame.locator('[data-folder-peek]')).toBeVisible();
+    // Rest on the preview, then let the list scroll by itself (as when it reveals the active tab).
+    const card = frame.locator('[data-folder-peek] [role="dialog"]');
+    await page.waitForTimeout(300);
+    const box = await card.boundingBox();
+    if (!box) throw new Error('peek box missing');
+    await page.mouse.move(box.x + box.width / 2, box.y + 40, { steps: 4 });
+    await page.waitForTimeout(250);
+    await expect(frame.locator('[data-folder-peek]')).toHaveCount(1);
+    await frame.locator('main.arcline-scroll').evaluate((el) => {
+      el.scrollTop = 160;
+    });
+    await expect(frame.locator('[data-folder-peek]')).toHaveCount(0);
+  });
+
+  test('typing a sidebar search with a peek open releases the stage', async ({ arcline }) => {
+    const page = await arcline.context.newPage();
+    const frame = await openOverlay(page, arcline.serverUrl);
+    const a = await rowCenter(frame, 'PeekA');
+    await page.mouse.move(a.x, a.y, { steps: 4 });
+    await expect(frame.locator('[data-folder-peek]')).toBeVisible();
+    await expect.poll(() => frame.evaluate(() => window.innerWidth)).toBeGreaterThan(700);
+    // The pointer stays put: the search results replace the tree, and the peek with it.
+    // Keys go to the peek's search field, which has focus inside the sidebar frame.
+    await frame.locator('[data-folder-peek] input').press('Meta+k');
+    await page.keyboard.type('Loose');
+    await expect(frame.locator('[data-folder-peek]')).toHaveCount(0);
+    await expect.poll(() => frame.evaluate(() => window.innerWidth)).toBeLessThan(700);
+    await page.keyboard.press('Escape');
+    await expect(frame.getByRole('button', { name: 'PeekA', exact: true })).toBeVisible();
+    await page.mouse.move(900, 400, { steps: 3 });
+    await expect
+      .poll(() =>
+        page.evaluate(() =>
+          Boolean(
+            document
+              .getElementById('arcline-overlay-host')
+              ?.shadowRoot?.querySelector('.arcline-panel.open'),
+          ),
+        ),
+      )
+      .toBe(false);
   });
 });

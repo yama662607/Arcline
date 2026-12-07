@@ -67,7 +67,7 @@ export function FolderPeek({
         active instanceof HTMLElement &&
         !active.closest('[data-folder-peek]') &&
         (active.isContentEditable || active.matches('input, textarea, select'));
-      if (!typingElsewhere) searchRef.current?.focus();
+      if (!typingElsewhere) searchRef.current?.focus({ preventScroll: true });
     }, 140);
     return () => window.clearTimeout(focusTimer);
   }, [folder.id]);

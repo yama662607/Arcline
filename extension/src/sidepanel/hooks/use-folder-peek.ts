@@ -120,8 +120,9 @@ export function useFolderPeek({
   }, [commit, schedule]);
 
   const onZone = useCallback(
-    (zone: Zone) => {
+    (target: Zone) => {
       if (disabledRef.current) return;
+      let zone = target;
       const current = peekRef.current;
       const pending = pendingRef.current;
 
@@ -131,6 +132,10 @@ export function useFolderPeek({
         return;
       }
 
+      if (zone.kind === 'folder' && canOpenRef.current && !canOpenRef.current()) {
+        zone = { kind: 'elsewhere' };
+      }
+
       if (zone.kind === 'folder') {
         if (current?.id === zone.id) {
           cancelPending();
@@ -138,18 +143,19 @@ export function useFolderPeek({
           return;
         }
         if (pending && pending.kind !== 'close' && pending.id === zone.id) return;
-        if (canOpenRef.current && !canOpenRef.current()) return;
-        const shell = zone.row.closest('.arcline-shell');
-        const top =
-          zone.row.getBoundingClientRect().top -
-          (shell?.getBoundingClientRect().top ?? 0) +
-          originTopRef.current;
-        const id = zone.id;
+        const { id, row } = zone;
         schedule(
           { kind: current ? 'switch' : 'open', id },
           current ? SWITCH_DELAY_MS : OPEN_DELAY_MS,
           () => {
-            if (!disabledRef.current) commit({ id, top, closing: false });
+            if (disabledRef.current || !row.isConnected) return;
+            // Measured when the preview opens, so a scroll during the delay cannot misplace it.
+            const shell = row.closest('.arcline-shell');
+            const top =
+              row.getBoundingClientRect().top -
+              (shell?.getBoundingClientRect().top ?? 0) +
+              originTopRef.current;
+            commit({ id, top, closing: false });
           },
         );
         return;
@@ -168,26 +174,48 @@ export function useFolderPeek({
   );
 
   useEffect(() => {
+    // After the pointer leaves, Chromium still fires pointerover here for its last position inside
+    // this document whenever the rows under that spot change (a search clears, a tab opens). Those
+    // must not open a preview, so hover counts again only after a real move inside.
+    let away = false;
+    const leave = () => {
+      away = true;
+      onZone({ kind: 'elsewhere' });
+    };
     const onOver = (event: PointerEvent) => {
-      if (event.pointerType !== 'mouse') return;
+      if (event.pointerType !== 'mouse' || away) return;
+      onZone(zoneAt(event.target));
+    };
+    const onMove = (event: PointerEvent) => {
+      if (!away || event.pointerType !== 'mouse' || (!event.movementX && !event.movementY)) return;
+      away = false;
       onZone(zoneAt(event.target));
     };
     // relatedTarget is null when the pointer leaves this document (the browser's Side Panel). The
     // overlay iframe does not get this for moves onto the page; the host relays those instead.
     const onOut = (event: PointerEvent) => {
       if (event.pointerType !== 'mouse' || event.relatedTarget !== null) return;
-      onZone({ kind: 'elsewhere' });
+      leave();
     };
-    const onLeftSidebar = () => onZone({ kind: 'elsewhere' });
+    // The preview is pinned to where its row was; once the list scrolls it would point at another row.
+    const onScroll = (event: Event) => {
+      if (!peekRef.current) return;
+      if (event.target instanceof Element && event.target.closest('[data-folder-peek]')) return;
+      closePeek();
+    };
     document.addEventListener('pointerover', onOver, true);
+    document.addEventListener('pointermove', onMove, true);
     document.addEventListener('pointerout', onOut, true);
-    window.addEventListener(POINTER_LEFT_SIDEBAR_EVENT, onLeftSidebar);
+    document.addEventListener('scroll', onScroll, true);
+    window.addEventListener(POINTER_LEFT_SIDEBAR_EVENT, leave);
     return () => {
       document.removeEventListener('pointerover', onOver, true);
+      document.removeEventListener('pointermove', onMove, true);
       document.removeEventListener('pointerout', onOut, true);
-      window.removeEventListener(POINTER_LEFT_SIDEBAR_EVENT, onLeftSidebar);
+      document.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener(POINTER_LEFT_SIDEBAR_EVENT, leave);
     };
-  }, [onZone]);
+  }, [onZone, closePeek]);
 
   useEffect(() => {
     if (disabled) closePeek();
@@ -196,6 +224,9 @@ export function useFolderPeek({
   useEffect(() => {
     onPeekActive?.(peek !== null);
   }, [peek, onPeekActive]);
+
+  // The tree unmounts while a search query is shown; the open preview goes with it.
+  useEffect(() => () => onPeekActive?.(false), [onPeekActive]);
 
   useEffect(() => {
     if (peek && !findPinnedFolder(nodes, peek.id)) closePeek();
