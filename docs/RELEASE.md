@@ -31,11 +31,11 @@ The steps below are how the approved `1.0.2` upload was made. Step 4 used the li
 
 GitHub tag `1.0.0` is `2cab6d5`. Tag `1.0.2` is `ec7c868`. Tag `1.0.3` is `c969373`. Tag `1.0.4` is the current source release. `1.0.1` was not tagged or uploaded. Do not move the `1.0.0`, `1.0.2`, or `1.0.3` tags.
 
-The `1.0.2` asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 bytes, sha256 `9a8b9e2e231ce808b46f6043d84efb8b7a0e09bda0df35d6df25149c2ead16c5`). That zip is older than the store submission: it does not include the context-menu fix. The Chrome Web Store review approved a later local zip from 2026-11-29. The live store listing is still that 1.0.2 package.
+The `1.0.2` asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 bytes, sha256 `9a8b9e2e231ce808b46f6043d84efb8b7a0e09bda0df35d6df25149c2ead16c5`). That zip is older than the store submission: it does not include the context-menu fix. The Chrome Web Store review approved a later local zip from 2026-11-29. The live store listing is still that 1.0.2 package until the 1.0.4 submission is approved.
 
 `1.0.3` is the GitHub Release of `main` on 2026-12-03. The asset is `arcline-1.0.3-cws.zip` (271713 bytes, sha256 `bbbe0cd4a8d0a31a3a177bd0ca8df1d64dec037c135fb3cab4d9280f9ffd1fc2`). `overlay.js` in that build is 37.33 kB, gzip 10.54 kB. It was never uploaded to the Chrome Web Store, and it will not be: its folder preview flickers and closes late.
 
-`1.0.4` is the GitHub Release of `main` on 2026-12-07, with the folder preview fixes. The asset is `arcline-1.0.4-cws.zip` (272563 bytes, sha256 `83034e1b4ee81d5765b4556783b725a940520e2a6b052d39b783609e79154618`). `overlay.js` in that build is 37.53 kB, gzip 10.60 kB. Upload that zip from the Developer Dashboard to move the store listing from 1.0.2. The prepared listing text is [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md).
+`1.0.4` is the GitHub Release of `main` on 2026-12-07, with the folder preview fixes. The asset is `arcline-1.0.4-cws.zip` (272563 bytes, sha256 `83034e1b4ee81d5765b4556783b725a940520e2a6b052d39b783609e79154618`). `overlay.js` in that build is 37.53 kB, gzip 10.60 kB. That zip was submitted to the Chrome Web Store on 2026-12-08 and is pending review (the live listing stays 1.0.2 until approval). The prepared listing text is [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md).
 
 The steps below are how `1.0.2` was published. Do not run them again for the same tag.
 
