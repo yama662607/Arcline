@@ -1,7 +1,8 @@
 # Chrome Web Store Listing — Arcline
 
 > Last Updated: 2026-12-08  
-> Chrome Web Store: **1.0.4 submitted** on 2026-12-08 with this listing text, the five new screenshots per language, and the small promo tile. **Pending review**, set to publish automatically on approval. Until then the live listing is 1.0.2. 1.0.3 was skipped.  
+> Chrome Web Store: **1.0.4 submitted** on 2026-12-08 with this listing text, the five new screenshots per language, and the small promo tile. It was rejected that day for "excessive keywords" (the list of site-search shortcuts in the Command Bar paragraph), and **resubmitted** the same day without the list. **Pending review**, set to publish automatically on approval. Until then the live listing is 1.0.2. 1.0.3 was skipped.  
+> Submitting: `just cws-prepare`, then `just cws fill` / `just cws submit` (see [docs/RELEASE.md](docs/RELEASE.md)). Do not list keywords or shortcut names in the descriptions.  
 > Source and GitHub Release: **1.0.4** (2026-12-07).
 
 Arcline ships with `_locales/en` and `_locales/ja` inside the extension bundle (`"default_locale": "en"`). Below is the complete store listing copy in **both English and Japanese**, along with permission justifications, data disclosures, and `1280×800` asset inventory.
@@ -25,7 +26,7 @@ Key Features
 Hover the left edge and it slides out at 0px of layout width. `⌃G`, or the dock button at the bottom left, pins it into the browser side panel. Page zoom does not resize it. On `chrome://` and `brave://` pages it uses the browser's own side panel.
 
 2. Command Bar (`⌘T`)
-`⌘T` on any page searches the web (Google, DuckDuckGo, or Brave), open tabs, Favorites, Space pins and folders, history, and archived tabs. Site search shortcuts: `gh`, `yt`, `wiki`, `gpt`, `pplx`, `g`, then Tab.
+`⌘T` on any page searches the web (Google, DuckDuckGo, or Brave), open tabs, Favorites, Space pins and folders, history, and archived tabs. Type a site's short name and press Tab to search inside that site.
 
 3. Space colors
 Each Space can use one to three colors, a harmony (Manual, Analogous, Complementary, Triadic), its own intensity and film grain, and its own light or dark appearance. A two-finger horizontal swipe on the sidebar changes Spaces and does not trigger Back or Forward.
@@ -67,7 +68,7 @@ Arcline は、Chrome と Brave の縦サイドバーです。普段は左端に�
 普段は幅 0px で、左端をホバーすると出てきます。`⌃G` か左下のボタンで、ブラウザのサイドパネルに固定します。ページを拡大してもサイドバーの大きさは変わりません。`chrome://` と `brave://` では、ブラウザ自身のサイドパネルを使います。
 
 2. コマンドバー（`⌘T`）
-どのページでも `⌘T` で開きます。Web 検索（Google、DuckDuckGo、Brave）、開いているタブ、お気に入り、Space のピンとフォルダ、履歴、アーカイブを検索します。`gh`、`yt`、`wiki`、`gpt`、`pplx`、`g` のあとに Tab で、サイト内検索になります。
+どのページでも `⌘T` で開きます。Web 検索（Google、DuckDuckGo、Brave）、開いているタブ、お気に入り、Space のピンとフォルダ、履歴、アーカイブを検索します。サイトの短い名前を入れて Tab を押すと、そのサイトの中を検索できます。
 
 3. Space の色
 Space ごとに、1〜3 色、調和（手動、類似色、補色、トライアド）、鮮やかさ、フィルムの粒子、ライトかダークかを決められます。サイドバーを 2 本指で横にスワイプすると Space が変わります。ページの戻る・進むにはなりません。
@@ -146,7 +147,7 @@ Space ごとに、1〜3 色、調和（手動、類似色、補色、トライ�
 
 | Version | Date | Changes | Status |
 | --- | --- | --- | --- |
-| 1.0.4 | 2026-12-07 | Folder preview fixes: no flicker when it opens or closes, closes soon after the pointer leaves (and the overlay with it), two-finger Space swipe works while it is open, lines up with its row, does not open for an expanded folder or steal focus from a field. First-run setup creates one Arcline root and one Space. | On GitHub Releases. Submitted to the Chrome Web Store on 2026-12-08; pending review. |
+| 1.0.4 | 2026-12-07 | Folder preview fixes: no flicker when it opens or closes, closes soon after the pointer leaves (and the overlay with it), two-finger Space swipe works while it is open, lines up with its row, does not open for an expanded folder or steal focus from a field. First-run setup creates one Arcline root and one Space. | On GitHub Releases. Submitted to the Chrome Web Store on 2026-12-08, rejected for a keyword list, resubmitted without it the same day; pending review. |
 | 1.0.3 | 2026-12-03 | GitHub Release of current main. The overlay survives back-forward cache. Favorites reorder by holding an icon. Folder hover opens a preview to the right. An open pin shows minus, a closed pin shows ×. Chrome surfaces share the search-field rim. Raycast can search live tabs, switch Spaces, and pin the active tab. | On GitHub Releases. Not uploaded; superseded by 1.0.4. |
 | 1.0.2 | 2026-11-29 | Store package. Includes the 1.0.1 work (Command Bar modes, Ctrl+Tab MRU across Service Worker restarts, Ctrl+G, rebuilt Start Guide, in-extension Guide, Native Messaging CLI bridge), a native Side Panel close that slides with Brave, and a context menu that stays on screen so “Move to another Space” remains visible. | Review approved. |
 | 1.0.1 | 2026-11-29 | Prepared, then superseded by 1.0.2 before upload. | Not uploaded. |

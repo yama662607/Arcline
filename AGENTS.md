@@ -14,6 +14,7 @@
 - `just check` / `just fix` — format・lint・typecheck・unit test
 - `just test [args]` / `just build` — Vitest / MV3 本番ビルド
 - `just check-extension` / `just e2e [args]` / `just debug-browser` — 実機検証
+- `just cws-prepare` / `just cws check|fill|submit` — Chrome Web Store の掲載情報をダッシュボードに入力・提出（手順は docs/RELEASE.md）
 
 ## プロジェクト制約
 

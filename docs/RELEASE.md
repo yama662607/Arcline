@@ -14,18 +14,36 @@ just package          # Validates manifest/icons/IIFE and builds release/arcline
 
 ## 2. Chrome Web Store Submission
 
-`1.0.2` was submitted on 2026-11-29 from a local `release/arcline-1.0.2-cws.zip` that includes the context-menu fix built that day. Chrome Web Store review was approved. The images in that approved listing are overlay, command bar, settings, theme studio, and tools.
+The dashboard is filled by `extension/scripts/cws-submit.mjs`. The store blocks extensions (the Playwright extension included) from scripting its pages, so the script drives a dedicated Brave profile at `~/.local/share/arcline/cws-browser-profile` over CDP on port 9333. The first run opens that browser; sign in once to the publisher account and the profile keeps the session.
 
-[CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) now describes a later, prepared listing: hero, overlay, command bar, theme studio, and tools, plus a 440×280 promo tile, with short copy that leads with local-first and no account. Those images are not in git. They have not been re-uploaded in the Developer Dashboard. Use that file when preparing the next upload. It does not describe the listing that review already approved.
+### Submission folder
 
-The steps below are how the approved `1.0.2` upload was made. Step 4 used the listing text from that day. Today's [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) is the prepared follow-up, not a second copy of the approved listing.
+`release/cws-listing/` (gitignored) holds everything the dashboard needs:
 
-1. Run `just package` to generate the clean submission archive at `release/arcline-<manifest.version>-cws.zip` (the manifest is `1.0.4`, so the file is `release/arcline-1.0.4-cws.zip`).
-   - `extension/scripts/package-cws.mjs` verifies that `manifest_version` is `3`, `description` is `<= 132` characters, all icon sizes exist, `overlay.js` is a pure IIFE with zero ES `import`/`export` statements, and no sourcemaps or dev files are included.
-2. Open the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
-3. Upload `release/arcline-1.0.2-cws.zip`.
-4. Copy the store listing text, single-purpose statement, permission justifications, privacy disclosures, and screenshot captions directly from [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md).
-5. Set the Privacy Policy URL to `https://github.com/yama662607/Arcline/blob/main/PRIVACY.md` (or your GitHub Pages equivalent).
+```
+listing.json                 optional: publisherId, itemId, defaultLanguage ("en"), autoPublish (true), package
+en/description.txt           detailed description, plain text (no Markdown)
+en/screenshots/*.png         1-5 images, 1280x800 or 640x400, no alpha, uploaded in file-name order
+ja/description.txt
+ja/screenshots/*.png
+global/screenshots/*.png     optional "all languages" screenshots; default: the en screenshots
+global/promo-small.png       optional 440x280 small promo tile
+global/promo-marquee.png     optional 1400x560 marquee tile
+```
+
+The package is `release/arcline-<manifest version>-cws.zip`. The short description comes from `_locales` inside the package, so it is not in the folder.
+
+`just cws-prepare` writes the folder from [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) (the two detailed descriptions) and the image paths in its assets table. Edit CHROMEWEBSTORE.md and run it again rather than editing the folder by hand, so the doc stays the source.
+
+### Steps
+
+1. `just package` builds the zip. `extension/scripts/package-cws.mjs` checks the manifest, icons, the IIFE `overlay.js`, and that no sourcemaps or dev files are included.
+2. `just cws-prepare` writes and validates the folder. Validation stops on wrong image sizes, alpha channels, more than five screenshots, Markdown marks, and keyword lists such as `gh, yt, wiki, gpt, pplx, g` (1.0.4 was rejected once for exactly that, "Yellow Argon").
+3. `just cws check` reads the dashboard and changes nothing: item status, draft and published versions.
+4. `just cws fill` uploads the package if the draft is older, replaces both descriptions, deletes and re-uploads every screenshot and the promo tiles, and saves the draft. It refuses to run while the item is waiting for review. `--skip-images` and `--skip-package` narrow it.
+5. Look over the draft in the dashboard, then `just cws submit --skip-images` (it runs `fill` again; the package and unchanged text are skipped, and `--skip-images` avoids re-uploading the images you just checked) sends it for review and waits until the status reads 審査待ち. If the dashboard will not submit, the script prints its "送信できない理由" list.
+
+Privacy answers, permission justifications, category, homepage and support URLs are not touched by the script; they stay as set in the dashboard. Their copy is in [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md).
 
 ## 3. GitHub Release
 
@@ -35,7 +53,7 @@ The `1.0.2` asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 byt
 
 `1.0.3` is the GitHub Release of `main` on 2026-12-03. The asset is `arcline-1.0.3-cws.zip` (271713 bytes, sha256 `bbbe0cd4a8d0a31a3a177bd0ca8df1d64dec037c135fb3cab4d9280f9ffd1fc2`). `overlay.js` in that build is 37.33 kB, gzip 10.54 kB. It was never uploaded to the Chrome Web Store, and it will not be: its folder preview flickers and closes late.
 
-`1.0.4` is the GitHub Release of `main` on 2026-12-07, with the folder preview fixes. The asset is `arcline-1.0.4-cws.zip` (272563 bytes, sha256 `83034e1b4ee81d5765b4556783b725a940520e2a6b052d39b783609e79154618`). `overlay.js` in that build is 37.53 kB, gzip 10.60 kB. That zip was submitted to the Chrome Web Store on 2026-12-08 and is pending review (the live listing stays 1.0.2 until approval). The prepared listing text is [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md).
+`1.0.4` is the GitHub Release of `main` on 2026-12-07, with the folder preview fixes. The asset is `arcline-1.0.4-cws.zip` (272563 bytes, sha256 `83034e1b4ee81d5765b4556783b725a940520e2a6b052d39b783609e79154618`). `overlay.js` in that build is 37.53 kB, gzip 10.60 kB. That zip was submitted to the Chrome Web Store on 2026-12-08, rejected the same day for a keyword list in the description (the site-search shortcuts), and resubmitted on 2026-12-08 with that sentence rewritten, using `just cws submit`. It is pending review; the live listing stays 1.0.2 until approval.
 
 The steps below are how `1.0.2` was published. Do not run them again for the same tag.
 
