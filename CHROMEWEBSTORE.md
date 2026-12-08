@@ -1,7 +1,7 @@
 # Chrome Web Store Listing — Arcline
 
 > Last Updated: 2026-12-08  
-> Chrome Web Store: **1.0.4 submitted** on 2026-12-08 with this listing text, the five new screenshots per language, and the small promo tile. It was rejected that day for "excessive keywords" (the list of site-search shortcuts in the Command Bar paragraph), and **resubmitted** the same day without the list. **Pending review**, set to publish automatically on approval. Until then the live listing is 1.0.2. 1.0.3 was skipped.  
+> Chrome Web Store: **1.0.4 submitted** on 2026-12-08 with this listing text, the five new screenshots per language, and the small promo tile. It was rejected that day for "excessive keywords" (the list of site-search shortcuts in the Command Bar paragraph), and **resubmitted** the same day without the list. **Approved and published** on 2026-12-08; the live listing is 1.0.4. 1.0.3 was skipped.  
 > Submitting: `just cws-prepare`, then `just cws fill` / `just cws submit` (see [docs/RELEASE.md](docs/RELEASE.md)). Do not list keywords or shortcut names in the descriptions.  
 > Source and GitHub Release: **1.0.4** (2026-12-07).
 
@@ -147,7 +147,7 @@ Space ごとに、1〜3 色、調和（手動、類似色、補色、トライ�
 
 | Version | Date | Changes | Status |
 | --- | --- | --- | --- |
-| 1.0.4 | 2026-12-07 | Folder preview fixes: no flicker when it opens or closes, closes soon after the pointer leaves (and the overlay with it), two-finger Space swipe works while it is open, lines up with its row, does not open for an expanded folder or steal focus from a field. First-run setup creates one Arcline root and one Space. | On GitHub Releases. Submitted to the Chrome Web Store on 2026-12-08, rejected for a keyword list, resubmitted without it the same day; pending review. |
+| 1.0.4 | 2026-12-07 | Folder preview fixes: no flicker when it opens or closes, closes soon after the pointer leaves (and the overlay with it), two-finger Space swipe works while it is open, lines up with its row, does not open for an expanded folder or steal focus from a field. First-run setup creates one Arcline root and one Space. | On GitHub Releases. Submitted to the Chrome Web Store on 2026-12-08, rejected for a keyword list, resubmitted without it the same day; approved and published 2026-12-08. |
 | 1.0.3 | 2026-12-03 | GitHub Release of current main. The overlay survives back-forward cache. Favorites reorder by holding an icon. Folder hover opens a preview to the right. An open pin shows minus, a closed pin shows ×. Chrome surfaces share the search-field rim. Raycast can search live tabs, switch Spaces, and pin the active tab. | On GitHub Releases. Not uploaded; superseded by 1.0.4. |
 | 1.0.2 | 2026-11-29 | Store package. Includes the 1.0.1 work (Command Bar modes, Ctrl+Tab MRU across Service Worker restarts, Ctrl+G, rebuilt Start Guide, in-extension Guide, Native Messaging CLI bridge), a native Side Panel close that slides with Brave, and a context menu that stays on screen so “Move to another Space” remains visible. | Review approved. |
 | 1.0.1 | 2026-11-29 | Prepared, then superseded by 1.0.2 before upload. | Not uploaded. |
