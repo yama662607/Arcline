@@ -19,3 +19,14 @@ Thank you for your interest in contributing to Arcline!
    ```
 3. Add unit tests under `extension/src/core/tests/` for pure logic and integration tests in `extension/src/background/engine.test.ts` for new engine commands.
 4. Use [Conventional Commits](https://www.conventionalcommits.org/).
+
+## Ways to help without writing code
+
+Arc stops working on December 22, 2026, and many people are moving their Spaces over at once. These help the most right now:
+
+- **Try the Arc import and report what did not come over.** Use the [Arc import problem](https://github.com/yama662607/Arcline/issues/new?template=arc_import.yml) form. Do not attach your `StorableSidebar.json`: it contains your URLs.
+- **Test on Windows, or on another Chromium browser** (Edge, Vivaldi, Opera, Helium). See the issues labelled [help wanted](https://github.com/yama662607/Arcline/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22).
+- **Tell us which Arc feature you miss** in [Discussions](https://github.com/yama662607/Arcline/discussions).
+- **Translate.** The UI is English and Japanese today; the translation issue explains where the strings live.
+
+English and Japanese are both welcome. 日本語での報告・質問も歓迎です。

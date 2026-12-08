@@ -8,9 +8,25 @@
 [![Languages: EN / JA](https://img.shields.io/badge/i18n-English%20%7C%20日本語-10b981?style=flat-square)](README.ja.md)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-[**English**](README.md) · [**日本語**](README.ja.md) · [**Raycast Extension**](integrations/raycast/README.md) · [**CLI**](packages/arcline-cli/README.md) · [**llms.txt**](llms.txt) · [**Privacy**](PRIVACY.md)
+[**Chrome Web Store**](https://chromewebstore.google.com/detail/arcline/jplgpgpmmnenggkbjjiokhpnpajlcgdp) · [**English**](README.md) · [**日本語**](README.ja.md) · [**Raycast Extension**](integrations/raycast/README.md) · [**CLI**](packages/arcline-cli/README.md) · [**llms.txt**](llms.txt) · [**Privacy**](PRIVACY.md)
 
 </div>
+
+---
+
+## Coming from Arc?
+
+Arc stops working on December 22, 2026. Arcline brings your Arc sidebar to Chrome or Brave.
+
+1. Copy your Arc sidebar file somewhere safe now, while Arc still opens:
+   - macOS: `~/Library/Application Support/Arc/StorableSidebar.json`
+   - Windows: `%LOCALAPPDATA%\Packages\TheBrowserCompany.Arc_ttt1ap7aakyb4\LocalCache\Local\Arc\StorableSidebar.json`
+2. Install Arcline from the [Chrome Web Store](https://chromewebstore.google.com/detail/arcline/jplgpgpmmnenggkbjjiokhpnpajlcgdp).
+3. On the welcome screen, choose **Yes, bring my Arc over** and pick the file (you can also do this later in Settings → Arc). Spaces, colors, grain, icons, pins, nested folders, and Top Apps are added as bookmarks under `Other Bookmarks / Arcline`. Your existing bookmarks stay as they are.
+
+Something did not come over, or you miss an Arc feature? Tell us in [Discussions](https://github.com/yama662607/Arcline/discussions) or the [feedback form](https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform).
+
+Arcline is an independent project and is not affiliated with The Browser Company.
 
 ---
 
@@ -40,6 +56,8 @@ With the [Raycast Extension](integrations/raycast/README.md), bind a global shor
 ---
 
 ## Install
+
+**Extension**: install from the [Chrome Web Store](https://chromewebstore.google.com/detail/arcline/jplgpgpmmnenggkbjjiokhpnpajlcgdp) (Chrome and Brave). The steps below are for the optional tools.
 
 ```bash
 # 1. Agent Skill (choose either)
@@ -111,6 +129,8 @@ Arcline does not make network requests. Details are in [PRIVACY.md](PRIVACY.md) 
 
 - **Feedback form (no login required)**: [Submit via Google Form](https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform)
 - **Bug reports & feature requests**: [Open an Issue](https://github.com/yama662607/Arcline/issues/new/choose)
+- **Questions, ideas, and Arc migration stories**: [GitHub Discussions](https://github.com/yama662607/Arcline/discussions)
+- **Want to help?** Testing on Windows or other Chromium browsers and translations need no deep knowledge of the code: see [help wanted](https://github.com/yama662607/Arcline/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) and [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

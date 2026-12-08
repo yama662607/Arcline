@@ -1,0 +1,52 @@
+name: Arc import problem / Arc からの取り込みの問題
+description: Something from your Arc sidebar did not come over, or came over wrong / Arc のサイドバーの一部が移らなかった、または違う形で入った
+title: "[Arc import]: "
+labels: ["bug", "arc-import"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for trying the Arc import. **Please do not attach your `StorableSidebar.json`**: it contains the URLs you have saved. Describe what you see instead; screenshots of the sidebar are fine if they show nothing private.
+        取り込みを試していただきありがとうございます。**`StorableSidebar.json` は添付しないでください**（保存した URL が入っています）。見えている状態を文章で教えてください。個人的な内容が写っていなければスクリーンショットも歓迎です。
+
+  - type: textarea
+    id: missing
+    attributes:
+      label: What did not come over, or came over wrong? / 移らなかったもの・違う形で入ったもの
+      placeholder: e.g., A folder inside a folder in my "Work" Space is missing; Space colors are right but the icon is not.
+    validations:
+      required: true
+
+  - type: textarea
+    id: result
+    attributes:
+      label: What the import screen said / 取り込み画面に出た内容
+      description: The counts or the error message after you picked the file. / ファイルを選んだあとに出た件数やエラー
+    validations:
+      required: false
+
+  - type: input
+    id: sizes
+    attributes:
+      label: Rough size of your Arc sidebar / Arc のサイドバーのおおよその規模
+      placeholder: e.g., 6 Spaces, about 300 pins, folders up to 4 levels deep
+    validations:
+      required: false
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Where Arc ran / Arc を使っていた OS
+      options:
+        - macOS
+        - Windows
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and Arcline version / ブラウザと Arcline のバージョン
+      placeholder: e.g., Chrome 143 on macOS 26, Arcline 1.0.4
+    validations:
+      required: true

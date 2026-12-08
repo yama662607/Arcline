@@ -8,9 +8,25 @@
 [![Languages: EN / JA](https://img.shields.io/badge/i18n-English%20%7C%20日本語-10b981?style=flat-square)](README.md)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat-square)](LICENSE)
 
-[**English**](README.md) · [**日本語**](README.ja.md) · [**Raycast 拡張**](integrations/raycast/README.md#japanese) · [**CLI**](packages/arcline-cli/README.md) · [**llms.txt**](llms.txt) · [**プライバシー**](PRIVACY.md)
+[**Chrome ウェブストア**](https://chromewebstore.google.com/detail/arcline/jplgpgpmmnenggkbjjiokhpnpajlcgdp) · [**English**](README.md) · [**日本語**](README.ja.md) · [**Raycast 拡張**](integrations/raycast/README.md#japanese) · [**CLI**](packages/arcline-cli/README.md) · [**llms.txt**](llms.txt) · [**プライバシー**](PRIVACY.md)
 
 </div>
+
+---
+
+## Arc から移る方へ
+
+Arc は 2026 年 12 月 22 日に使えなくなります。Arcline を使うと、Arc のサイドバーを Chrome や Brave に持ってこられます。
+
+1. Arc が開けるうちに、サイドバーのファイルを別の場所へコピーしておきます。
+   - macOS: `~/Library/Application Support/Arc/StorableSidebar.json`
+   - Windows: `%LOCALAPPDATA%\Packages\TheBrowserCompany.Arc_ttt1ap7aakyb4\LocalCache\Local\Arc\StorableSidebar.json`
+2. [Chrome ウェブストア](https://chromewebstore.google.com/detail/arcline/jplgpgpmmnenggkbjjiokhpnpajlcgdp)から Arcline を入れます。
+3. 最初の画面で「Arc から持ってくる」を選び、そのファイルを選びます（あとから「設定 → Arc」でもできます）。Space、色、粒子、アイコン、ピン、ネストしたフォルダ、Top Apps が「その他のブックマーク / Arcline」に入ります。今あるブックマークはそのままです。
+
+うまく移らなかったものや、Arc にあって困っている機能があれば、[Discussions](https://github.com/yama662607/Arcline/discussions) か[フィードバックフォーム](https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform)で教えてください。
+
+Arcline は個人のプロジェクトで、The Browser Company とは関係ありません。
 
 ---
 
@@ -40,6 +56,8 @@ Chromium の仕様上、拡張機能の既定グローバルショートカッ�
 ---
 
 ## インストール
+
+**拡張機能**: [Chrome ウェブストア](https://chromewebstore.google.com/detail/arcline/jplgpgpmmnenggkbjjiokhpnpajlcgdp)から入れてください（Chrome と Brave）。以下は追加のツールの手順です。
 
 ```bash
 # 1. Agent Skill（どちらか一方）
@@ -111,6 +129,8 @@ Arcline は外部通信を行いません。詳細は [PRIVACY.md](PRIVACY.md) �
 
 - **フィードバックフォーム（ログイン不要）**: [Google フォームから送る](https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform)
 - **バグ報告・機能リクエスト**: [GitHub Issues を開く](https://github.com/yama662607/Arcline/issues/new/choose)
+- **質問・アイデア・Arc からの移行の報告**: [GitHub Discussions](https://github.com/yama662607/Arcline/discussions)
+- **手伝ってくださる方へ**: Windows や他の Chromium ブラウザでの動作確認、翻訳は、コードに詳しくなくてもできます。[help wanted](https://github.com/yama662607/Arcline/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) と [CONTRIBUTING.md](CONTRIBUTING.md) を見てください。
 
 ## ライセンス
 
