@@ -10,6 +10,10 @@
 //   node scripts/real-keys/run.mjs --only page-hold,internal-tap --no-build --keep
 //   node scripts/real-keys/run.mjs --only internal-tap --repeat 5   intermittent failures show up
 //   node scripts/real-keys/run.mjs --tabs horizontal   (default: vertical-right; also vertical-left)
+//   node scripts/real-keys/run.mjs --hotkey tab        the switcher on ⌃Tab instead of its default ⌃Q
+//   node scripts/real-keys/run.mjs --input-source com.apple.keylayout.US
+//        type with this input source selected (restored afterwards); a Japanese input method can
+//        take ⌃+letter before the browser sees it, so run both ways
 //
 // It takes over the keyboard for about a minute: the test browser comes to the front, and keys
 // stop (exit 3) if another app is brought forward. macOS only; needs Brave and permission for the
@@ -39,6 +43,15 @@ const BRAVE =
 const PORT = Number(option('--port') ?? 9455);
 const only = option('--only')?.split(',');
 const repeat = Math.max(1, Number(option('--repeat') ?? 1));
+// The Tab Switcher hotkey: its default ⌃Q, or ⌃Tab (bound through the shortcuts page's API).
+const hotkey = option('--hotkey') ?? 'q';
+if (hotkey !== 'q' && hotkey !== 'tab') {
+  console.error('--hotkey is q or tab');
+  process.exit(2);
+}
+const HOT = hotkey;
+// Back one card: ⇧ with the hotkey (with ⌃Q the page sees ⇧Q; with ⌃Tab it is the back command).
+const BACK = ['shift-down', HOT, 'shift-up'];
 const outDir = join(here, 'out', new Date().toISOString().replace(/[:.]/g, '-'));
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -53,11 +66,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // For screenshots: ⌃ stays down until well after the capture (taken `screenshotAt` + 400 ms after
 // the keys start, and screencapture itself takes ~0.2 s), so the picture is always of the hold.
-const HOLD2 = ['ctrl-down', 'tab', 'wait:400', 'tab', 'wait:1400', 'ctrl-up'];
+const HOLD2 = ['ctrl-down', HOT, 'wait:400', HOT, 'wait:1400', 'ctrl-up'];
 const scenarios = [
   {
     name: 'page-hold',
-    what: 'Web page: hold ⌃, Tab twice, release → second most recent tab',
+    what: 'Web page: hold the hotkey, press it again, release → second most recent tab',
     mru: 'ABCD',
     keys: HOLD2,
     expect: 'B',
@@ -67,28 +80,28 @@ const scenarios = [
   },
   {
     name: 'page-tap',
-    what: 'Web page: quick ⌃Tab → previous tab, nothing shown',
+    what: 'Web page: quick tap of the hotkey → previous tab, nothing shown',
     mru: 'ABCD',
-    keys: ['ctrl-down', 'tab', 'ctrl-up'],
+    keys: ['ctrl-down', HOT, 'ctrl-up'],
     expect: 'C',
     surface: 'none',
     session: { surface: 'frame', outcome: 'switch', reason: 'outcome' },
   },
   {
     name: 'page-fast',
-    what: 'Web page: three fast Tabs in one hold → fourth tab',
+    what: 'Web page: three fast presses in one hold → fourth tab',
     mru: 'ABCD',
-    keys: ['ctrl-down', 'tab', 'tab', 'tab', 'ctrl-up'],
+    keys: ['ctrl-down', HOT, HOT, HOT, 'ctrl-up'],
     expect: 'A',
     surface: 'frame',
     session: { surface: 'frame', outcome: 'switch', reason: 'outcome' },
   },
   {
     name: 'page-back',
-    what: 'Web page: ⌃⇧Tab twice → second least recent tab',
+    what: 'Web page: hotkey twice, then ⇧ + hotkey → back one card',
     mru: 'ABCD',
-    keys: ['ctrl-down', 'shift-down', 'tab', 'wait:400', 'tab', 'wait:400', 'shift-up', 'ctrl-up'],
-    expect: 'B',
+    keys: ['ctrl-down', HOT, 'wait:400', HOT, 'wait:300', ...BACK, 'wait:400', 'ctrl-up'],
+    expect: 'C',
     surface: 'frame',
     session: { surface: 'frame', outcome: 'switch', reason: 'outcome', connected: true },
   },
@@ -97,14 +110,14 @@ const scenarios = [
     what: 'Web page: Esc closes without switching, and the focused field keeps focus',
     mru: 'ABCD',
     focusProbe: true,
-    keys: ['ctrl-down', 'tab', 'wait:400', 'esc', 'wait:200', 'ctrl-up'],
+    keys: ['ctrl-down', HOT, 'wait:400', 'esc', 'wait:200', 'ctrl-up'],
     expect: 'D',
     surface: 'frame',
     session: { surface: 'frame', outcome: 'cancel', reason: 'outcome', connected: true },
   },
   {
     name: 'internal-hold',
-    what: 'brave://settings: hold ⌃, Tab twice, release → centered window, second most recent tab',
+    what: 'brave://settings: hotkey twice, release → centered window, second most recent tab',
     mru: 'ABCD',
     internal: true,
     keys: HOLD2,
@@ -115,24 +128,65 @@ const scenarios = [
   },
   {
     name: 'internal-tap',
-    what: 'brave://settings: ⌃Tab released after 40 ms → previous tab',
+    what: 'brave://settings: hotkey released after 40 ms → previous tab',
     mru: 'ABCD',
     internal: true,
     // The switcher window has focus ~25 ms after the hotkey but its view loads later; a release in
     // between must still count (public/tab-switcher-early.js). 40 ms is faster than a person taps.
-    keys: ['ctrl-down', 'wait:30', 'tab', 'wait:40', 'ctrl-up'],
+    keys: ['ctrl-down', 'wait:30', HOT, 'wait:40', 'ctrl-up'],
     expect: 'D',
     surface: 'window',
     session: { surface: 'window', outcome: 'switch', reason: 'outcome', connected: true },
   },
   {
     name: 'omnibox-hold',
-    what: 'Typing in the address bar: hold ⌃, Tab, release → centered window, previous tab',
+    what: 'Typing in the address bar: hold the hotkey, release → centered window, previous tab',
     mru: 'ABCD',
-    keys: ['cmd-l', 'wait:300', 'ctrl-down', 'tab', 'wait:600', 'ctrl-up'],
+    keys: ['cmd-l', 'wait:300', 'ctrl-down', HOT, 'wait:600', 'ctrl-up'],
     expect: 'C',
     surface: 'window',
     session: { surface: 'window', outcome: 'switch', reason: 'outcome', connected: true },
+  },
+  {
+    name: 'letters-back',
+    what: 'Web page: hotkey three times, then ⌃E and ⌃B each move back one card',
+    mru: 'ABCD',
+    keys: ['ctrl-down', HOT, 'wait:300', HOT, 'wait:300', HOT, 'wait:300', 'e', 'wait:300', 'b', 'wait:400', 'ctrl-up'],
+    expect: 'C',
+    surface: 'frame',
+    session: { surface: 'frame', outcome: 'switch', reason: 'outcome', connected: true },
+  },
+  {
+    name: 'space-rows',
+    what: 'Spaces: ⌃P ⌃P ⌃N ⌃P ends on the Work row, ⌃F one right, release → that tab and its Space',
+    // G is in Play, E and F in Work (see setUp); Play and Work are the last two rows.
+    mru: 'EFG',
+    keys: [
+      'ctrl-down', HOT, 'wait:300', 'p', 'wait:300', 'p', 'wait:300', 'n', 'wait:300', 'p', 'wait:300', 'f',
+      'wait:2000', 'ctrl-up',
+    ],
+    expect: 'E',
+    surface: 'frame',
+    session: { surface: 'frame', outcome: 'switch', reason: 'outcome', connected: true },
+    screenshotAt: 2500,
+    check: async (ctx) => {
+      const space = await activeSpaceTitle(ctx);
+      return space === 'Work' ? [] : [`the sidebar is on Space ${space}, expected Work`];
+    },
+  },
+  {
+    name: 'space-arrows',
+    what: 'Spaces: ⌃P wraps up to the last row, ↓ wraps back to the recent row, → one right',
+    // Recent row: G (in front), F, E, … ↓ lands on F (the most recent card not in front), → on E.
+    mru: 'EFG',
+    keys: ['ctrl-down', HOT, 'wait:300', 'p', 'wait:300', 'down', 'wait:300', 'right', 'wait:400', 'ctrl-up'],
+    expect: 'E',
+    surface: 'frame',
+    session: { surface: 'frame', outcome: 'switch', reason: 'outcome', connected: true },
+    check: async (ctx) => {
+      const space = await activeSpaceTitle(ctx);
+      return space === 'Work' ? [] : [`the sidebar is on Space ${space}, expected Work`];
+    },
   },
   {
     name: 'sidebar-toggle',
@@ -149,7 +203,7 @@ const scenarios = [
   },
   {
     name: 'pin-toggle',
-    what: '⌃⇧D (Pin/Unpin Tab) pins the page into the Space, and again unpins it',
+    what: 'Pin/Unpin Tab (bound to ⌃⇧D here; no default key) pins the page, and again unpins it',
     mru: 'ABCD',
     keys: ['ctrl-down', 'shift-down', 'd', 'shift-up', 'ctrl-up', 'wait:900'],
     expect: 'D',
@@ -172,6 +226,15 @@ async function sidePanelOpen(ctx) {
   return (await worker(ctx)).evaluate(
     async () => (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length > 0,
   );
+}
+
+async function activeSpaceTitle(ctx) {
+  return (await worker(ctx)).evaluate(async () => {
+    const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
+    const res = await chrome.storage.session.get('arcline:activeSpaces');
+    const id = res['arcline:activeSpaces']?.[win.id];
+    return id ? (await chrome.bookmarks.get(id))[0]?.title : undefined;
+  });
 }
 
 async function pinnedCount(ctx, name) {
@@ -213,7 +276,37 @@ if (!flag('--no-build')) execFileSync('pnpm', ['--dir', 'extension', 'build'], {
 const dist = join(root, 'extension/dist');
 if (!existsSync(join(dist, 'manifest.json'))) fail('extension/dist is missing; run without --no-build.');
 
-// Local pages A–D, each with a text field for the focus check.
+// The input source keys are typed with. A Japanese input method may take ⌃+letter itself.
+const inputSourceBin = join(here, '.bin/input-source');
+const inputSourceSrc = join(here, 'input-source.swift');
+if (!existsSync(inputSourceBin) || statSync(inputSourceBin).mtimeMs < statSync(inputSourceSrc).mtimeMs) {
+  execFileSync('swiftc', ['-O', inputSourceSrc, '-o', inputSourceBin], { stdio: 'inherit' });
+}
+const inputSource = (id) =>
+  execFileSync(inputSourceBin, id ? [id] : [], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const originalInputSource = inputSource();
+const wantedInputSource = option('--input-source');
+if (wantedInputSource) {
+  try {
+    inputSource(wantedInputSource);
+  } catch {
+    fail(`no enabled input source ${wantedInputSource} (System Settings › Keyboard › Input Sources)`);
+  }
+}
+const restoreInputSource = () => {
+  if (wantedInputSource) inputSource(originalInputSource);
+};
+process.on('exit', restoreInputSource);
+
+// A browser still listening on the port (left by a run that crashed) would be driven instead of
+// the one launched below, and every scenario would fail for no visible reason.
+const portTaken = await new Promise((r) => {
+  const probe = createServer().once('error', () => r(true));
+  probe.listen(PORT, '127.0.0.1', () => probe.close(() => r(false)));
+});
+if (portTaken) fail(`port ${PORT} is in use (a test Brave left running?); close it or pass --port`);
+
+// Local pages A–G, each with a text field for the focus check.
 const server = createServer((req, res) => {
   const name = /^\/page\/([A-Z])$/.exec(req.url ?? '')?.[1] ?? '?';
   res.setHeader('content-type', 'text/html; charset=utf-8');
@@ -296,26 +389,59 @@ async function setUp() {
     await sleep(1500);
     for (const p of ctx.pages()) if (!p.url().startsWith(base)) await p.close();
 
-    // Give the two Tab Switcher commands ⌃Tab and ⌃⇧Tab. The shortcuts page refuses Tab, but its
-    // API accepts it, and Brave on macOS then hands ⌃Tab to Arcline. Toggle Sidebar moves off its
-    // default ⌃G, which another app may own on the machine running this (keys never arrive).
+    // A fresh install must have the switcher on ⌃Q by itself. With --hotkey tab, give the two
+    // switcher commands ⌃Tab and ⌃⇧Tab: the shortcuts page refuses Tab, but its API accepts it, and
+    // Brave on macOS then hands ⌃Tab to Arcline. Toggle Sidebar moves off its default ⌃G, which
+    // another app may own on the machine running this; Pin/Unpin has no default key.
+    const suggested = await (await worker(ctx)).evaluate(
+      async () => (await chrome.commands.getAll()).find((c) => c.name === 'open-tab-switcher')?.shortcut,
+    );
+    if (hotkey === 'q' && suggested !== '⌃Q') {
+      throw new Error(`a fresh install has the Tab Switcher on "${suggested}", expected ⌃Q`);
+    }
     const page = await ctx.newPage();
     await page.goto('brave://extensions/shortcuts');
-    const bound = await page.evaluate(async (id) => {
-      const set = (commandName, keybinding) =>
-        new Promise((r) =>
-          chrome.developerPrivate.updateExtensionCommand({ extensionId: id, commandName, keybinding }, () =>
-            r(chrome.runtime.lastError?.message ?? 'ok'),
-          ),
-        );
-      return [
-        await set('open-tab-switcher', 'Ctrl+Tab'),
-        await set('open-tab-switcher-back', 'Ctrl+Shift+Tab'),
-        await set('toggle-sidebar', 'Ctrl+Shift+Y'),
-      ];
-    }, extId);
+    const bound = await page.evaluate(
+      async ([id, tab]) => {
+        const set = (commandName, keybinding) =>
+          new Promise((r) =>
+            chrome.developerPrivate.updateExtensionCommand({ extensionId: id, commandName, keybinding }, () =>
+              r(chrome.runtime.lastError?.message ?? 'ok'),
+            ),
+          );
+        return [
+          ...(tab
+            ? [await set('open-tab-switcher', 'Ctrl+Tab'), await set('open-tab-switcher-back', 'Ctrl+Shift+Tab')]
+            : []),
+          await set('toggle-sidebar', 'Ctrl+Shift+Y'),
+          await set('toggle-pin', 'Ctrl+Shift+D'),
+        ];
+      },
+      [extId, hotkey === 'tab'],
+    );
     await page.close();
-    if (bound.some((r) => r !== 'ok')) throw new Error(`could not bind ⌃Tab: ${bound.join(', ')}`);
+    if (bound.some((r) => r !== 'ok')) throw new Error(`could not bind the shortcuts: ${bound.join(', ')}`);
+
+    // Two more Spaces: Work with pages E and F, Play with G (created in that order, so they are the
+    // last two rows of the switcher).
+    const guide = await ctx.newPage();
+    await guide.goto(`chrome-extension://${extId}/guide.html`);
+    await guide.evaluate(async (pages) => {
+      const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
+      const send = (cmd) => chrome.runtime.sendMessage({ arclineCommand: cmd });
+      const root = (await chrome.storage.local.get('arcline:root'))['arcline:root'];
+      for (const name of ['Work', 'Play']) await send({ type: 'createSpace', windowId: win.id, name });
+      const spaces = await chrome.bookmarks.getChildren(root.rootId);
+      const idOf = (name) => spaces.find((n) => n.title === name && !n.url)?.id;
+      for (const [space, url] of pages) {
+        await send({ type: 'openTab', windowId: win.id, spaceId: idOf(space), url });
+      }
+    }, [['Work', `${base}/page/E`], ['Work', `${base}/page/F`], ['Play', `${base}/page/G`]]);
+    await guide.close();
+    await sleep(800);
+    for (const name of 'EFG') {
+      if (!pageOf(ctx, name)) throw new Error(`page ${name} did not open in its Space`);
+    }
 
     await instrument(ctx);
   });
@@ -520,6 +646,7 @@ async function runScenario(s) {
 let failed = 0;
 try {
   await setUp();
+  console.log(`Hotkey ⌃${hotkey === 'q' ? 'Q' : 'Tab'}, input source ${inputSource()}.`);
   console.log(`Arcline real-key checks (${selected.length}). The test browser takes the keyboard; do not type.`);
   mkdirSync(outDir, { recursive: true });
   for (const s of selected) {

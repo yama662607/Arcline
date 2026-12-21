@@ -12,7 +12,7 @@ Run checks through `scripts/verify.sh`. CI (`.github/workflows/ci.yml`) runs the
 | quick | `scripts/verify.sh` | format, lint, types, Vitest (pure logic, engine with a Chrome mock), CLI tests | anything that needs a browser |
 | e2e | `scripts/verify.sh e2e [spec]` | Playwright in Chromium: sidebar, overlay, Command Bar, import, MRU, restarts | browser shortcuts, `brave://` pages, real focus |
 | browser | `scripts/verify.sh browser` | the built extension loads in Brave with zero errors and survives two reloads | behaviour |
-| keys | `scripts/verify.sh keys [--only a,b] [--repeat n] [--tabs layout] [--no-build] [--keep]` | real OS key events in a throwaway Brave: extension commands, ⌃Tab, `brave://` pages, the address bar, focus | needs macOS, Brave, and Accessibility permission for the terminal |
+| keys | `scripts/verify.sh keys [--only a,b] [--repeat n] [--tabs layout] [--hotkey q\|tab] [--input-source id] [--no-build] [--keep]` | real OS key events in a throwaway Brave: extension commands, the Tab Switcher hotkey (default ⌃Q), its move keys, Space rows, `brave://` pages, the address bar, focus | needs macOS, Brave, and Accessibility permission for the terminal |
 
 Order: `quick` after every edit; the layer that covers the changed feature before reporting; `all` before a release.
 
@@ -31,7 +31,10 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Service Worker restart, native Side Panel fallback | e2e: `resilience` |
 | Toggle Sidebar shortcut (docks the side panel) | keys: `sidebar-toggle` |
 | Pin/Unpin shortcut | keys: `pin-toggle` |
-| Tab Switcher state (steps, tap, digits, early input) | quick: `tab-switcher` |
+| Tab Switcher state (steps, rows, wrap, tap, digits, early input, clicks) | quick: `tab-switcher` |
+| Tab Switcher rows per Space, bound move keys, Space switch on release, unbound keys kept from the page | e2e: `tab-switcher`; keys: `letters-back`, `space-rows`, `space-arrows` |
+| Tab Switcher key settings (sanitizing, defaults per platform) | quick: `tab-switcher`, `settings`; the editor in Settings › Shortcuts: manual |
+| Fresh install: switcher on ⌃Q, Pin/Unpin without a key | e2e: `tab-switcher`; keys: setup fails otherwise |
 | Tab Switcher on web pages (in-page frame, no window, focus kept) | keys: `page-*`; e2e: `edge-hover` (experimental Ctrl+Tab path, page cannot read the list), `resilience` (MRU after restart, Esc) |
 | Tab Switcher on `brave://` pages and the address bar (window) | keys: `internal-*`, `omnibox-hold` |
 | Native bridge / CLI | quick: `native-bridge`; `packages/arcline-cli` tests |
@@ -45,7 +48,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 
 ## Real-key runner (`scripts/real-keys/`)
 
-`run.mjs` starts Brave with a fresh profile and the built extension, laid out like the browser Arcline is used in (vertical tabs on the right; `--tabs horizontal|vertical-left` for the others). It serves pages A–D locally and assigns ⌃Tab/⌃⇧Tab to the Tab Switcher through the shortcuts page's API. Then for each scenario it sets the recent-tab order, parks the pointer in the middle of the window, types keys with `keys.swift`, and reads the result through CDP. `--list` prints the scenarios; screenshots go to `scripts/real-keys/out/`.
+`run.mjs` starts Brave with a fresh profile and the built extension, laid out like the browser Arcline is used in (vertical tabs on the right; `--tabs horizontal|vertical-left` for the others). It serves pages A–G locally, checks that the fresh install put the Tab Switcher on ⌃Q (or with `--hotkey tab` assigns ⌃Tab/⌃⇧Tab through the shortcuts page's API), and creates Spaces Work (pages E, F) and Play (G), the last two rows of the switcher. `--input-source <id>` types with that input source selected and restores the previous one afterwards. Then for each scenario it sets the recent-tab order, parks the pointer in the middle of the window, types keys with `keys.swift`, and reads the result through CDP. `--list` prints the scenarios; screenshots go to `scripts/real-keys/out/`.
 
 A failure says why: the active tab, how many hotkey commands reached Arcline, and the switcher's last session (`arclineTabSwitcherLast` in the Service Worker: surface, ms until the view connected, outcome, and why it ended: `outcome`, `dismiss`, `view-closed`, `connect-timeout`, `replaced`, ...). Scenarios with a screenshot also check its pixels: the in-page list must be dark over the white test page while ⌃ is held, so a list that switches tabs but never appears fails.
 
@@ -57,7 +60,9 @@ Things that make results lie:
 - Brave keeps running an old Service Worker when the version number did not change. The runner uses a fresh profile each run; when checking by hand, restart with a new profile, not `chrome.runtime.reload()` (which disables a `--load-extension` extension in Brave).
 - A screenshot must be taken while ⌃ is still down. Adding steps before the keys (the pointer park) once pushed the capture past the release, and the pixel check then failed on a list that had already closed; scenarios with `screenshotAt` hold ⌃ for 1.4 s after the last Tab.
 - Do not use the Mac while it runs (the runner stops with "someone is using the Mac" when the pointer leaves where it was parked): the keys and the pointer are real. A pointer left at the left edge opens Arcline's sidebar, which takes focus and dismisses the switcher; the runner parks it, but a hand on the mouse undoes that.
-- Keys go to the frontmost app. `keys.swift` stops (exit 3) when another app comes forward, and releases held modifiers. "No command reached Arcline" means macOS or another app owns that shortcut on this machine (seen: ⌃Q, ⌃G); bind the command to another key for the test instead of weakening the check.
+- Run the letter scenarios with the Mac's usual input source and with a plain layout (`--input-source com.apple.keylayout.US`; ABC is not enabled on every Mac): an input method could take ⌃+letter first. On this Mac ATOK did not (13/13 with both, 2026-12-21).
+- A run that crashed before cleanup can leave its Brave listening on the port; the next run would drive that one. The runner now refuses a busy port; `pgrep -fl arcline-real-keys` finds the leftover.
+- Keys go to the frontmost app. `keys.swift` stops (exit 3) when another app comes forward, and releases held modifiers. "No command reached Arcline" means macOS or another app owns that shortcut on this machine (seen on the maintainer's Mac: Raycast app hotkeys ⌃G ⌃M ⌃R ⌃S ⌃W ⌃X ⌃Z, BetterTouchTool ⌃1–⌃4 ⌃6; ⌃Q was freed for Arcline); bind the command to another key for the test instead of weakening the check.
 - On `brave://` pages and in the address bar the switcher opens a window. It has focus ~25 ms after the hotkey, but its view script loads later; `public/tab-switcher-early.js` catches a release in between. Before it existed, a 40 ms tap always left the window open and a 120–200 ms tap did so about one time in ten, which a single passing run would not show: repeat window scenarios (`--only internal-tap --repeat 5`) after touching the view's loading. A release in the first ~25 ms is still unseen; the window then waits for Esc, Enter, a click or a mouse move.
 
 ## Before reporting

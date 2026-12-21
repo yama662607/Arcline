@@ -34,7 +34,7 @@ Located under `extension/src/core/tests/` and `extension/src/background/engine.t
 
 ## 4. Real OS Key Events (`scripts/verify.sh keys`)
 
-Playwright types into the page through CDP, so browser shortcuts (extension commands) never fire. `scripts/real-keys/run.mjs` starts Brave with a fresh profile, types real macOS key events with `scripts/real-keys/keys.swift`, and checks the Tab Switcher (web pages, `brave://` pages, the address bar), Toggle Sidebar and Pin/Unpin. `--list` prints the scenarios. Which feature each layer covers is in `.agents/skills/verify/SKILL.md`.
+Playwright types into the page through CDP, so browser shortcuts (extension commands) never fire. `scripts/real-keys/run.mjs` starts Brave with a fresh profile, types real macOS key events with `scripts/real-keys/keys.swift`, and checks the Tab Switcher (web pages, `brave://` pages, the address bar, move keys and Space rows), Toggle Sidebar and Pin/Unpin. `--input-source <id>` repeats a run with another input source; `--hotkey tab` with the switcher on ⌃Tab. `--list` prints the scenarios. Which feature each layer covers is in `.agents/skills/verify/SKILL.md`.
 
 ## 5. Real-Browser Playwright E2E Suite (`just e2e`)
 
