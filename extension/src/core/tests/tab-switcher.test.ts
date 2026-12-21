@@ -291,6 +291,31 @@ describe('hotkey switcher state', () => {
     expect(run(loaded(), { type: 'cancel' }, commit).outcome).toEqual({ type: 'cancel' });
   });
 
+  it('switches on a release that came before the list, even after a number past the row', () => {
+    // 9 pressed, modifier released, then the list: 9 is past the row, the release still counts.
+    expect(run({ type: 'pick', index: 8 }, commit, loaded()).outcome).toEqual({
+      type: 'switch',
+      tabId: 11,
+    });
+  });
+
+  it('keeps the column when there is no other row to move to', () => {
+    const one: SwitcherEvent = {
+      type: 'loaded',
+      data: { rows: [rows[0] as TabSwitcherRow], row: 0, col: 1, activeTabId: 10 },
+    };
+    const s = run(one, right, right, down, up);
+    expect([s.row, s.col]).toEqual([0, 3]);
+  });
+
+  it('picks a card in any row from a click, whatever row is selected', () => {
+    expect(run(loaded(), down, { type: 'pickAt', row: 2, index: 1 }).outcome).toEqual({
+      type: 'switch',
+      tabId: 14,
+    });
+    expect(run(loaded(), { type: 'pickAt', row: 5, index: 0 }).outcome).toBeNull();
+  });
+
   it('stays on the only tab of a Space that holds just the tab in front', () => {
     const only: TabSwitcherRow = { kind: 'space', title: 'Solo', items: [tab(10)] };
     expect(entryColumn(only, 10)).toBe(0);

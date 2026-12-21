@@ -6,6 +6,7 @@ import {
   formatSwitcherKey,
   isBindableSwitcherKey,
   resolveSwitcherKeys,
+  MAX_SWITCHER_KEYS_PER_NAV,
   SWITCHER_NAVS,
   type SwitcherKeyBindings,
   type SwitcherNav,
@@ -84,7 +85,8 @@ export function SwitcherKeysEditor({ settings, onUpdateSettings }: Props) {
     // A key moves one way only: taking it here removes it from the other directions.
     const next = {} as SwitcherKeyBindings;
     for (const n of SWITCHER_NAVS) next[n] = keys[n].filter((k) => k !== token);
-    next[nav] = [...next[nav], token];
+    // Settings keep at most eight per direction; a ninth would vanish on reload.
+    next[nav] = [...next[nav], token].slice(-MAX_SWITCHER_KEYS_PER_NAV);
     save(next);
   };
 

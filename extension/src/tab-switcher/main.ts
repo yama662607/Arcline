@@ -152,7 +152,21 @@ function card(item: TabSwitcherItem, i: number, compact: boolean): HTMLElement {
   return el;
 }
 
+/**
+ * One card width for every row, so columns line up: as wide as fits the longest row in the space
+ * the panel may take (the page frame keeps the panel within 94% of the page, at most 1500px).
+ */
+function fitCardWidth(rows: TabSwitcherRow[]): void {
+  const most = Math.max(1, ...rows.map((r) => r.items.length));
+  const panel = surface === 'frame' ? Math.min(window.innerWidth * 0.94, 1500) : window.innerWidth;
+  // Label column 92px, side padding 2×20px, 10px between cards.
+  const room = panel - 92 - 40 - (most - 1) * 10;
+  const width = Math.max(72, Math.min(167, Math.floor(room / most)));
+  document.documentElement.style.setProperty('--card-w', `${width}px`);
+}
+
 function render(rows: TabSwitcherRow[], selectedRow: number, selectedCol: number): void {
+  fitCardWidth(rows);
   listEl.replaceChildren();
   rows.forEach((row, r) => {
     if (row.items.length === 0) return;
@@ -181,12 +195,7 @@ function render(rows: TabSwitcherRow[], selectedRow: number, selectedCol: number
       el.setAttribute('aria-selected', String(selected));
       el.addEventListener('click', (e) => {
         e.stopPropagation();
-        // A click picks in the selected row; move there first.
-        const rowDelta = r - currentRow;
-        for (let k = 0; k < Math.abs(rowDelta); k++) {
-          sendInput({ type: 'move', delta: rowDelta > 0 ? 1 : -1 });
-        }
-        sendInput({ type: 'pick', index: i });
+        sendInput({ type: 'pickAt', row: r, index: i });
       });
       cards.append(el);
     });
@@ -196,15 +205,12 @@ function render(rows: TabSwitcherRow[], selectedRow: number, selectedCol: number
   listEl.querySelector('.card.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 
-let currentRow = 0;
-
 port.onMessage.addListener((msg: SwitcherToView) => {
   if (msg?.type !== 'render') return;
   if (msg.accentHex) {
     document.documentElement.style.setProperty('--accent', msg.accentHex);
     document.documentElement.style.setProperty('--accent-bg', `${msg.accentHex}38`);
   }
-  currentRow = msg.row;
   render(msg.rows, msg.row, msg.col);
   if (!rendered) {
     rendered = true;

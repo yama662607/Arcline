@@ -54,7 +54,27 @@ export async function buildTabSwitcherList(
   limit: number,
 ): Promise<TabSwitcherResponse> {
   await deps.tabStateHydrated;
-  const ctx = await loadContext(windowId);
+  const ctx = await loadContext(windowId).catch(debugFallback('routes: switcher context', null));
+  if (!ctx) {
+    // Without the Spaces (bookmark tree unreadable) the recent row still works.
+    const plain = await chrome.tabs.query({ windowId });
+    const tabs = plain.flatMap((t) =>
+      t.id === undefined ? [] : [{ id: t.id, title: t.title || t.url || 'Tab', url: t.url ?? '' }],
+    );
+    const items = buildSwitcherRows({
+      tabs,
+      mruIds: deps.mruForWindow(windowId),
+      spaces: [],
+      limit,
+    });
+    const recent = items[0]?.items ?? [];
+    return {
+      rows: items,
+      row: 0,
+      col: recent.length > 1 ? stepSwitcherIndex(0, direction, recent.length) : 0,
+      activeTabId: plain.find((t) => t.active)?.id,
+    };
+  }
   const currentSpaceId = activeSpaceOf(ctx) || undefined;
   const spaces = ctx.spaces.map((sp) => {
     const meta = resolveSpaceMeta(ctx.spaceMeta, sp.title, sp.id);

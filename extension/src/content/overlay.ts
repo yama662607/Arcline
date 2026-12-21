@@ -1229,7 +1229,8 @@ import type { Settings } from '../core/types';
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.isTrusted && (e.ctrlKey || e.altKey || e.metaKey)) hotkeyModifiers = 'held';
-    if (switcherSession && e.isTrusted) {
+    // Until the modifier goes up: after that the switch is under way and typing is the user's.
+    if (switcherSession && !switcherReleaseSent && e.isTrusted) {
       const action = switcherKeyDown(e, resolveSwitcherKeys(settings.switcherKeys, IS_MAC));
       if (action) sendSwitcherInput(action);
       // Every other key is kept from the page too: with the modifier held, ⌃A or ⌃K would

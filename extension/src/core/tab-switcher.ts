@@ -216,7 +216,7 @@ export function defaultSwitcherKeys(mac: boolean): SwitcherKeyBindings {
 /** Keys with a fixed meaning (Enter, Space, Esc, 1–9) cannot be bound to a direction. */
 const BINDABLE_CODE_RE =
   /^(Key[A-Z]|Arrow(Up|Down|Left|Right)|Tab|Comma|Period|Semicolon|Quote|Slash|Backslash|Backquote|BracketLeft|BracketRight|Minus|Equal|Home|End|PageUp|PageDown|IntlRo|IntlYen)$/;
-const MAX_KEYS_PER_NAV = 8;
+export const MAX_SWITCHER_KEYS_PER_NAV = 8;
 
 /** True for a key token `switcherKeyToken` can produce and a direction can be bound to. */
 export function isBindableSwitcherKey(token: string): boolean {
@@ -239,7 +239,7 @@ export function sanitizeSwitcherKeys(raw: unknown, mac: boolean): SwitcherKeyBin
     const keys: string[] = [];
     for (const k of list) {
       if (typeof k !== 'string' || !isBindableSwitcherKey(k) || seen.has(k)) continue;
-      if (keys.length >= MAX_KEYS_PER_NAV) break;
+      if (keys.length >= MAX_SWITCHER_KEYS_PER_NAV) break;
       seen.add(k);
       keys.push(k);
     }
@@ -359,6 +359,7 @@ export type SwitcherEvent =
   | { type: 'step'; delta: number }
   | { type: 'move'; delta: number }
   | { type: 'pick'; index: number }
+  | { type: 'pickAt'; row: number; index: number }
   | { type: 'commit' }
   | { type: 'cancel' };
 
@@ -412,6 +413,8 @@ function applyMove(state: SwitcherState, move: PendingMove): SwitcherState {
     const count = rows[state.row]?.items.length ?? 0;
     return { ...state, col: stepSwitcherIndex(state.col, move.delta, count) };
   }
+  // With one row there is nowhere to go: keep the column.
+  if (rows.length < 2) return state;
   const row = stepSwitcherIndex(state.row, move.delta, rows.length);
   const target = rows[row];
   if (!target) return state;
@@ -437,11 +440,16 @@ export function reduceSwitcher(state: SwitcherState, event: SwitcherEvent): Swit
         activeTabId: event.data.activeTabId,
         accentHex: event.data.accentHex,
         pendingMoves: [],
+        pendingPick: null,
+        pendingCommit: false,
       };
       for (const move of state.pendingMoves) next = applyMove(next, move);
-      if (state.pendingPick !== null) {
-        return reduceSwitcher(next, { type: 'pick', index: state.pendingPick });
-      }
+      const picked =
+        state.pendingPick === null
+          ? next
+          : reduceSwitcher(next, { type: 'pick', index: state.pendingPick });
+      // A number past the row picks nothing; a release that came with it still switches.
+      if (picked.outcome) return picked;
       if (state.pendingCommit) return { ...next, outcome: settle(next, next.col) };
       return next;
     }
@@ -454,6 +462,17 @@ export function reduceSwitcher(state: SwitcherState, event: SwitcherEvent): Swit
       const count = state.rows[state.row]?.items.length ?? 0;
       if (event.index < 0 || event.index >= count) return state;
       return { ...state, col: event.index, outcome: settle(state, event.index) };
+    }
+    case 'pickAt': {
+      // A click on a card: the row is part of it, so it cannot race a key that changed rows.
+      const target = state.rows?.[event.row]?.items[event.index];
+      if (!target) return state;
+      return {
+        ...state,
+        row: event.row,
+        col: event.index,
+        outcome: { type: 'switch', tabId: target.id },
+      };
     }
     case 'commit':
       if (!state.rows) return { ...state, pendingCommit: true };
@@ -476,8 +495,8 @@ const CARD_PITCH = 177;
 const LABEL_WIDTH = 92;
 const RECENT_ROW_HEIGHT = 132;
 const SPACE_ROW_HEIGHT = 48;
-/** Padding above and below the rows, and the hint line. */
-const PANEL_CHROME_HEIGHT = 74;
+/** Padding above and below the rows, the hint line, and the popup window's title bar. */
+const PANEL_CHROME_HEIGHT = 74 + 28;
 
 /**
  * Size of the switcher window for the widest row of `cards` cards and `spaceRows` Space rows,
@@ -534,7 +553,11 @@ export type SwitcherToView = {
  * Input the page or the view forwards: a key action, the hotkey modifier going up (`release`),
  * or focus moving elsewhere (`dismiss`: close without pulling focus back).
  */
-export type SwitcherInput = SwitcherKeyAction | { type: 'release' } | { type: 'dismiss' };
+export type SwitcherInput =
+  | SwitcherKeyAction
+  | { type: 'pickAt'; row: number; index: number }
+  | { type: 'release' }
+  | { type: 'dismiss' };
 
 /** Switcher view → Service Worker. The first message names the session from the view's URL. */
 export type SwitcherFromView =
@@ -544,13 +567,16 @@ export type SwitcherFromView =
 /** Checks input that crossed a message boundary (from the page or the view). */
 export function isSwitcherInput(v: unknown): v is SwitcherInput {
   if (!v || typeof v !== 'object') return false;
-  const o = v as { type?: unknown; delta?: unknown; index?: unknown };
+  const o = v as { type?: unknown; delta?: unknown; index?: unknown; row?: unknown };
+  const count = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0;
   switch (o.type) {
     case 'step':
     case 'move':
       return o.delta === 1 || o.delta === -1;
     case 'pick':
-      return typeof o.index === 'number' && Number.isInteger(o.index) && o.index >= 0;
+      return count(o.index);
+    case 'pickAt':
+      return count(o.row) && count(o.index);
     case 'commit':
     case 'cancel':
     case 'release':

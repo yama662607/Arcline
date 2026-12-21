@@ -77,7 +77,8 @@ body {
   position: relative;
   display: flex;
   flex-direction: column;
-  flex: 0 1 167px;
+  flex: 0 0 var(--card-w, 167px);
+  width: var(--card-w, 167px);
   box-sizing: border-box;
   min-width: 0;
   padding: 6px;
@@ -192,7 +193,8 @@ body {
 }
 #hint {
   margin: 12px 0 0;
-  white-space: pre;
+  white-space: pre-wrap;
+  padding: 0 16px;
   text-align: center;
   font-size: 10.5px;
   color: rgba(255, 255, 255, 0.4);
@@ -227,8 +229,4 @@ html.frame #panel {
 }
 html.frame #switcher {
   padding: 0 14px;
-}
-html.frame .card {
-  flex-basis: 167px;
-  width: 167px;
 }
