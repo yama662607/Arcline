@@ -1,7 +1,13 @@
 import { debugFallback, debugWarn, initDebugLogging } from '../core/debug-log';
 import { isOverlayCapableUrl, OverlayContinuityTracker } from '../core/overlay-continuity';
 import { completeSettings } from '../core/settings';
-import { mergeMru, recordMruTab, removeMruTab, seedMruFromTabs } from '../core/tab-switcher';
+import {
+  HOTKEY_SWITCHER_LIMIT,
+  mergeMru,
+  recordMruTab,
+  removeMruTab,
+  seedMruFromTabs,
+} from '../core/tab-switcher';
 import type { CommandBarOpenMode, Settings } from '../core/types';
 import {
   createCommandBarTabController,
@@ -11,9 +17,10 @@ import {
 import { Engine } from './engine';
 import { startNativeBridge } from './native-bridge';
 import { ensureRoot } from './root';
-import { listenToRuntimeRoutes } from './runtime-routes';
+import { buildTabSwitcherList, listenToRuntimeRoutes } from './runtime-routes';
 import { syncShortcutsToBookmarks } from './shortcut-sync';
 import { SPACE_META_SYNC_PREFIX, STORAGE_KEYS, stampTabActivity, storage } from './storage';
+import { createTabSwitcherHost } from './tab-switcher-host';
 
 initDebugLogging();
 
@@ -93,6 +100,23 @@ const tabStateHydrated: Promise<void> = chrome.tabs
   })
   .catch(debugWarn('index: seed MRU from tabs'));
 
+const tabSwitcherHost = createTabSwitcherHost({
+  buildList: (windowId, direction) =>
+    buildTabSwitcherList(
+      {
+        tabStateHydrated,
+        mruForWindow: (id) => mruTabIdsByWindow.get(id) ?? [],
+      },
+      windowId,
+      direction,
+      HOTKEY_SWITCHER_LIMIT,
+    ),
+  // The last session's end, for the Service Worker console and the real-key runner.
+  onEnded: (summary) => {
+    (globalThis as { arclineTabSwitcherLast?: unknown }).arclineTabSwitcherLast = summary;
+  },
+});
+
 function notifyOverlayOpen(tabId: number): void {
   chrome.tabs
     .sendMessage(tabId, { arclineOverlay: 'open' })
@@ -141,6 +165,7 @@ async function closeNativeSidePanel(): Promise<void> {
 }
 
 chrome.runtime.onConnect.addListener((port) => {
+  if (tabSwitcherHost.onConnect(port)) return;
   if (port.name !== 'arcline:native-sidepanel') return;
   nativeSidePanelPorts.add(port);
   nativeSidePanelConnections = nativeSidePanelPorts.size;
@@ -326,6 +351,11 @@ async function runSpaceOrPinCommand(
 // NOTE: Do NOT mark this listener `async` before calling `chrome.sidePanel.open()` —
 // Chrome requires `sidePanel.open()` to be invoked synchronously within the user gesture turn.
 chrome.commands.onCommand.addListener((command, tab) => {
+  if (command === 'open-tab-switcher' || command === 'open-tab-switcher-back') {
+    // Synchronous: the switcher session is claimed in this turn, so quick presses step it.
+    tabSwitcherHost.onCommand(command === 'open-tab-switcher' ? 1 : -1, tab);
+    return;
+  }
   if (command === 'toggle-sidebar') {
     const windowId = tab?.windowId;
 
@@ -391,7 +421,18 @@ chrome.commands.onCommand.addListener((command, tab) => {
   }
 });
 
+// The Tab Switcher's own window is not browsing: keep it out of MRU, tab activity, the side panel
+// auto-dock and overlay continuity. Its tab is created before it is activated.
+const TAB_SWITCHER_VIEW_URL = chrome.runtime.getURL('tab-switcher.html');
+const switcherTabIds = new Set<number>();
+const switcherWindowIds = new Set<number>();
+
 chrome.tabs.onCreated.addListener((tab) => {
+  if ((tab.pendingUrl ?? tab.url)?.startsWith(TAB_SWITCHER_VIEW_URL) && tab.id !== undefined) {
+    switcherTabIds.add(tab.id);
+    switcherWindowIds.add(tab.windowId);
+    return;
+  }
   if (commandBarTabs.consumeNativeNewTab(tab)) return;
   const initialUrl = tab.pendingUrl ?? tab.url;
   if (tab.id !== undefined) {
@@ -403,7 +444,7 @@ chrome.tabs.onCreated.addListener((tab) => {
 });
 
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
-  if (commandBarTabs.isTransient(tabId)) return;
+  if (switcherTabIds.has(tabId) || commandBarTabs.isTransient(tabId)) return;
   mruTabIdsByWindow.set(windowId, recordMruTab(mruTabIdsByWindow.get(windowId) ?? [], tabId));
   const prevTabId = lastActiveTabByWindow.get(windowId);
   lastActiveTabByWindow.set(windowId, tabId);
@@ -479,6 +520,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+  if (switcherTabIds.has(tabId)) return;
   if (changeInfo.url) {
     if (tab.active && isReturnableContentUrl(changeInfo.url)) {
       commandBarTabs.noteContentTab(tab.windowId, tabId, changeInfo.url);
@@ -527,6 +569,7 @@ chrome.tabs.onZoomChange.addListener(({ tabId, newZoomFactor }) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
+  if (switcherTabIds.delete(tabId)) return;
   commandBarTabs.forgetTab(removeInfo.windowId, tabId);
   const mru = mruTabIdsByWindow.get(removeInfo.windowId);
   if (mru) mruTabIdsByWindow.set(removeInfo.windowId, removeMruTab(mru, tabId));
@@ -545,10 +588,12 @@ chrome.tabs.onDetached.addListener((_tabId, detachInfo) => {
 });
 
 chrome.windows.onFocusChanged.addListener((focusedWindowId) => {
+  if (switcherWindowIds.has(focusedWindowId)) return;
   overlayContinuity.onWindowFocusChanged(focusedWindowId, chrome.windows.WINDOW_ID_NONE);
 });
 
 chrome.windows.onRemoved.addListener((windowId) => {
+  if (switcherWindowIds.delete(windowId)) return;
   lastActiveTabByWindow.delete(windowId);
   commandBarTabs.forgetWindow(windowId);
   mruTabIdsByWindow.delete(windowId);
@@ -586,4 +631,5 @@ listenToRuntimeRoutes({
   armAutoFallback: (mode) => {
     autoFallbackRequestedUntil = mode === 'auto-fallback' ? Date.now() + 2500 : 0;
   },
+  tabSwitcher: tabSwitcherHost,
 });

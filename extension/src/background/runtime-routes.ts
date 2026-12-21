@@ -1,7 +1,9 @@
 import { debugFallback, debugWarn } from '../core/debug-log';
 import { isOverlayCapableUrl, type OverlayContinuityTracker } from '../core/overlay-continuity';
 import {
+  isSwitcherInput,
   orderTabsByMru,
+  type SwitcherInput,
   stepSwitcherIndex,
   type TabSwitcherItem,
   type TabSwitcherResponse,
@@ -19,6 +21,7 @@ import type { FrameKind } from './frame-tokens';
 import { issueFrameToken, verifyFrameToken } from './frame-tokens';
 import { createRuntimeRouter, is, type RouteTable } from './runtime-router';
 import { storage } from './storage';
+import type { createTabSwitcherHost } from './tab-switcher-host';
 
 type TriggerCommand = 'open-command-bar' | 'next-space' | 'previous-space' | 'toggle-pin';
 type SidePanelMode = 'closed' | 'docked' | 'auto-fallback';
@@ -38,15 +41,16 @@ export interface RuntimeRouteDeps {
     tab?: chrome.tabs.Tab,
   ): Promise<void>;
   armAutoFallback(mode: 'docked' | 'auto-fallback'): void;
+  tabSwitcher: Pick<ReturnType<typeof createTabSwitcherHost>, 'onCommand' | 'onPageInput'>;
 }
 
 const isFrameKind = is.literal<FrameKind>('overlay', 'modal');
 
-async function buildTabSwitcherList(
-  deps: RuntimeRouteDeps,
+export async function buildTabSwitcherList(
+  deps: Pick<RuntimeRouteDeps, 'tabStateHydrated' | 'mruForWindow'>,
   windowId: number,
-  activeTabId: number | undefined,
   direction: 1 | -1,
+  limit: number,
 ): Promise<TabSwitcherResponse> {
   await deps.tabStateHydrated;
   const [tabs, activeSpaces, spaceMeta] = await Promise.all([
@@ -60,7 +64,7 @@ async function buildTabSwitcherList(
       .getSpaceMeta()
       .catch(debugFallback('routes: space meta', {} as Record<string, SpaceMeta>)),
   ]);
-  const ordered = orderTabsByMru<chrome.tabs.Tab>(tabs, deps.mruForWindow(windowId), 6);
+  const ordered = orderTabsByMru<chrome.tabs.Tab>(tabs, deps.mruForWindow(windowId), limit);
   const activeSpaceId = activeSpaces[windowId];
   let accentHex: string | undefined;
   if (activeSpaceId) {
@@ -79,8 +83,6 @@ async function buildTabSwitcherList(
       id: t.id,
       title: t.title || url || 'Tab',
       url,
-      favIconUrl: t.favIconUrl,
-      active: t.id === activeTabId,
     });
   }
   const selectedIndex = items.length > 1 ? stepSwitcherIndex(0, direction, items.length) : 0;
@@ -152,26 +154,19 @@ export function createRuntimeRoutes(
   deps: RuntimeRouteDeps,
 ): RouteTable<chrome.runtime.MessageSender> {
   return {
-    arclineGetTabSwitcherList: {
+    arclineSwitcherInput: {
       policy: 'tab',
-      validate: (v): v is { direction?: 1 | -1 } => is.object(v),
-      handle: async (p: { direction?: 1 | -1 }, sender) => {
-        const winId = sender.tab?.windowId;
-        if (winId === undefined) return { ok: false };
-        const data = await buildTabSwitcherList(
-          deps,
-          winId,
-          sender.tab?.id,
-          p.direction === -1 ? -1 : 1,
-        );
-        return { ok: true, data };
-      },
+      validate: (v): v is { session: string; input: SwitcherInput } =>
+        is.object(v) && is.string(v.session) && isSwitcherInput(v.input),
+      handle: (p: { session: string; input: SwitcherInput }, sender) =>
+        deps.tabSwitcher.onPageInput(p, sender),
     },
-    arclineSwitchTabId: {
+    // Ctrl+Tab caught inside the page (the experimental setting), handled like the hotkey.
+    arclineSwitcherCommand: {
       policy: 'tab',
-      validate: is.number,
-      handle: (tabId: number) => {
-        void chrome.tabs.update(tabId, { active: true }).catch(debugWarn('routes: tabs.update'));
+      validate: (v): v is 1 | -1 => v === 1 || v === -1,
+      handle: (direction: 1 | -1, sender) => {
+        deps.tabSwitcher.onCommand(direction, sender.tab);
         return { ok: true };
       },
     },

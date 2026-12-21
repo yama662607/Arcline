@@ -17,6 +17,7 @@ export default defineConfig({
         commandBar: resolve(import.meta.dirname, 'command-bar.html'),
         onboarding: resolve(import.meta.dirname, 'onboarding.html'),
         guide: resolve(import.meta.dirname, 'guide.html'),
+        tabSwitcher: resolve(import.meta.dirname, 'tab-switcher.html'),
       },
       output: {
         entryFileNames: 'assets/[name]-[hash].js',

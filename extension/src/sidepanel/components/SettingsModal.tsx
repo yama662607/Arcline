@@ -31,7 +31,12 @@ import type {
   SidebarState,
   ThemeMode,
 } from '../../core/types';
-import { ARC_SIDEBAR_PATHS, type ArcPathOs, defaultArcPathOs } from '../../onboarding/platform';
+import {
+  ARC_SIDEBAR_PATHS,
+  type ArcPathOs,
+  defaultArcPathOs,
+  SHORTCUTS_URL,
+} from '../../onboarding/platform';
 import { useT } from '../i18n';
 import { ArcImportPreview } from './ArcImportPreview';
 import { Favicon } from './Favicon';
@@ -744,6 +749,29 @@ export function SettingsModal({
                     ariaLabel={t('settings.ctrlTabSwitcher.title')}
                     onChange={(next) => onUpdateSettings({ ...settings, ctrlTabSwitcher: next })}
                   />
+                </div>
+
+                <div className="arcline-settings-card flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="font-medium">{t('settings.tabSwitcherHotkey.title')}</div>
+                    <button
+                      type="button"
+                      className="h-8 shrink-0 rounded-lg border px-2 text-[12px]"
+                      style={{
+                        borderColor: 'var(--border-subtle)',
+                        backgroundColor: 'var(--bg-surface)',
+                        color: 'var(--text-primary)',
+                      }}
+                      onClick={() => {
+                        void chrome.tabs.create({ url: SHORTCUTS_URL, active: true });
+                      }}
+                    >
+                      {t('settings.tabSwitcherHotkey.open')}
+                    </button>
+                  </div>
+                  <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                    {t('settings.tabSwitcherHotkey.description')}
+                  </div>
                 </div>
 
                 <div className="arcline-settings-card flex flex-col gap-2">

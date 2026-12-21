@@ -22,5 +22,11 @@
   },
   "cmdOpenCommandBar": {
     "message": "Arcline のコマンドバーを開く"
+  },
+  "cmdOpenTabSwitcher": {
+    "message": "Arcline のタブスイッチャーを開く（次のタブ）"
+  },
+  "cmdOpenTabSwitcherBack": {
+    "message": "Arcline のタブスイッチャーを開く（前のタブ）"
   }
 }

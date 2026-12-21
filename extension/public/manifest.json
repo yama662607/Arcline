@@ -45,6 +45,7 @@
       "resources": [
         "sidepanel.html",
         "command-bar.html",
+        "tab-switcher.html",
         "assets/*",
         "icons/*"
       ],
@@ -97,6 +98,12 @@
     "open-command-bar": {
       "description": "__MSG_cmdOpenCommandBar__",
       "global": true
+    },
+    "open-tab-switcher": {
+      "description": "__MSG_cmdOpenTabSwitcher__"
+    },
+    "open-tab-switcher-back": {
+      "description": "__MSG_cmdOpenTabSwitcherBack__"
     }
   }
 }

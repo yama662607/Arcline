@@ -3,9 +3,10 @@ import { EdgeHoverMachine } from '../core/edge-hover';
 import { completeSettings, DEFAULT_SETTINGS } from '../core/settings';
 import { matchCustomShortcut, matchFavoriteShortcut } from '../core/shortcut-keys';
 import {
-  stepSwitcherIndex,
-  type TabSwitcherItem,
-  type TabSwitcherResponse,
+  noHotkeyModifierHeld,
+  type SwitcherInput,
+  switcherKeyDown,
+  switcherModifiersReleased,
 } from '../core/tab-switcher';
 import type { Settings } from '../core/types';
 
@@ -36,6 +37,7 @@ import type { Settings } from '../core/types';
   const EXT_ORIGIN = chrome.runtime?.id ? `chrome-extension://${chrome.runtime.id}` : '';
   const PANEL_URL = chrome.runtime?.getURL?.('sidepanel.html?mode=overlay') ?? '';
   const COMMAND_BAR_MODAL_URL = chrome.runtime?.getURL?.('command-bar.html?mode=modal') ?? '';
+  const TAB_SWITCHER_URL = chrome.runtime?.getURL?.('tab-switcher.html?surface=frame') ?? '';
 
   let settings: Settings = { ...DEFAULT_SETTINGS };
   let pageZoom = 1;
@@ -57,15 +59,16 @@ import type { Settings } from '../core/types';
   let cmdIframeEl: HTMLIFrameElement | null = null;
   let resizeEl: HTMLDivElement | null = null;
   let resizeBadgeEl: HTMLDivElement | null = null;
-  let switcherEl: HTMLDivElement | null = null;
-  let switcherOpen = false;
-  let switcherLoading = false;
-  let switcherSeq = 0;
-  let switcherItems: TabSwitcherItem[] = [];
-  let switcherIndex = 0;
-  let switcherAccentHex: string | undefined;
-  let switcherPendingDelta = 0;
-  let ctrlHeldNow = false;
+  // The hotkey tab switcher (background/tab-switcher-host.ts) shows its view in an extension frame
+  // here. This page never sees the tab list: it only mounts the frame and forwards input.
+  let switcherHostEl: HTMLDivElement | null = null;
+  let switcherFrameEl: HTMLIFrameElement | null = null;
+  /** Where focus was when the switcher opened, to give it back if a click moved it into the frame. */
+  let switcherReturnFocus: HTMLElement | null = null;
+  let switcherSession: string | null = null;
+  let switcherReleaseSent = false;
+  /** What this page last saw of the hotkey modifiers (Control, Option, Command). */
+  let hotkeyModifiers: 'held' | 'released' | 'unknown' = 'unknown';
   let unloadTimer: ReturnType<typeof setTimeout> | undefined;
   let repairTimer: ReturnType<typeof setTimeout> | undefined;
   let cmdRevealTimer: ReturnType<typeof setTimeout> | undefined;
@@ -355,116 +358,6 @@ import type { Settings } from '../core/types';
       .arcline-cmd-frame.ready {
         opacity: 1;
       }
-      .arcline-switcher-dock {
-        position: fixed;
-        left: 50%;
-        top: 50%;
-        z-index: 25;
-        display: none;
-        max-width: min(94vw, 960px);
-        padding: 12px;
-        border-radius: 18px;
-        background: linear-gradient(180deg, rgba(31, 32, 36, 0.95) 0%, rgba(21, 22, 25, 0.97) 100%);
-        -webkit-backdrop-filter: blur(28px) saturate(1.2);
-        backdrop-filter: blur(28px) saturate(1.2);
-        border: 0.5px solid rgba(255, 255, 255, 0.18);
-        box-shadow:
-          0 32px 84px rgba(0, 0, 0, 0.62),
-          0 12px 28px rgba(0, 0, 0, 0.36),
-          0 0 0 1px rgba(0, 0, 0, 0.55),
-          inset 0 1px 0 rgba(255, 255, 255, 0.16);
-        transform: translate(-50%, -50%);
-        pointer-events: auto;
-        font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-        color: #f5f5f7;
-      }
-      .arcline-switcher-dock.open {
-        display: flex;
-        align-items: stretch;
-        gap: 10px;
-      }
-      .arcline-switcher-card {
-        display: flex;
-        flex-direction: column;
-        width: 152px;
-        padding: 6px;
-        border-radius: 12px;
-        border: 1.5px solid transparent;
-        background: rgba(255, 255, 255, 0.04);
-        color: inherit;
-        text-align: left;
-        cursor: pointer;
-        transition: background-color 110ms ease, border-color 110ms ease;
-      }
-      .arcline-switcher-card:hover {
-        background: rgba(255, 255, 255, 0.09);
-      }
-      .arcline-switcher-card.active {
-        background: var(--arcline-sw-accent-bg, rgba(255, 255, 255, 0.14));
-        border-color: var(--arcline-sw-accent, rgba(255, 255, 255, 0.48));
-        box-shadow: inset 0 0.5px 0 rgba(255, 255, 255, 0.2), 0 4px 12px rgba(0, 0, 0, 0.28);
-      }
-      .arcline-switcher-preview {
-        width: 100%;
-        height: 82px;
-        border-radius: 8px;
-        padding: 8px;
-        background: linear-gradient(145deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.02) 100%);
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 6px;
-        overflow: hidden;
-      }
-      .arcline-switcher-badge {
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        display: grid;
-        place-items: center;
-        background: rgba(255, 255, 255, 0.1);
-        font-size: 13px;
-        font-weight: 600;
-        color: rgba(255, 255, 255, 0.88);
-      }
-      .arcline-switcher-badge img {
-        width: 20px;
-        height: 20px;
-        border-radius: 4px;
-      }
-      .arcline-switcher-host {
-        max-width: 100%;
-        font-size: 10.5px;
-        color: rgba(255, 255, 255, 0.52);
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-      }
-      .arcline-switcher-meta {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-top: 7px;
-        padding: 0 2px;
-        min-width: 0;
-      }
-      .arcline-switcher-favicon {
-        width: 14px;
-        height: 14px;
-        border-radius: 3px;
-        flex-shrink: 0;
-        object-fit: contain;
-      }
-      .arcline-switcher-title {
-        font-size: 12px;
-        font-weight: 500;
-        line-height: 1.3;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-        color: rgba(255, 255, 255, 0.92);
-      }
       @media (prefers-reduced-motion: reduce) {
         .arcline-panel,
         .arcline-panel.open,
@@ -483,7 +376,7 @@ import type { Settings } from '../core/types';
     if (panelEl) panelEl.style.zoom = inv;
     if (resizeBadgeEl) resizeBadgeEl.style.zoom = inv;
     if (cmdBackdropEl) cmdBackdropEl.style.zoom = inv;
-    if (switcherEl) switcherEl.style.zoom = inv;
+    if (switcherFrameEl) switcherFrameEl.style.zoom = inv;
     // Force synchronous reflow so any child extension OOPIF immediately updates its layout viewport width
     if (panelEl && iframeEl) {
       void panelEl.offsetWidth;
@@ -606,14 +499,8 @@ import type { Settings } from '../core/types';
     cmdModal.className = 'arcline-cmd-modal';
     cmdModal.setAttribute('data-arcline-command-modal', 'true');
 
-    const switcher = document.createElement('div');
-    switcher.className = 'arcline-switcher-dock';
-    switcher.setAttribute('data-arcline-tab-switcher', 'true');
-    switcher.setAttribute('role', 'listbox');
-    switcher.setAttribute('aria-label', 'Tab Switcher');
-
     panel.append(resize);
-    root.append(style, edge, glassBackdrop, panel, badge, cmdModal, switcher);
+    root.append(style, edge, glassBackdrop, panel, badge, cmdModal);
     document.documentElement.append(host);
 
     hostEl = host;
@@ -625,7 +512,6 @@ import type { Settings } from '../core/types';
     resizeEl = resize;
     resizeBadgeEl = badge;
     cmdBackdropEl = cmdModal;
-    switcherEl = switcher;
 
     // The edge only opens the sidebar. Once it is open, page pointermoves keep it open. When the
     // full-viewport stage shrinks, Chromium fires enter here for the page's last pointer position,
@@ -978,161 +864,109 @@ import type { Settings } from '../core/types';
     });
   }
 
-  function shortSwitcherHost(url: string): string {
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        return parsed.hostname.replace(/^www\./, '');
-      }
-      return parsed.protocol.replace(/:$/, '');
-    } catch {
-      return '';
-    }
+  let switcherReadyTimer: ReturnType<typeof setTimeout> | undefined;
+  /** Longer than the Service Worker's own wait for the frame (2 s), so that one normally wins. */
+  const SWITCHER_READY_TIMEOUT_MS = 2500;
+
+  function closeTabSwitcher(session?: string): void {
+    if (session !== undefined && session !== switcherSession) return;
+    clearTimeout(switcherReadyTimer);
+    const focusWasInFrame = switcherHostEl !== null && document.activeElement === switcherHostEl;
+    switcherSession = null;
+    switcherHostEl?.remove();
+    switcherHostEl = null;
+    switcherFrameEl = null;
+    if (focusWasInFrame) switcherReturnFocus?.focus({ preventScroll: true });
+    switcherReturnFocus = null;
   }
 
-  function closeTabSwitcher(): void {
-    switcherSeq += 1;
-    switcherOpen = false;
-    switcherLoading = false;
-    switcherItems = [];
-    switcherIndex = 0;
-    switcherPendingDelta = 0;
-    if (switcherEl) {
-      switcherEl.classList.remove('open');
-      switcherEl.replaceChildren();
-    }
+  function deepActiveElement(): Element | null {
+    let el: Element | null = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    return el;
   }
 
-  function commitTabSwitcher(explicitTabId?: number): void {
-    const targetId = explicitTabId ?? switcherItems[switcherIndex]?.id;
-    closeTabSwitcher();
-    if (targetId !== undefined && chrome.runtime?.id) {
-      chrome.runtime
-        .sendMessage({ arclineSwitchTabId: targetId })
-        .catch(debugWarn('overlay: switch tab'));
+  function sendSwitcherInput(input: SwitcherInput): void {
+    const session = switcherSession;
+    if (!session || !chrome.runtime?.id) return;
+    if (input.type === 'release') {
+      if (switcherReleaseSent) return;
+      switcherReleaseSent = true;
     }
-  }
-
-  function renderTabSwitcher(): void {
-    if (!switcherOpen || switcherItems.length === 0) {
-      if (switcherEl) {
-        switcherEl.classList.remove('open');
-        switcherEl.replaceChildren();
-      }
-      return;
-    }
-    ensureHostMounted();
-    if (!switcherEl) return;
-    applyZoomCompensation();
-    if (switcherAccentHex) {
-      switcherEl.style.setProperty('--arcline-sw-accent', switcherAccentHex);
-      switcherEl.style.setProperty(
-        '--arcline-sw-accent-bg',
-        `color-mix(in oklch, ${switcherAccentHex} 26%, rgba(255, 255, 255, 0.08))`,
-      );
-    } else {
-      switcherEl.style.removeProperty('--arcline-sw-accent');
-      switcherEl.style.removeProperty('--arcline-sw-accent-bg');
-    }
-
-    const fragment = document.createDocumentFragment();
-    switcherItems.forEach((item, idx) => {
-      const selected = idx === switcherIndex;
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = `arcline-switcher-card${selected ? ' active' : ''}`;
-      btn.setAttribute('role', 'option');
-      btn.setAttribute('aria-selected', selected ? 'true' : 'false');
-      btn.setAttribute('data-tab-id', String(item.id));
-      btn.addEventListener('click', () => commitTabSwitcher(item.id));
-
-      const preview = document.createElement('div');
-      preview.className = 'arcline-switcher-preview';
-      const safeFav =
-        item.favIconUrl && /^(?:https?:|data:image\/)/i.test(item.favIconUrl)
-          ? item.favIconUrl
-          : undefined;
-      const badge = document.createElement('div');
-      badge.className = 'arcline-switcher-badge';
-      if (safeFav) {
-        const favImg = document.createElement('img');
-        favImg.src = safeFav;
-        favImg.alt = '';
-        badge.append(favImg);
-      } else {
-        badge.textContent = (item.title.trim()[0] ?? 'T').toUpperCase();
-      }
-      const host = document.createElement('span');
-      host.className = 'arcline-switcher-host';
-      host.textContent = shortSwitcherHost(item.url);
-      preview.append(badge, host);
-
-      const meta = document.createElement('div');
-      meta.className = 'arcline-switcher-meta';
-      if (safeFav) {
-        const icon = document.createElement('img');
-        icon.className = 'arcline-switcher-favicon';
-        icon.src = safeFav;
-        icon.alt = '';
-        meta.append(icon);
-      }
-      const title = document.createElement('span');
-      title.className = 'arcline-switcher-title';
-      title.textContent = item.title;
-      meta.append(title);
-
-      btn.append(preview, meta);
-      fragment.append(btn);
-    });
-    switcherEl.replaceChildren(fragment);
-    switcherEl.classList.add('open');
-  }
-
-  function handleCtrlTabStep(direction: 1 | -1): void {
-    ctrlHeldNow = true;
-    if (switcherOpen) {
-      switcherIndex = stepSwitcherIndex(switcherIndex, direction, switcherItems.length);
-      renderTabSwitcher();
-      return;
-    }
-    if (switcherLoading) {
-      switcherPendingDelta += direction;
-      return;
-    }
-    if (!chrome.runtime?.id) return;
-    switcherLoading = true;
-    switcherPendingDelta = 0;
-    const seq = ++switcherSeq;
     chrome.runtime
-      .sendMessage({ arclineGetTabSwitcherList: { direction } })
+      .sendMessage({ arclineSwitcherInput: { session, input } })
       .then((res) => {
-        if (disposed || seq !== switcherSeq) return;
-        switcherLoading = false;
-        const data = (res as { ok?: boolean; data?: TabSwitcherResponse } | undefined)?.data;
-        if (!data || data.items.length === 0) return;
-        const idx = stepSwitcherIndex(data.selectedIndex, switcherPendingDelta, data.items.length);
-        switcherPendingDelta = 0;
-        if (!ctrlHeldNow) {
-          // Ctrl was released quickly before the IPC returned: switch immediately!
-          const targetId = data.items[idx]?.id;
-          closeTabSwitcher();
-          if (targetId !== undefined) {
-            chrome.runtime
-              .sendMessage({ arclineSwitchTabId: targetId })
-              .catch(debugWarn('overlay: switch tab'));
-          }
-          return;
-        }
-        switcherItems = data.items;
-        switcherIndex = idx;
-        switcherAccentHex = data.accentHex;
-        switcherOpen = true;
-        renderTabSwitcher();
+        if (!(res as { ok?: boolean } | undefined)?.ok) closeTabSwitcher(session);
       })
-      .catch((err: unknown) => {
-        debugWarn('overlay: tab switcher list')(err);
-        if (seq === switcherSeq) switcherLoading = false;
-      });
+      .catch(() => closeTabSwitcher(session));
+  }
+
+  /** Focus inside a child frame (a video player, an editor, the sidebar) keeps keys from this page. */
+  function focusIsInChildFrame(): boolean {
+    return /^(IFRAME|FRAME|OBJECT|EMBED)$/.test(deepActiveElement()?.tagName ?? '');
+  }
+
+  /**
+   * The Service Worker asks to show the switcher here. Only a page that has keyboard focus itself
+   * sees the modifier go up; otherwise the switcher opens in its own window.
+   */
+  function showTabSwitcher(session: string): { handled: boolean; released?: boolean } {
+    if (!TAB_SWITCHER_URL || document.hidden || !document.hasFocus() || focusIsInChildFrame()) {
+      return { handled: false };
+    }
+    // Released before the Service Worker asked: a quick tap, switch without showing anything.
+    if (hotkeyModifiers === 'released') return { handled: true, released: true };
+    closeTabSwitcher();
+    const active = deepActiveElement();
+    switcherReturnFocus = active instanceof HTMLElement ? active : null;
+    // Its own host with a closed shadow root: the page cannot reach the frame or its URL, which
+    // names the session.
+    const host = document.createElement('div');
+    host.setAttribute('data-arcline-tab-switcher', 'true');
+    const root = host.attachShadow({ mode: 'closed' });
+    const style = document.createElement('style');
+    style.textContent = `
+      :host {
+        all: initial !important;
+        position: fixed !important;
+        inset: 0 !important;
+        pointer-events: none !important;
+        z-index: 2147483647 !important;
+        display: block !important;
+      }
+      iframe {
+        position: fixed;
+        inset: 0;
+        width: 100vw;
+        height: 100vh;
+        border: 0;
+        background: transparent;
+        opacity: 0;
+        pointer-events: none;
+      }
+      iframe.ready {
+        opacity: 1;
+        pointer-events: auto;
+      }
+    `;
+    const frame = document.createElement('iframe');
+    // Matches the view's own color scheme, so the frame stays transparent around the panel.
+    frame.style.colorScheme = 'dark';
+    frame.setAttribute('title', 'Arcline Tab Switcher');
+    frame.src = `${TAB_SWITCHER_URL}#${session}`;
+    root.append(style, frame);
+    document.documentElement.append(host);
+    switcherHostEl = host;
+    switcherFrameEl = frame;
+    switcherSession = session;
+    switcherReleaseSent = false;
+    // While a session is open this page forwards Enter, Esc, arrows and digits instead of using
+    // them. If the view never shows (the Service Worker died, the close message was lost), stop.
+    switcherReadyTimer = setTimeout(() => {
+      if (!frame.classList.contains('ready')) closeTabSwitcher(session);
+    }, SWITCHER_READY_TIMEOUT_MS);
+    applyZoomCompensation();
+    return { handled: true, released: false };
   }
 
   function closeCommandBarModal(destroy = false): void {
@@ -1317,16 +1151,17 @@ import type { Settings } from '../core/types';
     commandBarOpen = false;
     resizeEl = null;
     resizeBadgeEl = null;
-    switcherEl = null;
-    switcherOpen = false;
-    switcherLoading = false;
+    switcherHostEl?.remove();
+    switcherHostEl = null;
+    switcherFrameEl = null;
+    switcherSession = null;
   }
 
   const onPointerMove = (e: PointerEvent) => {
     tabHidden = false;
-    if (ctrlHeldNow && !e.ctrlKey) {
-      ctrlHeldNow = false;
-      if (switcherOpen) commitTabSwitcher();
+    // A release this page did not hear as a keyup still shows as a move without the modifier.
+    if (switcherSession && e.isTrusted && noHotkeyModifierHeld(e)) {
+      sendSwitcherInput({ type: 'release' });
     }
     const unzoomedX = toUnzoomedPx(e.clientX);
     lastKnownPointerX = unzoomedX;
@@ -1366,9 +1201,14 @@ import type { Settings } from '../core/types';
   };
 
   const onWindowBlur = () => {
-    ctrlHeldNow = false;
-    if (switcherOpen || switcherLoading) {
-      closeTabSwitcher();
+    hotkeyModifiers = 'unknown';
+    if (switcherSession) {
+      // A click into the switcher's own frame moves focus there, and the frame forwards input.
+      setTimeout(() => {
+        if (!switcherSession || document.activeElement === switcherHostEl) return;
+        sendSwitcherInput({ type: 'dismiss' });
+        closeTabSwitcher();
+      }, 0);
     }
     // Clicking inside an embedded cross-origin webpage iframe (YouTube, Google Docs, etc.)
     // blurs the host window without firing pointerdown on it. Defer 1 tick so Chromium updates
@@ -1386,26 +1226,32 @@ import type { Settings } from '../core/types';
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (settings.ctrlTabSwitcher) {
-      if (e.key === 'Control') ctrlHeldNow = true;
-      if (e.ctrlKey && !e.metaKey && !e.altKey && e.key === 'Tab') {
+    if (e.isTrusted && (e.ctrlKey || e.altKey || e.metaKey)) hotkeyModifiers = 'held';
+    if (switcherSession && e.isTrusted) {
+      const action = switcherKeyDown(e);
+      if (action) {
         e.preventDefault();
         e.stopPropagation();
-        handleCtrlTabStep(e.shiftKey ? -1 : 1);
+        sendSwitcherInput(action);
         return;
       }
-      if (switcherOpen && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
-        e.preventDefault();
-        e.stopPropagation();
-        handleCtrlTabStep(e.key === 'ArrowRight' ? 1 : -1);
-        return;
-      }
-      if ((switcherOpen || switcherLoading) && e.key === 'Escape') {
-        e.preventDefault();
-        e.stopPropagation();
-        closeTabSwitcher();
-        return;
-      }
+    }
+    // Experimental: Ctrl+Tab caught in the page, for browsers where it was not given to Arcline.
+    if (
+      settings.ctrlTabSwitcher &&
+      e.isTrusted &&
+      e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      e.key === 'Tab' &&
+      chrome.runtime?.id
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+      chrome.runtime
+        .sendMessage({ arclineSwitcherCommand: e.shiftKey ? -1 : 1 })
+        .catch(debugWarn('overlay: switcher command'));
+      return;
     }
     if (commandBarOpen && e.key === 'Escape') {
       e.preventDefault();
@@ -1455,10 +1301,9 @@ import type { Settings } from '../core/types';
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
-    if (e.key === 'Control' || (ctrlHeldNow && !e.ctrlKey)) {
-      ctrlHeldNow = false;
-      if (switcherOpen) commitTabSwitcher();
-    }
+    if (!e.isTrusted || !switcherModifiersReleased(e)) return;
+    hotkeyModifiers = 'released';
+    sendSwitcherInput({ type: 'release' });
   };
 
   const onDocumentPointerLeave = () => {
@@ -1467,6 +1312,12 @@ import type { Settings } from '../core/types';
 
   const onWindowMessage = (e: MessageEvent) => {
     if (!e.isTrusted || !EXT_ORIGIN || e.origin !== EXT_ORIGIN) return;
+    if (switcherFrameEl?.contentWindow && e.source === switcherFrameEl.contentWindow) {
+      const type = (e.data as { type?: string } | undefined)?.type;
+      if (type === 'arcline:switcher-ready') switcherFrameEl.classList.add('ready');
+      else if (type === 'arcline:switcher-closed') closeTabSwitcher();
+      return;
+    }
     const fromSidebar = Boolean(iframeEl?.contentWindow && e.source === iframeEl.contentWindow);
     const fromCommandBar = Boolean(
       cmdIframeEl?.contentWindow && e.source === cmdIframeEl.contentWindow,
@@ -1542,7 +1393,8 @@ import type { Settings } from '../core/types';
 
   function performTabHiddenUnload(): void {
     tabHidden = true;
-    ctrlHeldNow = false;
+    hotkeyModifiers = 'unknown';
+    sendSwitcherInput({ type: 'dismiss' });
     closeTabSwitcher();
     if (Date.now() >= commandBarOpenGraceUntil) {
       closeCommandBarModal(true);
@@ -1615,8 +1467,23 @@ import type { Settings } from '../core/types';
           arclineCommandBar?: 'open' | 'toggle' | 'close';
           arclineZoom?: number;
           arclineNativeSidePanel?: boolean;
+          arclineSwitcherShow?: { session?: unknown };
+          arclineSwitcherClose?: { session?: unknown };
         }
       | undefined;
+    if (msg?.arclineSwitcherShow) {
+      const session = msg.arclineSwitcherShow.session;
+      sendResponse(
+        typeof session === 'string' && session ? showTabSwitcher(session) : { handled: false },
+      );
+      return false;
+    }
+    if (msg?.arclineSwitcherClose) {
+      const session = msg.arclineSwitcherClose.session;
+      if (typeof session === 'string') closeTabSwitcher(session);
+      sendResponse({ ok: true });
+      return false;
+    }
     if (typeof msg?.arclineNativeSidePanel === 'boolean') {
       setNativeSidePanelOpen(msg.arclineNativeSidePanel);
       sendResponse({ ok: true });

@@ -421,12 +421,39 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     await tabB.waitForTimeout(80);
     await tabB.keyboard.down('Control');
     await tabB.keyboard.press('Tab');
-    const switcher = tabB.locator('#arcline-overlay-host [data-arcline-tab-switcher]');
-    await expect(switcher).toHaveClass(/open/, { timeout: 5_000 });
+    // The list renders inside an extension frame the page cannot reach: its host's shadow root is
+    // closed, and the page's own DOM holds no cards.
+    const switcherFrame = () => tabB.frames().find((f) => f.url().includes('/tab-switcher.html'));
+    await expect.poll(() => Boolean(switcherFrame()), { timeout: 5_000 }).toBe(true);
+    const switcher = switcherFrame();
+    if (!switcher) throw new Error('switcher frame missing');
     await expect(switcher.locator('[role="option"]')).toHaveCount(3);
     await expect(switcher.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
+    // The page must not reach the list or the session id that lets a view claim it.
+    const sessionId = new URL(switcherFrame()?.url() ?? 'about:blank').hash.slice(1);
+    expect(sessionId).not.toBe('');
+    expect(
+      await tabB.evaluate((id) => {
+        const host = document.querySelector('[data-arcline-tab-switcher]');
+        return {
+          hostPresent: Boolean(host),
+          hostShadow: host?.shadowRoot ?? null,
+          overlayCards:
+            document.getElementById('arcline-overlay-host')?.shadowRoot?.querySelectorAll('[role="option"]')
+              .length ?? -1,
+          idInPerformance: performance.getEntries().some((e) => e.name.includes(id)),
+          idInDom: document.documentElement.outerHTML.includes(id),
+        };
+      }, sessionId),
+    ).toEqual({
+      hostPresent: true,
+      hostShadow: null,
+      overlayCards: 0,
+      idInPerformance: false,
+      idInDom: false,
+    });
     await tabB.keyboard.up('Control');
-    await expect(switcher).not.toHaveClass(/open/);
+    await expect.poll(() => Boolean(switcherFrame())).toBe(false);
     await expect
       .poll(async () =>
         arcline.worker.evaluate(async () => {

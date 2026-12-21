@@ -92,14 +92,25 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
 
     await beta.keyboard.down('Control');
     await beta.keyboard.press('Tab');
-    const switcher = beta.locator('#arcline-overlay-host [data-arcline-tab-switcher]');
-    await expect(switcher).toHaveClass(/open/, { timeout: 5_000 });
+    const switcherFrame = () => beta.frames().find((f) => f.url().includes('/tab-switcher.html'));
+    await expect.poll(() => Boolean(switcherFrame()), { timeout: 5_000 }).toBe(true);
+    const switcher = switcherFrame();
+    if (!switcher) throw new Error('switcher frame missing');
+    await expect(switcher.locator('[role="option"]').first()).toBeVisible();
     const order = await switcher
       .locator('[role="option"]')
       .evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-tab-id'))));
     await beta.keyboard.press('Escape');
     await beta.keyboard.up('Control');
     expect(order.slice(0, 3)).toEqual([ids.beta, ids.gamma, ids.alpha]);
+    // Escape closes the switcher without switching.
+    await expect.poll(() => Boolean(switcherFrame())).toBe(false);
+    expect(
+      await arcline.worker.evaluate(async () => {
+        const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        return t?.url ?? '';
+      }),
+    ).toContain('/page/beta');
   });
 
   test('persistent profile browser restart preserves bookmarks with zero duplicates', async () => {

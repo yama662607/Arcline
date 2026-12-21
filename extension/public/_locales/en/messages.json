@@ -22,5 +22,11 @@
   },
   "cmdOpenCommandBar": {
     "message": "Open the Arcline Command Bar"
+  },
+  "cmdOpenTabSwitcher": {
+    "message": "Open the Arcline Tab Switcher (next tab)"
+  },
+  "cmdOpenTabSwitcherBack": {
+    "message": "Open the Arcline Tab Switcher (previous tab)"
   }
 }
