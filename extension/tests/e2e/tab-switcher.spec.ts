@@ -8,8 +8,10 @@ import { expect, test, VISUAL_DIR } from './fixtures';
 // covered by scripts/real-keys/run.mjs.
 
 const EMACS = {
-  right: ['KeyQ', 'KeyF', 'ArrowRight', 'Tab'],
-  left: ['KeyA', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
+  next: ['KeyQ', 'Tab'],
+  prev: ['KeyA', 'Shift+KeyQ', 'Shift+Tab'],
+  right: ['KeyF', 'ArrowRight'],
+  left: ['KeyB', 'ArrowLeft'],
   down: ['KeyN', 'ArrowDown'],
   up: ['KeyP', 'ArrowUp'],
 };
@@ -90,12 +92,23 @@ test.describe('Tab Switcher across Spaces', () => {
     await play.keyboard.press('p');
     await expect.poll(activeRow).toBe('Work');
     // Up and down go straight from the selected card: it started on the recent row's second card,
-    // so Work's second card (work-one), whatever shorter rows were passed. ⌃A/⌃B back, ⌃F on.
+    // so Work's second card (work-one), whatever shorter rows were passed. ⌃A back, ⌃F on.
     await expect.poll(selectedTab).toBe(await tabIdOf('work-one'));
     await play.screenshot({ path: join(VISUAL_DIR, 'tab-switcher-rows.png') });
     await play.keyboard.press('a');
     await expect.poll(selectedTab).toBe(await tabIdOf('work-two'));
     await play.keyboard.press('f');
+    await expect.poll(selectedTab).toBe(await tabIdOf('work-one'));
+    // ⌃F at the end of the row goes around it; ⌃Q (the hotkey's letter) goes on into the next
+    // Space's row, and ⌃A comes back to the end of this one.
+    await play.keyboard.press('f');
+    await expect.poll(selectedTab).toBe(await tabIdOf('work-two'));
+    await play.keyboard.press('b');
+    await expect.poll(selectedTab).toBe(await tabIdOf('work-one'));
+    await play.keyboard.press('q');
+    await expect.poll(activeRow).toBe(labels[workRow + 1]);
+    await play.keyboard.press('a');
+    await expect.poll(activeRow).toBe('Work');
     await expect.poll(selectedTab).toBe(await tabIdOf('work-one'));
     // A key the user did not bind (⌃K) neither moves the selection nor reaches the page.
     await play.evaluate(() => {
@@ -390,4 +403,90 @@ test('the page left at the hotkey gets its picture while the switcher is open', 
   await page.keyboard.press('Escape');
   await page.keyboard.up('Control');
   void first;
+});
+
+test('⌫ and Delete close the selected tab and keep the switcher open', async ({ arcline }) => {
+  const names = ['alpha', 'beta', 'gamma', 'delta'];
+  const pages: Page[] = [];
+  for (const n of names) {
+    const p = await arcline.context.newPage();
+    await p.goto(`${arcline.serverUrl}/page/${n}`);
+    await p.bringToFront();
+    pages.push(p);
+  }
+  const ids = await arcline.worker.evaluate(async (ns) => {
+    const tabs = await chrome.tabs.query({});
+    const out: Record<string, number> = {};
+    for (const n of ns) out[n] = tabs.find((t) => t.url?.endsWith(`/page/${n}`))?.id ?? -1;
+    // Recent order: delta, gamma, beta, alpha.
+    for (const n of ns) await chrome.tabs.update(out[n], { active: true });
+    return out;
+  }, names);
+  const front = pages[3] as Page;
+  await front.bringToFront();
+  await front.keyboard.down('Control');
+  await arcline.pressSwitcherHotkey();
+  const frame = () => front.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
+  const switcher = frame();
+  if (!switcher) throw new Error('switcher frame missing');
+  const selected = async () =>
+    Number(await switcher.locator('[aria-selected="true"]').getAttribute('data-tab-id'));
+  const open = () =>
+    arcline.worker.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.id));
+  await expect.poll(selected).toBe(ids.gamma);
+
+  // ⌫ closes gamma; beta slides into its place and is selected.
+  await front.keyboard.press('Backspace');
+  await expect.poll(open).not.toContain(ids.gamma);
+  await expect(switcher.locator(`.card[data-tab-id="${ids.gamma}"]`)).toHaveCount(0);
+  await expect.poll(selected).toBe(ids.beta);
+  // Delete does the same.
+  await front.keyboard.press('Delete');
+  await expect.poll(open).not.toContain(ids.beta);
+  await expect.poll(selected).toBe(ids.alpha);
+  expect(front.isClosed()).toBe(false);
+
+  // Still held open: release switches to the tab now selected.
+  await front.keyboard.up('Control');
+  await expect
+    .poll(() =>
+      arcline.worker.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id),
+    )
+    .toBe(ids.alpha);
+});
+
+test('⌫ on the tab the switcher is drawn in closes that tab and the switcher', async ({ arcline }) => {
+  const other = await arcline.context.newPage();
+  await other.goto(`${arcline.serverUrl}/page/alpha`);
+  const front = await arcline.context.newPage();
+  await front.goto(`${arcline.serverUrl}/page/beta`);
+  const frontId = await arcline.worker.evaluate(async () => {
+    const tab = (await chrome.tabs.query({})).find((t) => t.url?.endsWith('/page/beta'));
+    if (tab?.id !== undefined) await chrome.tabs.update(tab.id, { active: true });
+    return tab?.id ?? -1;
+  });
+  await front.bringToFront();
+  await front.keyboard.down('Control');
+  await arcline.pressSwitcherHotkey();
+  const frame = () => front.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
+  await expect(frame()!.locator('[aria-selected="true"]')).toBeVisible();
+  // Back to the first card: the tab in front.
+  await front.keyboard.press('ArrowLeft');
+  await expect
+    .poll(async () => Number(await frame()?.locator('[aria-selected="true"]').getAttribute('data-tab-id')))
+    .toBe(frontId);
+  await front.keyboard.press('Backspace');
+  await expect
+    .poll(() => arcline.worker.evaluate(async () => (await chrome.tabs.query({})).map((t) => t.id)))
+    .not.toContain(frontId);
+  // The page went with its tab; nothing is left to release Control on.
+  await front.keyboard.up('Control').catch(() => undefined);
+  // The next press opens a new switcher: the old one did not stay open behind the closed tab.
+  expect(
+    await arcline.worker.evaluate(
+      () => (globalThis as { arclineTabSwitcherLast?: { reason?: string } }).arclineTabSwitcherLast?.reason,
+    ),
+  ).toBe('closed-origin');
 });

@@ -118,6 +118,8 @@ const tabSwitcherHost = createTabSwitcherHost({
   },
   // The freshest picture of the tab about to be left, taken before the list covers it.
   beforeShow: (origin) => tabPreviews.captureAtHotkey(origin.windowId),
+  closeTab: (windowId, tabId) =>
+    engine.run({ type: 'closeTab', windowId, tabId }).then(() => undefined),
 });
 const tabPreviews = createTabPreviews({ isSwitcherOpen: tabSwitcherHost.isOpen });
 

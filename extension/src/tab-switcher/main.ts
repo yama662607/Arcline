@@ -42,10 +42,17 @@ const listEl = document.getElementById('switcher') as HTMLElement;
 const hintEl = document.getElementById('hint') as HTMLElement;
 const ja = navigator.language.toLowerCase().startsWith('ja');
 
-const NAV_ARROW: Record<SwitcherNav, string> = { right: '→', left: '←', down: '↓', up: '↑' };
+const NAV_ARROW: Record<SwitcherNav, string> = {
+  next: '⇥',
+  prev: '⇤',
+  right: '→',
+  left: '←',
+  down: '↓',
+  up: '↑',
+};
 const IS_ARROW_KEY = /^Arrow/;
 
-/** "→ Q F  ← E ⇧Q  ↓ N  ↑ P · Release to switch · Esc": the bound letters, two per direction. */
+/** "⇥ Q  ⇤ A ⇧Q  → F  ← B  ↓ N  ↑ P · Release to switch · Esc": bound letters, two per direction. */
 function hintText(keys: SwitcherKeyBindings): string {
   const moves = SWITCHER_NAVS.map((nav) => {
     const letters = keys[nav]
@@ -55,8 +62,8 @@ function hintText(keys: SwitcherKeyBindings): string {
     return [NAV_ARROW[nav], ...letters].join(' ');
   }).join('   ');
   return ja
-    ? `${moves}  ・  離すと移動  ・  1–9 で直接  ・  Esc で閉じる`
-    : `${moves}  ·  Release to switch  ·  1–9 jump  ·  Esc close`;
+    ? `${moves}  ・  離すと移動  ・  1–9 で直接  ・  ⌫ でタブを閉じる  ・  Esc でやめる`
+    : `${moves}  ·  Release to switch  ·  1–9 jump  ·  ⌫ close tab  ·  Esc cancel`;
 }
 
 let keys = defaultSwitcherKeys(IS_MAC);

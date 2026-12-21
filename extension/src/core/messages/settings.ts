@@ -161,7 +161,9 @@ export const settingsEn = {
   'settings.shortcuts.tabSwitcher': 'Tab Switcher (hold, press again to move, release to switch)',
   'settings.switcherKeys.title': 'Moving in the Tab Switcher',
   'settings.switcherKeys.hint':
-    'While you hold the switcher’s modifier, these keys move the selection. The first row is every tab by last use; each row below is one Space.',
+    'While you hold the switcher’s modifier, these keys move the selection. The first row is every tab by last use; each row below is one Space. Next and Back go on into the next Space at the end of a row, like the shortcut itself; Right and Left go around the same row. ⌫ or Delete closes the selected tab.',
+  'settings.switcherKeys.next': 'Next',
+  'settings.switcherKeys.prev': 'Back',
   'settings.switcherKeys.right': 'Right (older)',
   'settings.switcherKeys.left': 'Left (newer)',
   'settings.switcherKeys.down': 'Down a row',
@@ -370,7 +372,9 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.shortcuts.tabSwitcher': 'タブスイッチャー（押したまま連打で選び、離して切り替え）',
   'settings.switcherKeys.title': 'タブスイッチャーの中での移動',
   'settings.switcherKeys.hint':
-    'スイッチャーの修飾キーを押している間、これらのキーで選択が動きます。1行目は全タブの使った順、その下は Space ごとの行です。',
+    'スイッチャーの修飾キーを押している間、これらのキーで選択が動きます。1行目は全タブの使った順、その下は Space ごとの行です。「次へ」「戻る」はショートカットと同じく、行の端から次の Space の行へ進みます。「右」「左」は同じ行の中を巡ります。⌫ か Delete で選んでいるタブを閉じます。',
+  'settings.switcherKeys.next': '次へ',
+  'settings.switcherKeys.prev': '戻る',
   'settings.switcherKeys.right': '右（古い方へ）',
   'settings.switcherKeys.left': '左（新しい方へ）',
   'settings.switcherKeys.down': '下の行へ',

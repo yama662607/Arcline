@@ -25,7 +25,7 @@ export const guideEn = {
     'Click the dots at the bottom of the sidebar, or swipe left/right with two fingers on the sidebar.',
   'guide.spaces.tabs.label': 'Jump to a tab',
   'guide.spaces.tabs.body':
-    'Hold the shortcut on the right (Control+Q unless you changed it): the first row lists every tab by last use, each row below one Space. Press it again to move right, use the arrow keys to move and change rows, then let go to switch. A quick tap goes back to the last tab. On a Mac, Q/A, F/B and N/P also move; up and down go straight to the card above or below. Keys can be changed in Settings → Shortcuts.',
+    'Hold the shortcut on the right (Control+Q unless you changed it): the first row lists every tab by last use, each row below one Space. Press it again to move on: past the end of a row it goes into the next Space. The arrow keys move around the same row and change rows; let go to switch. A quick tap goes back to the last tab. On a Mac, Q/A also move on and back like the shortcut, F/B go around the row, and N/P go straight to the card above or below. ⌫ or Delete closes the selected tab. Keys can be changed in Settings → Shortcuts.',
   'guide.spaces.theme.label': 'Colors',
   'guide.spaces.theme.body':
     'Use [palette] next to the Space name to edit its theme color and gradient.',
@@ -126,7 +126,7 @@ export const guideJa: Record<keyof typeof guideEn, string> = {
     'サイドバー下部の点を押すか、サイドバーの上で 2 本指で左右にスワイプします。',
   'guide.spaces.tabs.label': 'タブへ飛ぶ',
   'guide.spaces.tabs.body':
-    '右のショートカット（変えていなければ Control+Q）を押し続けると、1行目に全タブが使った順に、その下に Space ごとの行が並びます。もう一度押すと右へ進み、矢印キーで左右と行を移り、離すとそのタブへ移動します。一瞬押すだけなら直前のタブへ戻ります。Mac では Q/A、F/B、N/P でも動かせます。上下は今の場所の真上・真下のカードへ移ります。キーは設定の「ショートカット」で変えられます。',
+    '右のショートカット（変えていなければ Control+Q）を押し続けると、1行目に全タブが使った順に、その下に Space ごとの行が並びます。もう一度押すと次へ進み、行の端まで来ると次の Space の行へ移ります。矢印キーの左右は同じ行の中を巡り、上下で行を移ります。離すとそのタブへ移動します。一瞬押すだけなら直前のタブへ戻ります。Mac では Q/A がショートカットと同じく進む・戻る、F/B が同じ行の巡回、N/P が真上・真下のカードへの移動です。⌫ か Delete で選んでいるタブを閉じます。キーは設定の「ショートカット」で変えられます。',
   'guide.spaces.theme.label': '色を変える',
   'guide.spaces.theme.body':
     'Space 名の横の [palette] から、テーマカラーやグラデーションを編集できます。',

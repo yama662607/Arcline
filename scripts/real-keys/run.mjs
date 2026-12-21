@@ -158,12 +158,12 @@ const scenarios = [
   },
   {
     name: 'space-rows',
-    what: 'Spaces: ⌃P ⌃P ⌃N ⌃P keeps the column (Work, 2nd card), ⌃F and ⌃A, release → that tab and its Space',
+    what: 'Spaces: ⌃P ⌃P ⌃N ⌃P keeps the column (Work, 2nd card), ⌃F twice goes around the row, release → that tab and its Space',
     // G is in Play, E and F in Work (see setUp); Play and Work are the last two rows.
     mru: 'EFG',
     keys: [
       'ctrl-down', HOT, 'wait:300', 'p', 'wait:300', 'p', 'wait:300', 'n', 'wait:300', 'p', 'wait:300', 'f',
-      'wait:300', 'a',
+      'wait:300', 'f',
       'wait:2000', 'ctrl-up',
     ],
     expect: 'E',
@@ -219,6 +219,21 @@ const scenarios = [
         const n = await pinnedCount(ctx, 'D');
         return n === 0 ? [] : [`page D still has ${n} pin(s)`];
       },
+    },
+  },
+  {
+    // Last: it closes page B (and opens it again afterwards).
+    name: 'close-tab',
+    what: 'Web page: hotkey twice (B), ⌫ closes B and selects A in its place, release → A',
+    mru: 'ABCD',
+    keys: ['ctrl-down', HOT, 'wait:400', HOT, 'wait:600', 'backspace', 'wait:800', 'ctrl-up'],
+    expect: 'A',
+    surface: 'frame',
+    session: { surface: 'frame', outcome: 'switch', reason: 'outcome', connected: true },
+    check: async (ctx) => {
+      const gone = !pageOf(ctx, 'B');
+      if (gone) await (await ctx.newPage()).goto(`${base}/page/B`);
+      return gone ? [] : ['page B is still open'];
     },
   },
 ];

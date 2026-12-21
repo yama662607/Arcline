@@ -4,6 +4,7 @@ import {
   initialSwitcherState,
   isSwitcherInput,
   reduceSwitcher,
+  selectedSwitcherTab,
   type SwitcherEvent,
   type SwitcherFromView,
   type SwitcherInput,
@@ -57,7 +58,9 @@ export type SwitcherEndReason =
   | 'no-origin'
   | 'incognito'
   | 'list-failed'
-  | 'open-failed';
+  | 'open-failed'
+  /** ⌫ on the tab the switcher was drawn in: it closed with that tab. */
+  | 'closed-origin';
 
 export interface SwitcherSessionSummary {
   surface: SwitcherSurface | null;
@@ -76,6 +79,8 @@ export interface TabSwitcherHostDeps {
    * BEFORE_SHOW_MAX_MS): the last moment the page is on screen without it.
    */
   beforeShow?(origin: chrome.tabs.Tab & { id: number; windowId: number }): Promise<void>;
+  /** Closes a tab the way Arcline does elsewhere (the tab taking its place stays in its Space). */
+  closeTab(windowId: number, tabId: number): Promise<void>;
 }
 
 const BEFORE_SHOW_MAX_MS = 150;
@@ -172,11 +177,29 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
     else render(s);
   }
 
+  /** ⌫ or Delete: closes the selected tab and keeps the switcher open on the cards left. */
+  function closeSelected(s: Session): void {
+    if (s.ended) return;
+    const tabId = selectedSwitcherTab(s.state);
+    const windowId = s.originWindowId;
+    if (tabId === undefined || windowId === undefined) return;
+    const close = () => deps.closeTab(windowId, tabId).catch(debugWarn('switcher: close tab'));
+    // The list drawn inside that very tab goes with it: close the switcher first.
+    if (s.surface === 'frame' && tabId === s.originTabId) {
+      void end(s, { type: 'cancel' }, false, 'closed-origin').then(close);
+      return;
+    }
+    apply(s, { type: 'closed', tabId });
+    void close();
+  }
+
   function input(s: Session, inp: SwitcherInput): void {
     if (inp.type === 'release') {
       setTimeout(() => apply(s, { type: 'commit' }), RELEASE_SETTLE_MS);
     } else if (inp.type === 'dismiss') {
       void end(s, { type: 'cancel' }, false, 'dismiss');
+    } else if (inp.type === 'close') {
+      closeSelected(s);
     } else {
       apply(s, inp);
     }
@@ -256,7 +279,7 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
       if (origin.incognito) {
         await end(s, { type: 'cancel' }, false, 'incognito');
         let delta: number = direction;
-        for (const m of s.state.pendingMoves) if (m.type === 'step') delta += m.delta;
+        for (const m of s.state.pendingMoves) if (m.type !== 'move') delta += m.delta;
         await cycleInTabStrip(origin, delta);
         return;
       }
@@ -321,7 +344,7 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
         (live.surface === 'window' && live.hostWindowId === undefined);
       const stale = !live.port && Date.now() - live.createdAt > CONNECT_TIMEOUT_MS;
       if (fromThisSwitcher && !stale) {
-        apply(live, { type: 'step', delta: direction });
+        apply(live, { type: 'advance', delta: direction });
         return;
       }
       // A press in another browser window starts over there.

@@ -16,20 +16,24 @@ import type { Settings } from '../../core/types';
 import { useT } from '../i18n';
 
 const NAV_LABEL: Record<SwitcherNav, MessageKey> = {
+  next: 'settings.switcherKeys.next',
+  prev: 'settings.switcherKeys.prev',
   right: 'settings.switcherKeys.right',
   left: 'settings.switcherKeys.left',
   down: 'settings.switcherKeys.down',
   up: 'settings.switcherKeys.up',
 };
 
-/** One-click sets of keys; each replaces all four directions. */
+/** One-click sets of keys; each replaces every direction. */
 const PRESETS: ReadonlyArray<{ id: string; label: MessageKey; keys: SwitcherKeyBindings }> = [
   {
     id: 'emacs',
     label: 'settings.switcherKeys.presetEmacs',
     keys: {
-      right: ['KeyQ', 'KeyF', 'ArrowRight', 'Tab'],
-      left: ['KeyA', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
+      next: ['KeyQ', 'Tab'],
+      prev: ['KeyA', 'Shift+KeyQ', 'Shift+Tab'],
+      right: ['KeyF', 'ArrowRight'],
+      left: ['KeyB', 'ArrowLeft'],
       down: ['KeyN', 'ArrowDown'],
       up: ['KeyP', 'ArrowUp'],
     },
@@ -38,8 +42,10 @@ const PRESETS: ReadonlyArray<{ id: string; label: MessageKey; keys: SwitcherKeyB
     id: 'vim',
     label: 'settings.switcherKeys.presetVim',
     keys: {
-      right: ['KeyQ', 'KeyL', 'ArrowRight', 'Tab'],
-      left: ['KeyA', 'Shift+KeyQ', 'KeyH', 'ArrowLeft', 'Shift+Tab'],
+      next: ['KeyQ', 'Tab'],
+      prev: ['KeyA', 'Shift+KeyQ', 'Shift+Tab'],
+      right: ['KeyL', 'ArrowRight'],
+      left: ['KeyH', 'ArrowLeft'],
       down: ['KeyJ', 'ArrowDown'],
       up: ['KeyK', 'ArrowUp'],
     },
@@ -48,8 +54,10 @@ const PRESETS: ReadonlyArray<{ id: string; label: MessageKey; keys: SwitcherKeyB
     id: 'wasd',
     label: 'settings.switcherKeys.presetWasd',
     keys: {
-      right: ['KeyQ', 'KeyD', 'ArrowRight', 'Tab'],
-      left: ['KeyA', 'Shift+KeyQ', 'ArrowLeft', 'Shift+Tab'],
+      next: ['KeyQ', 'Tab'],
+      prev: ['Shift+KeyQ', 'Shift+Tab'],
+      right: ['KeyD', 'ArrowRight'],
+      left: ['KeyA', 'ArrowLeft'],
       down: ['KeyS', 'ArrowDown'],
       up: ['KeyW', 'ArrowUp'],
     },
@@ -58,8 +66,10 @@ const PRESETS: ReadonlyArray<{ id: string; label: MessageKey; keys: SwitcherKeyB
     id: 'arrows',
     label: 'settings.switcherKeys.presetArrows',
     keys: {
-      right: ['ArrowRight', 'Tab'],
-      left: ['ArrowLeft', 'Shift+Tab'],
+      next: ['Tab'],
+      prev: ['Shift+Tab'],
+      right: ['ArrowRight'],
+      left: ['ArrowLeft'],
       down: ['ArrowDown'],
       up: ['ArrowUp'],
     },

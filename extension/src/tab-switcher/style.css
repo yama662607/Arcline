@@ -33,9 +33,6 @@ body {
   gap: 8px;
   width: max-content;
 }
-.row:not(.active) .cards {
-  opacity: 0.62;
-}
 /* The row's name sits above its cards and stays in view when the grid scrolls sideways. */
 .row-head {
   position: sticky;

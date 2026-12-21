@@ -16,6 +16,7 @@ import {
   stepSwitcherIndex,
   switcherKeyDown,
   reduceSwitcher,
+  selectedSwitcherTab,
   type SwitcherEvent,
   type SwitcherState,
   initialSwitcherState,
@@ -92,18 +93,18 @@ describe('hotkey switcher keys', () => {
       mac,
     );
 
-  it('moves right with Q and F, left with E, ⇧Q and B, down with N, up with P on a Mac', () => {
-    expect(ctrl('KeyQ')).toEqual({ type: 'step', delta: 1 });
+  it('goes on with Q and back with A or ⇧Q, around the row with F and B, down N, up P on a Mac', () => {
+    expect(ctrl('KeyQ')).toEqual({ type: 'advance', delta: 1 });
+    expect(ctrl('KeyA')).toEqual({ type: 'advance', delta: -1 });
+    expect(ctrl('KeyQ', true)).toEqual({ type: 'advance', delta: -1 });
     expect(ctrl('KeyF')).toEqual({ type: 'step', delta: 1 });
-    expect(ctrl('KeyA')).toEqual({ type: 'step', delta: -1 });
-    expect(ctrl('KeyE')).toBeNull();
-    expect(ctrl('KeyQ', true)).toEqual({ type: 'step', delta: -1 });
     expect(ctrl('KeyB')).toEqual({ type: 'step', delta: -1 });
+    expect(ctrl('KeyE')).toBeNull();
     expect(ctrl('KeyN')).toEqual({ type: 'move', delta: 1 });
     expect(ctrl('KeyP')).toEqual({ type: 'move', delta: -1 });
   });
 
-  it('moves with arrows and Tab everywhere, and with no letter outside a Mac', () => {
+  it('goes on with Tab and around the row with the arrows everywhere, with no letter outside a Mac', () => {
     for (const bindings of [mac, other]) {
       expect(switcherKeyDown(key({ key: 'ArrowRight', code: 'ArrowRight' }), bindings)).toEqual({
         type: 'step',
@@ -113,9 +114,13 @@ describe('hotkey switcher keys', () => {
         type: 'move',
         delta: -1,
       });
+      expect(switcherKeyDown(key({ key: 'Tab', code: 'Tab', ctrlKey: true }), bindings)).toEqual({
+        type: 'advance',
+        delta: 1,
+      });
       expect(
         switcherKeyDown(key({ key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true }), bindings),
-      ).toEqual({ type: 'step', delta: -1 });
+      ).toEqual({ type: 'advance', delta: -1 });
     }
     expect(switcherKeyDown(key({ key: 'n', code: 'KeyN', ctrlKey: true }), other)).toBeNull();
   });
@@ -129,7 +134,14 @@ describe('hotkey switcher keys', () => {
   });
 
   it('follows the user’s own bindings and ignores keys they did not bind', () => {
-    const vim = { right: ['KeyL'], left: ['KeyH'], down: ['KeyJ'], up: ['KeyK'] };
+    const vim = {
+      next: [],
+      prev: [],
+      right: ['KeyL'],
+      left: ['KeyH'],
+      down: ['KeyJ'],
+      up: ['KeyK'],
+    };
     expect(switcherKeyDown(key({ key: 'j', code: 'KeyJ', ctrlKey: true }), vim)).toEqual({
       type: 'move',
       delta: 1,
@@ -149,6 +161,18 @@ describe('hotkey switcher keys', () => {
       index: 8,
     });
     expect(switcherKeyDown(key({ key: '0', code: 'Digit0' }), mac)).toBeNull();
+  });
+
+  it('closes the selected tab with ⌫ or Delete', () => {
+    for (const code of ['Backspace', 'Delete']) {
+      expect(switcherKeyDown(key({ key: code, code, ctrlKey: true }), mac)).toEqual({
+        type: 'close',
+      });
+      // Held down: one tab, not every card that slides into its place.
+      expect(
+        switcherKeyDown(key({ key: code, code, ctrlKey: true, repeat: true }), mac),
+      ).toBeNull();
+    }
   });
 
   it('commits on Enter and Space, cancels on Escape, ignores a bare modifier', () => {
@@ -191,9 +215,11 @@ describe('hotkey switcher keys', () => {
       true,
     );
     expect(clean).toEqual({
-      right: ['KeyQ'],
-      left: ['Shift+KeyQ'],
-      // Not stored: the default for this platform.
+      // Not stored: the defaults for this platform. Next and back come first and keep their keys.
+      next: ['KeyQ', 'Tab'],
+      prev: ['KeyA', 'Shift+KeyQ', 'Shift+Tab'],
+      right: [],
+      left: [],
       down: ['KeyN', 'ArrowDown'],
       up: ['KeyP'],
     });
@@ -201,8 +227,29 @@ describe('hotkey switcher keys', () => {
     expect(sanitizeSwitcherKeys(['KeyQ'], true)).toBeNull();
   });
 
+  it('hands the hotkey letter and Tab of a save from before next and back to them', () => {
+    const old = {
+      right: ['KeyQ', 'KeyL', 'ArrowRight', 'Tab'],
+      left: ['KeyA', 'Shift+KeyQ', 'KeyH', 'ArrowLeft', 'Shift+Tab'],
+      down: ['KeyJ', 'ArrowDown'],
+      up: ['KeyK', 'ArrowUp'],
+    };
+    expect(sanitizeSwitcherKeys(old, true)).toEqual({
+      next: ['KeyQ', 'Tab'],
+      prev: ['KeyA', 'Shift+KeyQ', 'Shift+Tab'],
+      right: ['KeyL', 'ArrowRight'],
+      left: ['KeyH', 'ArrowLeft'],
+      down: ['KeyJ', 'ArrowDown'],
+      up: ['KeyK', 'ArrowUp'],
+    });
+  });
+
   it('keeps an empty direction the user cleared', () => {
-    expect(sanitizeSwitcherKeys({ right: [], left: [], up: [], down: [] }, true)).toEqual({
+    expect(
+      sanitizeSwitcherKeys({ next: [], prev: [], right: [], left: [], up: [], down: [] }, true),
+    ).toEqual({
+      next: [],
+      prev: [],
       right: [],
       left: [],
       up: [],
@@ -230,11 +277,102 @@ describe('hotkey switcher state', () => {
   });
   const run = (...events: SwitcherEvent[]): SwitcherState =>
     events.reduce(reduceSwitcher, initialSwitcherState());
+  const next: SwitcherEvent = { type: 'advance', delta: 1 };
+  const back: SwitcherEvent = { type: 'advance', delta: -1 };
   const right: SwitcherEvent = { type: 'step', delta: 1 };
   const left: SwitcherEvent = { type: 'step', delta: -1 };
   const down: SwitcherEvent = { type: 'move', delta: 1 };
   const up: SwitcherEvent = { type: 'move', delta: -1 };
   const commit: SwitcherEvent = { type: 'commit' };
+
+  it('goes on with the hotkey past the end of a row into the next Space, and round to the top', () => {
+    // Recent row: 10 11 12 13 14; Work: 10 12 13; Play: 11 14.
+    const at = (st: SwitcherState) => [st.row, st.col];
+    expect(at(run(loaded(3), next))).toEqual([0, 4]);
+    expect(at(run(loaded(4), next))).toEqual([1, 0]);
+    expect(at(run(loaded(4), next, next, next, next))).toEqual([2, 0]);
+    expect(at(run(loaded(4), next, next, next, next, next, next))).toEqual([0, 0]);
+    // Back from the start of a row: the last card of the row above, round to the last row.
+    expect(at(run(loaded(0, 1), back))).toEqual([0, 4]);
+    expect(at(run(loaded(0), back))).toEqual([2, 1]);
+    // Presses made before the list loaded count the same way.
+    expect(at(run(next, next, next, loaded(3)))).toEqual([1, 1]);
+  });
+
+  it('goes around the same row with right and left', () => {
+    expect(run(loaded(4), right).row).toBe(0);
+    expect(run(loaded(4), right).col).toBe(0);
+    expect(run(loaded(0, 2), left).row).toBe(2);
+    expect(run(loaded(0, 2), left).col).toBe(1);
+  });
+
+  it('drops a closed tab from every row and keeps the selection in place', () => {
+    // Recent row 10 11 12 13 14, on 12; Work 10 12 13.
+    const st = run(loaded(2), { type: 'closed', tabId: 12 });
+    expect(st.rows?.map((r) => r.items.map((t) => t.id))).toEqual([
+      [10, 11, 13, 14],
+      [10, 13],
+      [11, 14],
+    ]);
+    expect([st.row, st.col]).toEqual([0, 2]);
+    expect(selectedSwitcherTab(st)).toBe(13);
+    // The last card of a row: the one before it.
+    expect(selectedSwitcherTab(run(loaded(4), { type: 'closed', tabId: 14 }))).toBe(13);
+    // A row left empty: on to the next row with tabs; nothing left at all closes the switcher.
+    const play = run(loaded(0, 2), { type: 'closed', tabId: 11 }, { type: 'closed', tabId: 14 });
+    expect([play.row, play.col]).toEqual([0, 0]);
+    expect(play.outcome).toBeNull();
+    const one: TabSwitcherRow[] = [{ kind: 'recent', title: '', items: [tab(10)] }];
+    const last = [
+      { type: 'loaded', data: { rows: one, row: 0, col: 0, activeTabId: 10 } } as SwitcherEvent,
+      { type: 'closed', tabId: 10 } as SwitcherEvent,
+    ].reduce(reduceSwitcher, initialSwitcherState());
+    expect(last.outcome).toEqual({ type: 'cancel' });
+  });
+
+  it('passes over a row emptied by closing when moving up or down', () => {
+    // Work loses all three tabs from the recent row: down from the recent row lands on Play.
+    const st = run(
+      loaded(0),
+      { type: 'closed', tabId: 10 },
+      { type: 'closed', tabId: 12 },
+      { type: 'closed', tabId: 13 },
+      down,
+    );
+    expect(st.rows?.[st.row]?.title).toBe('Play');
+    expect(selectedSwitcherTab(st)).toBeDefined();
+    expect(
+      selectedSwitcherTab(
+        run(
+          loaded(0),
+          { type: 'closed', tabId: 10 },
+          { type: 'closed', tabId: 12 },
+          { type: 'closed', tabId: 13 },
+          down,
+          up,
+        ),
+      ),
+    ).toBeDefined();
+  });
+
+  it('skips a row with no tabs when going on', () => {
+    const [recent, work, play] = rows as [TabSwitcherRow, TabSwitcherRow, TabSwitcherRow];
+    const withEmpty: TabSwitcherRow[] = [recent, { ...work, items: [] }, play];
+    const st = [
+      {
+        type: 'loaded',
+        data: { rows: withEmpty, row: 0, col: 4, activeTabId: 10 },
+      } as SwitcherEvent,
+      next,
+    ].reduce(reduceSwitcher, initialSwitcherState());
+    expect([st.row, st.col]).toEqual([2, 0]);
+  });
+
+  it('keeps the column a hotkey press lands on for up and down', () => {
+    // Into Play's second card by going on, then up: Work's second card.
+    const st = run(loaded(4), next, next, next, next, next, up);
+    expect([st.row, st.col]).toEqual([1, 1]);
+  });
 
   it('steps along the recent row with each press and switches on release', () => {
     expect(run(loaded(), right, commit).outcome).toEqual({ type: 'switch', tabId: 12 });

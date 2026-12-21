@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { IS_MAC } from '../platform';
 import { completeSettings, DEFAULT_SETTINGS } from '../settings';
+import { defaultSwitcherKeys } from '../tab-switcher';
 
 describe('completeSettings', () => {
   it('fills defaults for missing or invalid fields', () => {
@@ -44,7 +46,10 @@ describe('completeSettings', () => {
 
   it('keeps the Tab Switcher keys the user set, cleaned, and null for the defaults', () => {
     const keys = { right: ['KeyL'], left: ['KeyH', 'Enter'], down: ['KeyJ'], up: ['KeyK'] };
-    expect(completeSettings({ switcherKeys: keys }).switcherKeys).toEqual({
+    expect(completeSettings({ switcherKeys: keys as never }).switcherKeys).toEqual({
+      // Not saved: this platform's defaults (tests run as a Mac or not, like the build machine).
+      next: defaultSwitcherKeys(IS_MAC).next,
+      prev: defaultSwitcherKeys(IS_MAC).prev,
       right: ['KeyL'],
       left: ['KeyH'],
       down: ['KeyJ'],
