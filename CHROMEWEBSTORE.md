@@ -28,16 +28,19 @@ Hover the left edge and it slides out at 0px of layout width. `⌃G`, or the doc
 2. Command Bar (`⌘T`)
 `⌘T` on any page searches the web (Google, DuckDuckGo, or Brave), open tabs, Favorites, Space pins and folders, history, and archived tabs. Type a site's short name and press Tab to search inside that site.
 
-3. Space colors
+3. Tab Switcher (⌃Q)
+Hold ⌃Q to see every tab in this window with a picture of its page, most recent first, and one row per Space below. Press ⌃Q again to move on; past the end of a row it goes into the next Space. Let go to switch. ⌫ closes the selected tab. The move keys can be changed in Settings.
+
+4. Space colors
 Each Space can use one to three colors, a harmony (Manual, Analogous, Complementary, Triadic), its own intensity and film grain, and its own light or dark appearance. A two-finger horizontal swipe on the sidebar changes Spaces and does not trigger Back or Forward.
 
-4. Folders, favorites, pins
+5. Folders, favorites, pins
 Hover a folder to see and search its contents beside the sidebar. Arrow keys and Enter open a result. Drag Favorites to reorder them. `−` unloads an open pin. `×` removes a closed pin.
 
-5. Arc import
+6. Arc import
 Import `StorableSidebar.json`: Spaces (colors, grain, light or dark, icons), pinned tabs, nested folders, and Top Apps. Empty folders and duplicate URLs are removed.
 
-6. CLI, Raycast, bookmarks
+7. CLI, Raycast, bookmarks
 A bundled skill and CLI let Claude Code, Codex, and other coding agents edit Spaces, Favorites, and pins. The Raycast extension has seven commands for tabs, Spaces, and Favorites. Install both from the Guide, under Tools (or at https://github.com/yama662607/Arcline/tree/main/integrations/raycast). Favorites and Space folders are saved in Other Bookmarks / Arcline. Idle temporary tabs are archived.
 
 Permissions
@@ -70,16 +73,19 @@ Arcline は、Chrome と Brave の縦サイドバーです。普段は左端に�
 2. コマンドバー（`⌘T`）
 どのページでも `⌘T` で開きます。Web 検索（Google、DuckDuckGo、Brave）、開いているタブ、お気に入り、Space のピンとフォルダ、履歴、アーカイブを検索します。サイトの短い名前を入れて Tab を押すと、そのサイトの中を検索できます。
 
-3. Space の色
+3. タブスイッチャー（⌃Q）
+⌃Q を押したままにすると、このウィンドウの全タブがページの画像つきで、使った順に並びます。その下には Space ごとの行が出ます。⌃Q をもう一度押すと次へ進み、行の端まで来ると次の Space の行へ移ります。離すとそのタブへ切り替わります。⌫ で選んでいるタブを閉じます。移動のキーは設定で変えられます。
+
+4. Space の色
 Space ごとに、1〜3 色、調和（手動、類似色、補色、トライアド）、鮮やかさ、フィルムの粒子、ライトかダークかを決められます。サイドバーを 2 本指で横にスワイプすると Space が変わります。ページの戻る・進むにはなりません。
 
-4. フォルダ、お気に入り、ピン
+5. フォルダ、お気に入り、ピン
 フォルダにカーソルを乗せると、右に中身と検索欄が出ます。矢印キーで選んで `Enter` で開きます。お気に入りはドラッグで並べ替えます。開いているピンは `−` でタブだけ閉じ、閉じているピンは `×` で外します。
 
-5. Arc から移す
+6. Arc から移す
 `StorableSidebar.json` を読み込みます。Space（色、粒子、ライト／ダーク、アイコン）、ピン、ネストしたフォルダ、Top Apps が対象です。空のフォルダと、URL が重複した項目は除きます。
 
-6. CLI、Raycast、ブックマーク
+7. CLI、Raycast、ブックマーク
 同梱の Skill と CLI から、Claude Code や Codex などのコーディングエージェントが Space、お気に入り、ピンを編集できます。Raycast 拡張は 7 コマンドで、タブ、Space、お気に入りを扱います。どちらもガイドの「ツール」（または https://github.com/yama662607/Arcline/tree/main/integrations/raycast ）から入れます。お気に入りと Space のフォルダは「その他のブックマーク / Arcline」に保存します。使っていない一時タブはアーカイブします。
 
 権限について
@@ -107,12 +113,12 @@ Space ごとに、1〜3 色、調和（手動、類似色、補色、トライ�
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `extension/public/icons/icon-128.png` | `extension/public/icons/icon-128.png` |
 | Small Promo Tile | 440×280 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-promo-small.png` | `release/cws-screenshots/ja/arcline-promo-small.png` |
 | Screenshot 1 — Floating & docked sidebar + folder peek | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
-| Screenshot 2 — Arc-style unified Command Bar (⌘T) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
-| Screenshot 3 — Space Theme Studio (Reading theme) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
-| Screenshot 4 — 1-click Arc import (`StorableSidebar.json`) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-arc-import.png` | `release/cws-screenshots/ja/arcline-arc-import.png` |
-| Screenshot 5 — AI Agent Skill & Raycast poster | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-tools.png` | `release/cws-screenshots/ja/arcline-tools.png` |
+| Screenshot 2 — Tab Switcher (⌃Q held) with page pictures and Space rows | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-tab-switcher.png` | `release/cws-screenshots/ja/arcline-tab-switcher.png` |
+| Screenshot 3 — Arc-style unified Command Bar (⌘T) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
+| Screenshot 4 — Space Theme Studio (Reading theme) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-theme-studio.png` | `release/cws-screenshots/ja/arcline-theme-studio.png` |
+| Screenshot 5 — 1-click Arc import (`StorableSidebar.json`) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-arc-import.png` | `release/cws-screenshots/ja/arcline-arc-import.png` |
 
-*(High-DPI originals are not in git. Reference copies are on the Mac Studio at `~/Code/Reference/Arcline/screenshots/` (`en` at the top level, Japanese under `ja/`). Store-size 1280×800 copies from the capture script are under `release/cws-screenshots/`. The CWS listing uses Small Promo Tile + five screenshots: overlay, command bar, theme studio, Arc import, and tools.)*
+*(High-DPI originals are not in git. Reference copies are on the Mac Studio at `~/Code/Reference/Arcline/screenshots/` (`en` at the top level, Japanese under `ja/`). Store-size 1280×800 copies from the capture script are under `release/cws-screenshots/`. The CWS listing uses Small Promo Tile + five screenshots: overlay, Tab Switcher, command bar, theme studio, and Arc import. From 1.0.5 the Tab Switcher took the tools poster's slot; the other four and the promo tile are the images approved with 1.0.4 (`release/cws-upload-1.0.4/`), because a fresh capture of the live sites now shows a donation banner over Wikipedia.)*
 
 ---
 
@@ -148,6 +154,7 @@ Space ごとに、1〜3 色、調和（手動、類似色、補色、トライ�
 
 | Version | Date | Changes | Status |
 | --- | --- | --- | --- |
+| 1.0.5 | 2026-12-22 | Tab Switcher (⌃Q held): every tab with a picture of its page, most recent first, then one row per Space; ⌃Q, Q and Tab go on into the next Space at a row's end, F/B and arrows go around the row, N/P straight up and down; ⌫ or Delete closes the selected tab; Start Guide step to try it. Pictures are kept in memory only (`chrome.storage.session`), which needs the new `<all_urls>` host permission for `captureVisibleTab` (no new permission warning). The in-page Ctrl+Tab experiment was removed. | Prepared for submission (package and listing folder ready). Not submitted. |
 | 1.0.4 | 2026-12-07 | Folder preview fixes: no flicker when it opens or closes, closes soon after the pointer leaves (and the overlay with it), two-finger Space swipe works while it is open, lines up with its row, does not open for an expanded folder or steal focus from a field. First-run setup creates one Arcline root and one Space. | On GitHub Releases. Submitted to the Chrome Web Store on 2026-12-08, rejected for a keyword list, resubmitted without it the same day; approved and published 2026-12-08. |
 | 1.0.3 | 2026-12-03 | GitHub Release of current main. The overlay survives back-forward cache. Favorites reorder by holding an icon. Folder hover opens a preview to the right. An open pin shows minus, a closed pin shows ×. Chrome surfaces share the search-field rim. Raycast can search live tabs, switch Spaces, and pin the active tab. | On GitHub Releases. Not uploaded; superseded by 1.0.4. |
 | 1.0.2 | 2026-11-29 | Store package. Includes the 1.0.1 work (Command Bar modes, Ctrl+Tab MRU across Service Worker restarts, Ctrl+G, rebuilt Start Guide, in-extension Guide, Native Messaging CLI bridge), a native Side Panel close that slides with Brave, and a context menu that stays on screen so “Move to another Space” remains visible. | Review approved. |

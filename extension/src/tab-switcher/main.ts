@@ -1,4 +1,5 @@
 import './style.css';
+import { resolveLanguage } from '../core/i18n';
 import { IS_MAC } from '../core/platform';
 import { completeSettings } from '../core/settings';
 import type { Settings } from '../core/types';
@@ -40,7 +41,8 @@ document.documentElement.classList.add(surface);
 const panelEl = document.getElementById('panel') as HTMLElement;
 const listEl = document.getElementById('switcher') as HTMLElement;
 const hintEl = document.getElementById('hint') as HTMLElement;
-const ja = navigator.language.toLowerCase().startsWith('ja');
+/** Arcline's language setting once read (Settings → General); the browser's until then. */
+let ja = resolveLanguage(undefined) === 'ja';
 
 const NAV_ARROW: Record<SwitcherNav, string> = {
   next: '⇥',
@@ -72,11 +74,16 @@ hintEl.textContent = hintText(keys);
 void chrome.storage.local
   .get('arcline:settings')
   .then((res) => {
-    keys = resolveSwitcherKeys(
-      completeSettings(res['arcline:settings'] as Partial<Settings> | undefined).switcherKeys,
-      IS_MAC,
-    );
+    const settings = completeSettings(res['arcline:settings'] as Partial<Settings> | undefined);
+    keys = resolveSwitcherKeys(settings.switcherKeys, IS_MAC);
+    ja = resolveLanguage(settings.language) === 'ja';
     hintEl.textContent = hintText(keys);
+    const recent = listEl.querySelector<HTMLElement>('.row.recent');
+    const recentName = recent?.querySelector('.label-name');
+    if (recent && recentName) {
+      recentName.textContent = ja ? '最近' : 'Recent';
+      recent.setAttribute('aria-label', recentName.textContent);
+    }
   })
   .catch(() => undefined);
 

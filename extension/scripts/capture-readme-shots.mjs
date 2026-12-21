@@ -524,6 +524,19 @@ function calloutsFor(lang) {
         toX: 308,
         toY: 162,
       },
+      'arcline-tab-switcher.png': {
+        kicker: '⌃Q TAB SWITCHER',
+        label: '押したまま、全タブを画面つきで。',
+        accent: '#a99bff',
+        labelX: 846,
+        labelY: 12,
+        fromX: 900,
+        fromY: 82,
+        ctrlX: 880,
+        ctrlY: 120,
+        toX: 846,
+        toY: 166,
+      },
       'arcline-command-bar.png': {
         kicker: '⌘T COMMAND BAR',
         label: 'Web、タブ、ピン、履歴を検索。',
@@ -578,6 +591,19 @@ function calloutsFor(lang) {
       ctrlY: 120,
       toX: 308,
       toY: 162,
+    },
+    'arcline-tab-switcher.png': {
+      kicker: '⌃Q TAB SWITCHER',
+      label: 'Hold ⌃Q. Every tab, with its page.',
+      accent: '#a99bff',
+      labelX: 820,
+      labelY: 12,
+      fromX: 900,
+      fromY: 82,
+      ctrlX: 880,
+      ctrlY: 120,
+      toX: 846,
+      toY: 166,
     },
     'arcline-command-bar.png': {
       kicker: '⌘T COMMAND BAR',
@@ -800,7 +826,9 @@ async function captureLocale(lang, outDir, cwsDir) {
     headless: false,
     ignoreDefaultArgs: ['--disable-extensions'],
     viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: 2,
+    // 2 (Retina) used to work; Brave now draws Arcline's out-of-process frames at 1x inside an
+    // emulated 2x page, so they fill a quarter of their box. SHOT_SCALE=2 to try again.
+    deviceScaleFactor: Number(process.env.SHOT_SCALE ?? 1),
     args: [
       '--headless=new',
       `--disable-extensions-except=${DIST_DIR}`,
@@ -906,12 +934,17 @@ async function captureLocale(lang, outDir, cwsDir) {
     await pages.repo.waitForTimeout(160);
 
     // Context menu, over Wikipedia. Not the same page as the sidebar shot.
+    // README only (not a store slide): a failure here leaves the old picture and goes on.
     const wikiFrame = await openSidebar(pages.wiki);
-    const tabBtn = wikiFrame.locator('button').filter({ hasText: copy.noteTitle }).first();
-    await tabBtn.click({ button: 'right', position: { x: 24, y: 12 } });
-    await wikiFrame.getByRole('menuitem', { name: labels.moveToSpace }).hover();
-    await pages.wiki.waitForTimeout(240);
-    await pages.wiki.screenshot({ path: join(outDir, 'arcline-context-menu.png') });
+    try {
+      const tabBtn = wikiFrame.locator('button').filter({ hasText: copy.noteTitle }).first();
+      await tabBtn.click({ button: 'right', position: { x: 24, y: 12 }, timeout: 5000 });
+      await wikiFrame.getByRole('menuitem', { name: labels.moveToSpace }).hover({ timeout: 5000 });
+      await pages.wiki.waitForTimeout(240);
+      await pages.wiki.screenshot({ path: join(outDir, 'arcline-context-menu.png') });
+    } catch (err) {
+      console.warn(`context menu shot skipped [${lang}]: ${String(err).split('\n')[0]}`);
+    }
     await pages.wiki.keyboard.press('Escape');
     await pages.wiki.waitForTimeout(180);
 
@@ -950,7 +983,8 @@ async function captureLocale(lang, outDir, cwsDir) {
     await appleFrame.getByRole('button', { name: labels.editTheme }).click();
     await pages.apple.waitForTimeout(320);
     await pages.apple.screenshot({ path: join(outDir, 'arcline-theme-studio.png') });
-    await appleFrame.getByRole('button', { name: labels.close }).click();
+    // Escape closes the theme editor wherever its close button sits now.
+    await pages.apple.keyboard.press('Escape');
     await pages.apple.waitForTimeout(200);
 
     // Command Bar window, over Wikipedia. ChatGPT's logged-out page is a blank white screen.
@@ -970,6 +1004,40 @@ async function captureLocale(lang, outDir, cwsDir) {
     });
     await pages.wiki.waitForTimeout(500);
     await pages.wiki.screenshot({ path: join(outDir, 'arcline-command-bar.png') });
+    await pages.wiki.keyboard.press('Escape');
+    await pages.wiki.waitForTimeout(300);
+
+    // Slide 2: the Tab Switcher (⌃Q held) with page pictures, over the Node.js site. Each page is
+    // in front for a moment first, the way a person reads it, so its picture is taken.
+    for (const name of ['apple', 'wiki', 'repo', 'docs']) {
+      await pages[name].bringToFront();
+      await pages[name].mouse.move(900, 300);
+      await pages[name].waitForTimeout(1400);
+    }
+    // The window's first, empty tab is not part of the story.
+    await worker.evaluate(async () => {
+      const blank = (await chrome.tabs.query({})).filter((t) => t.url === 'about:blank' && t.id !== undefined);
+      if (blank.length > 0) await chrome.tabs.remove(blank.map((t) => t.id));
+    });
+    const host = pages.docs;
+    await host.bringToFront();
+    await host.waitForTimeout(400);
+    await host.keyboard.down('Control');
+    // The hotkey's own entry point: Playwright cannot press an extension shortcut.
+    await worker.evaluate(() => globalThis.arclineTabSwitcherCommand(1));
+    await host.waitForTimeout(350);
+    await worker.evaluate(() => globalThis.arclineTabSwitcherCommand(1));
+    let switcher;
+    for (let i = 0; i < 50 && !switcher; i++) {
+      switcher = host.frames().find((f) => f.url().includes('/tab-switcher.html'));
+      if (!switcher) await host.waitForTimeout(100);
+    }
+    if (!switcher) throw new Error('the Tab Switcher did not open');
+    await switcher.locator('.card img.shot').first().waitFor({ state: 'visible', timeout: 10_000 });
+    await host.waitForTimeout(700);
+    await host.screenshot({ path: join(outDir, 'arcline-tab-switcher.png') });
+    await host.keyboard.press('Escape');
+    await host.keyboard.up('Control');
 
     // CWS Small Promo Tile (440x280 opaque PNG) combining real floating sidebar + dark Command Bar UI.
     const rawOverlaySrc = `data:image/png;base64,${readFileSync(join(outDir, 'arcline-overlay.png')).toString('base64')}`;
@@ -1016,12 +1084,14 @@ async function captureLocale(lang, outDir, cwsDir) {
     // Export the exact 5 curated CWS screenshots (1280x800 opaque PNG) and clear stale ones.
     const cwsFiles = [
       'arcline-overlay.png',
+      'arcline-tab-switcher.png',
       'arcline-command-bar.png',
       'arcline-theme-studio.png',
       'arcline-arc-import.png',
-      'arcline-tools.png',
     ];
     for (const stale of [
+      // The tools poster stays in docs/screenshots; the store's five slots went to the switcher.
+      'arcline-tools.png',
       'arcline-hero.png',
       'arcline-settings.png',
       'arcline-context-menu.png',
