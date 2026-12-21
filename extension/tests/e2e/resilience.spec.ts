@@ -96,9 +96,9 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
     await expect.poll(() => Boolean(switcherFrame()), { timeout: 5_000 }).toBe(true);
     const switcher = switcherFrame();
     if (!switcher) throw new Error('switcher frame missing');
-    await expect(switcher.locator('[role="option"]').first()).toBeVisible();
+    await expect(switcher.locator('.row.recent [role="option"]').first()).toBeVisible();
     const order = await switcher
-      .locator('[role="option"]')
+      .locator('.row.recent [role="option"]')
       .evaluateAll((els) => els.map((el) => Number(el.getAttribute('data-tab-id'))));
     await beta.keyboard.press('Escape');
     await beta.keyboard.up('Control');

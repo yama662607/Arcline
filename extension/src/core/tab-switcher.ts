@@ -2,11 +2,30 @@ export interface TabSwitcherItem {
   id: number;
   title: string;
   url: string;
+  /** Color of the Space the tab belongs to, shown on cards in the "recent" row. */
+  spaceColor?: string;
+}
+
+/**
+ * One row of the switcher. The first row holds the window's tabs in the order they were last
+ * used, across Spaces; each later row holds one Space's open tabs, in the same order.
+ */
+export interface TabSwitcherRow {
+  kind: 'recent' | 'space';
+  /** The Space's name; empty for the recent row (the view labels it). */
+  title: string;
+  color?: string;
+  /** The Space shown in the sidebar right now. */
+  current?: boolean;
+  items: TabSwitcherItem[];
 }
 
 export interface TabSwitcherResponse {
-  items: TabSwitcherItem[];
-  selectedIndex: number;
+  rows: TabSwitcherRow[];
+  row: number;
+  col: number;
+  /** The tab in front when the switcher opened: moving into a row skips it. */
+  activeTabId?: number;
   accentHex?: string;
 }
 
@@ -51,6 +70,57 @@ export function orderTabsByMru<T extends { id?: number }>(
     }
   }
   return ordered.slice(0, Math.max(0, limit));
+}
+
+export interface SwitcherTabInput {
+  id: number;
+  title: string;
+  url: string;
+  /** The Space the tab belongs to; none for a Favorite or a tab outside every Space. */
+  spaceId?: string;
+}
+
+export interface SwitcherSpaceInput {
+  id: string;
+  title: string;
+  color: string;
+}
+
+/**
+ * The switcher's rows: first every tab in the order last used (with its Space's color), then
+ * one row per Space that has open tabs, in sidebar order, each in the order last used.
+ */
+export function buildSwitcherRows(input: {
+  tabs: readonly SwitcherTabInput[];
+  mruIds: readonly number[];
+  spaces: readonly SwitcherSpaceInput[];
+  currentSpaceId?: string;
+  limit: number;
+}): TabSwitcherRow[] {
+  const colorOf = new Map(input.spaces.map((sp) => [sp.id, sp.color]));
+  const item = (t: SwitcherTabInput): TabSwitcherItem => {
+    const spaceColor = t.spaceId ? colorOf.get(t.spaceId) : undefined;
+    return { id: t.id, title: t.title, url: t.url, ...(spaceColor ? { spaceColor } : {}) };
+  };
+  const rows: TabSwitcherRow[] = [
+    {
+      kind: 'recent',
+      title: '',
+      items: orderTabsByMru(input.tabs, input.mruIds, input.limit).map(item),
+    },
+  ];
+  for (const sp of input.spaces) {
+    const own = input.tabs.filter((t) => t.spaceId === sp.id);
+    if (own.length === 0) continue;
+    rows.push({
+      kind: 'space',
+      title: sp.title,
+      color: sp.color,
+      ...(sp.id === input.currentSpaceId ? { current: true } : {}),
+      items: orderTabsByMru(own, input.mruIds, input.limit).map(item),
+    });
+  }
+  return rows;
 }
 
 /** Computes initial or stepped selection index with wrap-around. */
@@ -105,12 +175,91 @@ export function mergeMru(
   return [...live, ...seeded.filter((id) => !seen.has(id))].slice(0, maxSize);
 }
 
-/** Most tabs the hotkey switcher shows; one per digit key 1–9. */
+/** Most tabs one row of the hotkey switcher shows; one per digit key 1–9. */
 export const HOTKEY_SWITCHER_LIMIT = 9;
+
+/** Directions a key can move the selection in. Right is older in time, left is newer. */
+export type SwitcherNav = 'right' | 'left' | 'up' | 'down';
+export const SWITCHER_NAVS: readonly SwitcherNav[] = ['right', 'left', 'up', 'down'];
+
+/**
+ * Keys that move the selection while the switcher is open, by direction. A key is a
+ * `KeyboardEvent.code` (the physical key, so Option on a Mac or a non-Latin layout cannot change
+ * it), with `Shift+` in front when Shift must be held. The hotkey's own modifier (Control, Option,
+ * Command) is held the whole time and is not part of the key.
+ */
+export type SwitcherKeyBindings = Record<SwitcherNav, string[]>;
+
+/**
+ * Defaults. On macOS they include the Emacs keys every text field there already understands
+ * (⌃F ⌃B ⌃N ⌃P) and the pair next to the default hotkey ⌃Q (Q again, E back). Elsewhere Control
+ * plus a letter is often a browser shortcut the page cannot keep (Ctrl+N, Ctrl+W), so only keys
+ * that are safe to hold Control with.
+ */
+export function defaultSwitcherKeys(mac: boolean): SwitcherKeyBindings {
+  if (mac) {
+    return {
+      right: ['KeyQ', 'KeyF', 'ArrowRight', 'Tab'],
+      left: ['KeyE', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
+      down: ['KeyN', 'ArrowDown'],
+      up: ['KeyP', 'ArrowUp'],
+    };
+  }
+  return {
+    right: ['ArrowRight', 'Tab'],
+    left: ['ArrowLeft', 'Shift+Tab'],
+    down: ['ArrowDown'],
+    up: ['ArrowUp'],
+  };
+}
+
+/** Keys with a fixed meaning (Enter, Space, Esc, 1–9) cannot be bound to a direction. */
+const BINDABLE_CODE_RE =
+  /^(Key[A-Z]|Arrow(Up|Down|Left|Right)|Tab|Comma|Period|Semicolon|Quote|Slash|Backslash|Backquote|BracketLeft|BracketRight|Minus|Equal|Home|End|PageUp|PageDown|IntlRo|IntlYen)$/;
+const MAX_KEYS_PER_NAV = 8;
+
+/** True for a key token `switcherKeyToken` can produce and a direction can be bound to. */
+export function isBindableSwitcherKey(token: string): boolean {
+  const code = token.startsWith('Shift+') ? token.slice(6) : token;
+  return BINDABLE_CODE_RE.test(code);
+}
+
+/**
+ * Cleans stored bindings: drops unknown keys and a key already used by an earlier direction, and
+ * fills a missing direction from the defaults. `null` means "use the defaults".
+ */
+export function sanitizeSwitcherKeys(raw: unknown, mac: boolean): SwitcherKeyBindings | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const obj = raw as Record<string, unknown>;
+  const defaults = defaultSwitcherKeys(mac);
+  const seen = new Set<string>();
+  const result = {} as SwitcherKeyBindings;
+  for (const nav of SWITCHER_NAVS) {
+    const list = Array.isArray(obj[nav]) ? (obj[nav] as unknown[]) : defaults[nav];
+    const keys: string[] = [];
+    for (const k of list) {
+      if (typeof k !== 'string' || !isBindableSwitcherKey(k) || seen.has(k)) continue;
+      if (keys.length >= MAX_KEYS_PER_NAV) break;
+      seen.add(k);
+      keys.push(k);
+    }
+    result[nav] = keys;
+  }
+  return result;
+}
+
+/** The bindings in effect: the user's own, or the defaults for this platform. */
+export function resolveSwitcherKeys(
+  stored: SwitcherKeyBindings | null | undefined,
+  mac: boolean,
+): SwitcherKeyBindings {
+  return stored ?? defaultSwitcherKeys(mac);
+}
 
 /** What a key press while the switcher is open asks for. */
 export type SwitcherKeyAction =
   | { type: 'step'; delta: 1 | -1 }
+  | { type: 'move'; delta: 1 | -1 }
   | { type: 'pick'; index: number }
   | { type: 'commit' }
   | { type: 'cancel' };
@@ -124,21 +273,69 @@ export interface SwitcherKeyEvent {
   metaKey: boolean;
 }
 
+const MODIFIER_KEYS = new Set(['Control', 'Shift', 'Alt', 'Meta', 'CapsLock', 'Fn']);
+
+/** The token a key press is matched (and recorded) as, or `null` for a bare modifier. */
+export function switcherKeyToken(e: Pick<SwitcherKeyEvent, 'key' | 'code' | 'shiftKey'>) {
+  if (!e.code || MODIFIER_KEYS.has(e.key)) return null;
+  return e.shiftKey ? `Shift+${e.code}` : e.code;
+}
+
+const NAV_ACTION: Record<SwitcherNav, SwitcherKeyAction> = {
+  right: { type: 'step', delta: 1 },
+  left: { type: 'step', delta: -1 },
+  down: { type: 'move', delta: 1 },
+  up: { type: 'move', delta: -1 },
+};
+
 /**
- * Maps a keydown while the switcher is open to an action. `Tab` steps like the hotkey itself
- * (a hotkey bound to Ctrl+Tab normally arrives as a browser command and never reaches the page;
- * this covers the case where it does). Digits use `code` so Shift or a JIS layout cannot turn
- * them into symbols.
+ * Maps a keydown while the switcher is open to an action. Enter and Space switch, Esc cancels,
+ * 1–9 pick a card in the selected row (by `code`, so Shift or a JIS layout cannot turn them into
+ * symbols); everything else comes from `bindings`.
  */
-export function switcherKeyDown(e: SwitcherKeyEvent): SwitcherKeyAction | null {
-  if (e.key === 'Tab') return { type: 'step', delta: e.shiftKey ? -1 : 1 };
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') return { type: 'step', delta: 1 };
-  if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') return { type: 'step', delta: -1 };
-  if (e.key === 'Enter' || e.key === ' ') return { type: 'commit' };
+export function switcherKeyDown(
+  e: SwitcherKeyEvent,
+  bindings: SwitcherKeyBindings,
+): SwitcherKeyAction | null {
+  if (e.key === 'Enter' || e.code === 'Space') return { type: 'commit' };
   if (e.key === 'Escape') return { type: 'cancel' };
   const digit = /^Digit([1-9])$/.exec(e.code) ?? /^Numpad([1-9])$/.exec(e.code);
   if (digit) return { type: 'pick', index: Number(digit[1]) - 1 };
+  const token = switcherKeyToken(e);
+  if (!token) return null;
+  for (const nav of SWITCHER_NAVS) {
+    if (bindings[nav].includes(token)) return NAV_ACTION[nav];
+  }
   return null;
+}
+
+const KEY_LABELS: Record<string, string> = {
+  ArrowRight: '→',
+  ArrowLeft: '←',
+  ArrowUp: '↑',
+  ArrowDown: '↓',
+  Comma: ',',
+  Period: '.',
+  Semicolon: ';',
+  Quote: "'",
+  Slash: '/',
+  Backslash: '\\',
+  Backquote: '`',
+  BracketLeft: '[',
+  BracketRight: ']',
+  Minus: '-',
+  Equal: '=',
+  PageUp: 'PgUp',
+  PageDown: 'PgDn',
+};
+
+/** A key token for people: `Shift+KeyQ` → `⇧Q` (Mac) or `Shift+Q`. */
+export function formatSwitcherKey(token: string, mac: boolean): string {
+  const shift = token.startsWith('Shift+');
+  const code = shift ? token.slice(6) : token;
+  const name = KEY_LABELS[code] ?? code.replace(/^Key/, '');
+  if (!shift) return name;
+  return mac ? `⇧${name}` : `Shift+${name}`;
 }
 
 /** True when no hotkey modifier (Control, Alt/Option, Command) is held during this event. */
@@ -160,19 +357,24 @@ export function switcherModifiersReleased(e: SwitcherKeyEvent): boolean {
 export type SwitcherEvent =
   | { type: 'loaded'; data: TabSwitcherResponse }
   | { type: 'step'; delta: number }
+  | { type: 'move'; delta: number }
   | { type: 'pick'; index: number }
   | { type: 'commit' }
   | { type: 'cancel' };
 
 export type SwitcherOutcome = { type: 'switch'; tabId: number } | { type: 'cancel' };
 
+type PendingMove = { type: 'step' | 'move'; delta: number };
+
 export interface SwitcherState {
   /** `null` until the list has loaded. */
-  items: TabSwitcherItem[] | null;
-  selectedIndex: number;
+  rows: TabSwitcherRow[] | null;
+  row: number;
+  col: number;
+  activeTabId?: number;
   accentHex?: string;
-  /** Steps taken before the list loaded. */
-  pendingDelta: number;
+  /** Moves made before the list loaded, replayed in order once it has. */
+  pendingMoves: PendingMove[];
   /** Committed (modifier released, Enter) before the list loaded. */
   pendingCommit: boolean;
   /** A digit pressed before the list loaded. */
@@ -182,18 +384,38 @@ export interface SwitcherState {
 
 export function initialSwitcherState(): SwitcherState {
   return {
-    items: null,
-    selectedIndex: 0,
-    pendingDelta: 0,
+    rows: null,
+    row: 0,
+    col: 0,
+    pendingMoves: [],
     pendingCommit: false,
     pendingPick: null,
     outcome: null,
   };
 }
 
-function settle(state: SwitcherState, index: number): SwitcherOutcome {
-  const target = state.items?.[index];
+function settle(state: SwitcherState, col: number): SwitcherOutcome {
+  const target = state.rows?.[state.row]?.items[col];
   return target ? { type: 'switch', tabId: target.id } : { type: 'cancel' };
+}
+
+/** Where the selection lands in a row it moves into: the most recent tab that is not in front. */
+export function entryColumn(row: TabSwitcherRow, activeTabId: number | undefined): number {
+  const i = row.items.findIndex((t) => t.id !== activeTabId);
+  return i < 0 ? 0 : i;
+}
+
+function applyMove(state: SwitcherState, move: PendingMove): SwitcherState {
+  const rows = state.rows;
+  if (!rows || rows.length === 0) return state;
+  if (move.type === 'step') {
+    const count = rows[state.row]?.items.length ?? 0;
+    return { ...state, col: stepSwitcherIndex(state.col, move.delta, count) };
+  }
+  const row = stepSwitcherIndex(state.row, move.delta, rows.length);
+  const target = rows[row];
+  if (!target) return state;
+  return { ...state, row, col: entryColumn(target, state.activeTabId) };
 }
 
 /** Applies one event. Once the switcher has an outcome, later events change nothing. */
@@ -201,38 +423,41 @@ export function reduceSwitcher(state: SwitcherState, event: SwitcherEvent): Swit
   if (state.outcome) return state;
   switch (event.type) {
     case 'loaded': {
-      const items = event.data.items;
-      const selectedIndex =
-        items.length > 0
-          ? stepSwitcherIndex(event.data.selectedIndex, state.pendingDelta, items.length)
-          : 0;
-      const next: SwitcherState = {
+      const rows = event.data.rows;
+      if (!rows.some((r) => r.items.length > 0)) {
+        return { ...state, rows, pendingMoves: [], outcome: { type: 'cancel' } };
+      }
+      const row = Math.min(Math.max(0, event.data.row), rows.length - 1);
+      const count = rows[row]?.items.length ?? 0;
+      let next: SwitcherState = {
         ...state,
-        items,
-        selectedIndex,
+        rows,
+        row,
+        col: Math.min(Math.max(0, event.data.col), Math.max(0, count - 1)),
+        activeTabId: event.data.activeTabId,
         accentHex: event.data.accentHex,
-        pendingDelta: 0,
+        pendingMoves: [],
       };
-      if (items.length === 0) return { ...next, outcome: { type: 'cancel' } };
-      if (state.pendingPick !== null && state.pendingPick < items.length) {
+      for (const move of state.pendingMoves) next = applyMove(next, move);
+      if (state.pendingPick !== null) {
         return reduceSwitcher(next, { type: 'pick', index: state.pendingPick });
       }
-      if (state.pendingCommit) return { ...next, outcome: settle(next, selectedIndex) };
+      if (state.pendingCommit) return { ...next, outcome: settle(next, next.col) };
       return next;
     }
     case 'step':
-      if (!state.items) return { ...state, pendingDelta: state.pendingDelta + event.delta };
-      return {
-        ...state,
-        selectedIndex: stepSwitcherIndex(state.selectedIndex, event.delta, state.items.length),
-      };
-    case 'pick':
-      if (!state.items) return { ...state, pendingPick: event.index };
-      if (event.index < 0 || event.index >= state.items.length) return state;
-      return { ...state, selectedIndex: event.index, outcome: settle(state, event.index) };
+    case 'move':
+      if (!state.rows) return { ...state, pendingMoves: [...state.pendingMoves, event] };
+      return applyMove(state, event);
+    case 'pick': {
+      if (!state.rows) return { ...state, pendingPick: event.index };
+      const count = state.rows[state.row]?.items.length ?? 0;
+      if (event.index < 0 || event.index >= count) return state;
+      return { ...state, col: event.index, outcome: settle(state, event.index) };
+    }
     case 'commit':
-      if (!state.items) return { ...state, pendingCommit: true };
-      return { ...state, outcome: settle(state, state.selectedIndex) };
+      if (!state.rows) return { ...state, pendingCommit: true };
+      return { ...state, outcome: settle(state, state.col) };
     case 'cancel':
       return { ...state, outcome: { type: 'cancel' } };
   }
@@ -245,17 +470,36 @@ export interface WindowBounds {
   height: number;
 }
 
+/** Card width plus the gap after it. */
+const CARD_PITCH = 177;
+/** The column of row labels on the left of the panel. */
+const LABEL_WIDTH = 92;
+const RECENT_ROW_HEIGHT = 132;
+const SPACE_ROW_HEIGHT = 48;
+/** Padding above and below the rows, and the hint line. */
+const PANEL_CHROME_HEIGHT = 74;
+
 /**
- * Size of the switcher window for `count` cards (card 152px, gap 10px, padding 2×20px), never
- * wider than the browser window it opens over: a window that does not fit gets its bounds
+ * Size of the switcher window for the widest row of `cards` cards and `spaceRows` Space rows,
+ * never wider than the browser window it opens over: a window that does not fit gets its bounds
  * rejected and opens at a default size without focus. Cards shrink to fit instead.
  */
 export function switcherWindowSize(
-  count: number,
-  maxWidth = Number.POSITIVE_INFINITY,
+  cards: number,
+  spaceRows: number,
+  maxSize: { width: number; height: number } = {
+    width: Number.POSITIVE_INFINITY,
+    height: Number.POSITIVE_INFINITY,
+  },
 ): { width: number; height: number } {
-  const cards = Math.max(1, Math.min(count, HOTKEY_SWITCHER_LIMIT));
-  return { width: Math.round(Math.min(cards * 162 + 40, maxWidth - 40)), height: 236 };
+  const n = Math.max(1, Math.min(cards, HOTKEY_SWITCHER_LIMIT));
+  const width = n * CARD_PITCH + LABEL_WIDTH + 40;
+  const height =
+    PANEL_CHROME_HEIGHT + RECENT_ROW_HEIGHT + Math.max(0, spaceRows) * SPACE_ROW_HEIGHT;
+  return {
+    width: Math.round(Math.min(width, maxSize.width - 40)),
+    height: Math.round(Math.min(height, maxSize.height - 40)),
+  };
 }
 
 /** Centers a window of `size` over `origin`, rounded to whole pixels. */
@@ -280,8 +524,9 @@ export type SwitcherSurface = 'frame' | 'window';
 /** Service Worker → switcher view. */
 export type SwitcherToView = {
   type: 'render';
-  items: TabSwitcherItem[];
-  selectedIndex: number;
+  rows: TabSwitcherRow[];
+  row: number;
+  col: number;
   accentHex?: string;
 };
 
@@ -302,6 +547,7 @@ export function isSwitcherInput(v: unknown): v is SwitcherInput {
   const o = v as { type?: unknown; delta?: unknown; index?: unknown };
   switch (o.type) {
     case 'step':
+    case 'move':
       return o.delta === 1 || o.delta === -1;
     case 'pick':
       return typeof o.index === 'number' && Number.isInteger(o.index) && o.index >= 0;

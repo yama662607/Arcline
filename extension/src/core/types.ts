@@ -1,3 +1,4 @@
+import type { SwitcherKeyBindings } from './tab-switcher';
 export type TabGroupColor =
   | 'grey'
   | 'blue'
@@ -67,6 +68,8 @@ export interface Settings {
   ctrlTabSwitcher: boolean;
   /** Custom in-page keyboard shortcuts editable directly in Arcline Settings. */
   customShortcuts: Partial<Record<CustomCommandAction, string>>;
+  /** Keys that move the Tab Switcher's selection; `null` uses the platform defaults. */
+  switcherKeys: SwitcherKeyBindings | null;
 }
 
 export interface ArchivedTab {

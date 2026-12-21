@@ -108,6 +108,7 @@ export const onboardingEn = {
   'onboarding.done.edgeLabel': 'Show the sidebar',
   'onboarding.done.commandLabel': 'Command Bar',
   'onboarding.done.toggleLabel': 'Toggle the sidebar',
+  'onboarding.done.switcherLabel': 'Hold for every tab, let go to jump',
   'onboarding.done.ai.title': 'CLI and Agent Skill',
   'onboarding.done.ai.body':
     'With the CLI and Agent Skill, coding agents can read Spaces, pins, and history, and add pins.',
@@ -227,6 +228,7 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.done.edgeLabel': 'サイドバーを表示',
   'onboarding.done.commandLabel': 'コマンドバー',
   'onboarding.done.toggleLabel': 'サイドバーの開閉',
+  'onboarding.done.switcherLabel': '押したまま全タブを見て、離して移動',
   'onboarding.done.ai.title': 'CLI と Agent Skill',
   'onboarding.done.ai.body':
     'CLI と Agent Skill を使うと、Space、ピン、履歴を読み、ピンを追加できます。',

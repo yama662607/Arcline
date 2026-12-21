@@ -23,6 +23,9 @@ export const guideEn = {
   'guide.spaces.switch.label': 'Switch',
   'guide.spaces.switch.body':
     'Click the dots at the bottom of the sidebar, or swipe left/right with two fingers on the sidebar.',
+  'guide.spaces.tabs.label': 'Jump to a tab',
+  'guide.spaces.tabs.body':
+    'Hold Control and press Q: the first row lists every tab by last use, each row below one Space. Press Q again to move right, E to move back, N and P to change rows, then let go to switch. A quick tap goes back to the last tab. Keys can be changed in Settings → Shortcuts.',
   'guide.spaces.theme.label': 'Colors',
   'guide.spaces.theme.body':
     'Use [palette] next to the Space name to edit its theme color and gradient.',
@@ -121,6 +124,9 @@ export const guideJa: Record<keyof typeof guideEn, string> = {
   'guide.spaces.switch.label': '切り替える',
   'guide.spaces.switch.body':
     'サイドバー下部の点を押すか、サイドバーの上で 2 本指で左右にスワイプします。',
+  'guide.spaces.tabs.label': 'タブへ飛ぶ',
+  'guide.spaces.tabs.body':
+    'Control を押したまま Q を押すと、1行目に全タブが使った順に、その下に Space ごとの行が並びます。Q をもう一度押すと右へ、E で戻り、N と P で行を移り、離すとそのタブへ移動します。一瞬押すだけなら直前のタブへ戻ります。キーは設定の「ショートカット」で変えられます。',
   'guide.spaces.theme.label': '色を変える',
   'guide.spaces.theme.body':
     'Space 名の横の [palette] から、テーマカラーやグラデーションを編集できます。',

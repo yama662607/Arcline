@@ -50,14 +50,25 @@ const SECTIONS = [
   { id: 'help', key: 'guide.help.title' },
 ] as const;
 
-type CommandName = 'toggle-sidebar' | 'next-space' | 'previous-space' | 'toggle-pin';
+type CommandName =
+  | 'toggle-sidebar'
+  | 'next-space'
+  | 'previous-space'
+  | 'toggle-pin'
+  | 'open-tab-switcher';
 
 /** Real bindings from chrome.commands, so the guide never shows a key that isn't assigned. */
 function useCommandKeys(): Partial<Record<CommandName, string[]>> {
   const [keys, setKeys] = useState<Partial<Record<CommandName, string[]>>>({});
   useEffect(() => {
     let active = true;
-    const names: CommandName[] = ['toggle-sidebar', 'next-space', 'previous-space', 'toggle-pin'];
+    const names: CommandName[] = [
+      'toggle-sidebar',
+      'next-space',
+      'previous-space',
+      'toggle-pin',
+      'open-tab-switcher',
+    ];
     void Promise.all(names.map((n) => getCommandKeys(n))).then((list) => {
       if (!active) return;
       setKeys(Object.fromEntries(names.map((n, i) => [n, list[i] ?? []])));
@@ -304,6 +315,11 @@ export function GuideApp() {
                         {shortcut('next-space')}
                       </>
                     ),
+                  },
+                  {
+                    label: t('guide.spaces.tabs.label'),
+                    body: t('guide.spaces.tabs.body'),
+                    keys: shortcut('open-tab-switcher'),
                   },
                   { label: t('guide.spaces.theme.label'), body: t('guide.spaces.theme.body') },
                 ]}

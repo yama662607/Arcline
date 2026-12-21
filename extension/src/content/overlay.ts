@@ -1,10 +1,12 @@
 import { debugWarn, initDebugLogging } from '../core/debug-log';
 import { EdgeHoverMachine } from '../core/edge-hover';
+import { IS_MAC } from '../core/platform';
 import { completeSettings, DEFAULT_SETTINGS } from '../core/settings';
 import { matchCustomShortcut, matchFavoriteShortcut } from '../core/shortcut-keys';
 import {
   noHotkeyModifierHeld,
   type SwitcherInput,
+  resolveSwitcherKeys,
   switcherKeyDown,
   switcherModifiersReleased,
 } from '../core/tab-switcher';
@@ -960,7 +962,7 @@ import type { Settings } from '../core/types';
     switcherFrameEl = frame;
     switcherSession = session;
     switcherReleaseSent = false;
-    // While a session is open this page forwards Enter, Esc, arrows and digits instead of using
+    // While a session is open this page forwards every key press instead of using
     // them. If the view never shows (the Service Worker died, the close message was lost), stop.
     switcherReadyTimer = setTimeout(() => {
       if (!frame.classList.contains('ready')) closeTabSwitcher(session);
@@ -1228,11 +1230,13 @@ import type { Settings } from '../core/types';
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.isTrusted && (e.ctrlKey || e.altKey || e.metaKey)) hotkeyModifiers = 'held';
     if (switcherSession && e.isTrusted) {
-      const action = switcherKeyDown(e);
-      if (action) {
+      const action = switcherKeyDown(e, resolveSwitcherKeys(settings.switcherKeys, IS_MAC));
+      if (action) sendSwitcherInput(action);
+      // Every other key is kept from the page too: with the modifier held, ⌃A or ⌃K would
+      // otherwise edit the text field under the switcher.
+      if (action || !/^(Control|Shift|Alt|Meta|CapsLock|Fn)$/.test(e.key)) {
         e.preventDefault();
         e.stopPropagation();
-        sendSwitcherInput(action);
         return;
       }
     }

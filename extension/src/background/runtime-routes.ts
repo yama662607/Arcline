@@ -1,14 +1,15 @@
 import { debugFallback, debugWarn } from '../core/debug-log';
 import { isOverlayCapableUrl, type OverlayContinuityTracker } from '../core/overlay-continuity';
+import { resolveSpaceMeta } from '../core/colors';
 import {
+  buildSwitcherRows,
   isSwitcherInput,
-  orderTabsByMru,
   type SwitcherInput,
+  type SwitcherTabInput,
   stepSwitcherIndex,
-  type TabSwitcherItem,
   type TabSwitcherResponse,
 } from '../core/tab-switcher';
-import type { Command, SpaceMeta } from '../core/types';
+import type { Command } from '../core/types';
 import {
   swLoadWallpaper,
   swRemoveWallpaper,
@@ -16,11 +17,11 @@ import {
   swSaveWallpaper,
   type WallpaperRpcMessage,
 } from '../core/wallpapers';
+import { activeSpaceOf, hueOf, loadContext, spaceOfTab } from './context';
 import type { Engine } from './engine';
 import type { FrameKind } from './frame-tokens';
 import { issueFrameToken, verifyFrameToken } from './frame-tokens';
 import { createRuntimeRouter, is, type RouteTable } from './runtime-router';
-import { storage } from './storage';
 import type { createTabSwitcherHost } from './tab-switcher-host';
 
 type TriggerCommand = 'open-command-bar' | 'next-space' | 'previous-space' | 'toggle-pin';
@@ -53,40 +54,43 @@ export async function buildTabSwitcherList(
   limit: number,
 ): Promise<TabSwitcherResponse> {
   await deps.tabStateHydrated;
-  const [tabs, activeSpaces, spaceMeta] = await Promise.all([
-    chrome.tabs
-      .query({ windowId })
-      .catch(debugFallback('routes: tabs.query', [] as chrome.tabs.Tab[])),
-    storage
-      .getActiveSpaces()
-      .catch(debugFallback('routes: active spaces', {} as Record<number, string>)),
-    storage
-      .getSpaceMeta()
-      .catch(debugFallback('routes: space meta', {} as Record<string, SpaceMeta>)),
-  ]);
-  const ordered = orderTabsByMru<chrome.tabs.Tab>(tabs, deps.mruForWindow(windowId), limit);
-  const activeSpaceId = activeSpaces[windowId];
-  let accentHex: string | undefined;
-  if (activeSpaceId) {
-    const [spaceNode] = await chrome.bookmarks
-      .get(activeSpaceId)
-      .catch(debugFallback('routes: bookmarks.get', [] as chrome.bookmarks.BookmarkTreeNode[]));
-    const byId = spaceMeta[`id:${activeSpaceId}`];
-    const byName = spaceNode?.title ? spaceMeta[spaceNode.title] : undefined;
-    accentHex = (byId?.theme ?? byName?.theme)?.nodes?.[0]?.hex;
-  }
-  const items: TabSwitcherItem[] = [];
-  for (const t of ordered) {
+  const ctx = await loadContext(windowId);
+  const currentSpaceId = activeSpaceOf(ctx) || undefined;
+  const spaces = ctx.spaces.map((sp) => {
+    const meta = resolveSpaceMeta(ctx.spaceMeta, sp.title, sp.id);
+    return {
+      id: sp.id,
+      title: sp.title,
+      color: meta?.theme?.nodes?.[0]?.hex ?? `hsl(${hueOf(ctx, sp.id)} 70% 62%)`,
+    };
+  });
+  const tabs: SwitcherTabInput[] = [];
+  for (const t of ctx.tabs) {
     if (t.id === undefined) continue;
     const url = t.url ?? t.pendingUrl ?? '';
-    items.push({
+    tabs.push({
       id: t.id,
       title: t.title || url || 'Tab',
       url,
+      spaceId: spaceOfTab(ctx, t),
     });
   }
-  const selectedIndex = items.length > 1 ? stepSwitcherIndex(0, direction, items.length) : 0;
-  return { items, selectedIndex, accentHex };
+  const rows = buildSwitcherRows({
+    tabs,
+    mruIds: deps.mruForWindow(windowId),
+    spaces,
+    currentSpaceId,
+    limit,
+  });
+  const recent = rows[0]?.items ?? [];
+  const accentHex = spaces.find((sp) => sp.id === currentSpaceId)?.color;
+  return {
+    rows,
+    row: 0,
+    col: recent.length > 1 ? stepSwitcherIndex(0, direction, recent.length) : 0,
+    activeTabId: ctx.tabs.find((t) => t.active)?.id,
+    accentHex: accentHex?.startsWith('#') ? accentHex : undefined,
+  };
 }
 
 async function runWallpaperRpc(rpc: WallpaperRpcMessage): Promise<unknown> {

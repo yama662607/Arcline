@@ -39,6 +39,7 @@ import {
 } from '../../onboarding/platform';
 import { useT } from '../i18n';
 import { Favicon } from './Favicon';
+import { SwitcherKeysEditor } from './SwitcherKeysEditor';
 
 const CUSTOM_ACTION_ROWS: ReadonlyArray<{
   action: CustomCommandAction;
@@ -69,6 +70,20 @@ const CUSTOM_ACTION_ROWS: ReadonlyArray<{
     action: 'togglePin',
     commandName: 'toggle-pin',
     labelKey: 'settings.shortcuts.pin',
+  },
+];
+
+/** Browser-level shortcuts shown with their live binding; the switcher has no page fallback. */
+const BROWSER_ROWS: ReadonlyArray<{ id: string; commandName: string; labelKey: MessageKey }> = [
+  ...CUSTOM_ACTION_ROWS.map((r) => ({
+    id: r.action,
+    commandName: r.commandName,
+    labelKey: r.labelKey,
+  })),
+  {
+    id: 'tabSwitcher',
+    commandName: 'open-tab-switcher',
+    labelKey: 'settings.shortcuts.tabSwitcher',
   },
 ];
 
@@ -329,16 +344,16 @@ export function ShortcutSettingsPanel({
           className="flex flex-col divide-y divide-[var(--border-subtle)] rounded-lg border"
           style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}
         >
-          {CUSTOM_ACTION_ROWS.map((row) => {
+          {BROWSER_ROWS.map((row) => {
             const keys = shortcutToKeys(browserCommands[row.commandName] ?? '');
             // ⌘T always reaches the Command Bar through the New Tab page, even unassigned.
             const viaNewTab = row.commandName === 'open-command-bar' && keys.length === 0;
             const shown = viaNewTab ? newTabKeys(IS_MAC) : keys;
             return (
               <div
-                key={row.action}
+                key={row.id}
                 className="flex items-center justify-between gap-3 px-2.5 py-2"
-                data-testid={`browser-shortcut-${row.action}`}
+                data-testid={`browser-shortcut-${row.id}`}
               >
                 <div className="min-w-0">
                   <div className="truncate text-[12px] font-medium">{t(row.labelKey)}</div>
@@ -441,6 +456,12 @@ export function ShortcutSettingsPanel({
             })}
           </div>
         </details>
+      </section>
+
+      {/* The keys that move the Tab Switcher's selection while it is held open */}
+      <section className="arcline-settings-card flex flex-col gap-2.5">
+        <div className="text-[12.5px] font-semibold">{t('settings.switcherKeys.title')}</div>
+        <SwitcherKeysEditor settings={settings} onUpdateSettings={onUpdateSettings} />
       </section>
 
       {/* 2. Controls that aren't shortcuts you can rebind (no duplicates of the list above) */}

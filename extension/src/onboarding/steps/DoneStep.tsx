@@ -10,11 +10,15 @@ export function DoneStep({ headingRef }: StepProps) {
   const mac = isMacPlatform();
   // The real binding, not the manifest suggestion: another extension may own the key.
   const [toggleKeys, setToggleKeys] = useState<string[] | null>(null);
+  const [switcherKeys, setSwitcherKeys] = useState<string[] | null>(null);
 
   useEffect(() => {
     let active = true;
     void getCommandKeys('toggle-sidebar').then((keys) => {
       if (active) setToggleKeys(keys);
+    });
+    void getCommandKeys('open-tab-switcher').then((keys) => {
+      if (active) setSwitcherKeys(keys);
     });
     return () => {
       active = false;
@@ -47,6 +51,12 @@ export function DoneStep({ headingRef }: StepProps) {
             <li className="onb-tile" data-testid="onboarding-toggle-shortcut">
               <Keycaps size="lg" keys={toggleKeys} />
               <span className="onb-tile-label">{t('onboarding.done.toggleLabel')}</span>
+            </li>
+          )}
+          {switcherKeys && switcherKeys.length > 0 && (
+            <li className="onb-tile" data-testid="onboarding-switcher-shortcut">
+              <Keycaps size="lg" keys={switcherKeys} />
+              <span className="onb-tile-label">{t('onboarding.done.switcherLabel')}</span>
             </li>
           )}
         </ul>

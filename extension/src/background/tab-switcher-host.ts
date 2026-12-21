@@ -104,15 +104,10 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
   let session: Session | null = null;
 
   function render(s: Session): void {
-    const { items, selectedIndex, accentHex } = s.state;
-    if (!s.port || !items) return;
+    const { rows, row, col, accentHex } = s.state;
+    if (!s.port || !rows) return;
     try {
-      s.port.postMessage({
-        type: 'render',
-        items,
-        selectedIndex,
-        accentHex,
-      } satisfies SwitcherToView);
+      s.port.postMessage({ type: 'render', rows, row, col, accentHex } satisfies SwitcherToView);
     } catch {
       // The view went away; its disconnect ends the session.
     }
@@ -191,7 +186,11 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
         width: origin.width ?? 1280,
         height: origin.height ?? 800,
       },
-      switcherWindowSize(data.items.length, origin.width ?? 1280),
+      switcherWindowSize(
+        Math.max(0, ...data.rows.map((r) => r.items.length)),
+        data.rows.filter((r) => r.kind === 'space').length,
+        { width: origin.width ?? 1280, height: origin.height ?? 800 },
+      ),
     );
     const win = await chrome.windows.create({
       url: chrome.runtime.getURL(`${VIEW_PATH}?surface=window#${s.id}`),
@@ -249,7 +248,9 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
       s.originTabId = origin.id;
       if (origin.incognito) {
         await end(s, { type: 'cancel' }, false, 'incognito');
-        await cycleInTabStrip(origin, direction + s.state.pendingDelta);
+        let delta: number = direction;
+        for (const m of s.state.pendingMoves) if (m.type === 'step') delta += m.delta;
+        await cycleInTabStrip(origin, delta);
         return;
       }
       if (s.ended) return;

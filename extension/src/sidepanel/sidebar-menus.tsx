@@ -585,7 +585,6 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
         id: 'pin',
         label: t('sidebar.menu.pinToSpace', { name: activeSpace.name }),
         icon: <Pin size={13.5} />,
-        shortcut: '⌃⇧D',
         onSelect: () => {
           void runCmd({
             type: 'pinTab',

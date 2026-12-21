@@ -89,10 +89,6 @@
       "description": "__MSG_cmdPreviousSpace__"
     },
     "toggle-pin": {
-      "suggested_key": {
-        "default": "Alt+Shift+D",
-        "mac": "MacCtrl+Shift+D"
-      },
       "description": "__MSG_cmdTogglePin__"
     },
     "open-command-bar": {
@@ -100,6 +96,10 @@
       "global": true
     },
     "open-tab-switcher": {
+      "suggested_key": {
+        "default": "Ctrl+Q",
+        "mac": "MacCtrl+Q"
+      },
       "description": "__MSG_cmdOpenTabSwitcher__"
     },
     "open-tab-switcher-back": {

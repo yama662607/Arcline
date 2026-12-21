@@ -1,5 +1,7 @@
+import { IS_MAC } from './platform';
 import { normalizeShortcutCombo } from './shortcut-keys';
 import { hasControlChar, isSafeNavigableUrl } from './snapshot';
+import { sanitizeSwitcherKeys } from './tab-switcher';
 import type {
   AutoArchiveHours,
   CommandBarOpenMode,
@@ -32,6 +34,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   favoriteShortcuts: {},
   ctrlTabSwitcher: false,
   customShortcuts: {},
+  switcherKeys: null,
 });
 
 const VALID_THEMES = new Set<ThemeMode>(['system', 'light', 'dark']);
@@ -195,5 +198,6 @@ export function completeSettings(partial?: Partial<Settings> | null): Settings {
     favoriteShortcuts: sanitizeFavoriteShortcuts(partial?.favoriteShortcuts),
     ctrlTabSwitcher,
     customShortcuts: sanitizeCustomShortcuts(partial?.customShortcuts),
+    switcherKeys: sanitizeSwitcherKeys(partial?.switcherKeys, IS_MAC),
   };
 }

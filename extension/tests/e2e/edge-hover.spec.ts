@@ -427,7 +427,8 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     await expect.poll(() => Boolean(switcherFrame()), { timeout: 5_000 }).toBe(true);
     const switcher = switcherFrame();
     if (!switcher) throw new Error('switcher frame missing');
-    await expect(switcher.locator('[role="option"]')).toHaveCount(3);
+    // The first row: every tab in the window by last use (Space rows follow it).
+    await expect(switcher.locator('.row.recent [role="option"]')).toHaveCount(3);
     await expect(switcher.locator('[role="option"][aria-selected="true"]')).toHaveCount(1);
     // The page must not reach the list or the session id that lets a view claim it.
     const sessionId = new URL(switcherFrame()?.url() ?? 'about:blank').hash.slice(1);

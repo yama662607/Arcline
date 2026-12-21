@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildSwitcherRows,
   centerOver,
+  defaultSwitcherKeys,
+  entryColumn,
+  formatSwitcherKey,
+  resolveSwitcherKeys,
+  sanitizeSwitcherKeys,
+  switcherKeyToken,
+  type TabSwitcherRow,
   mergeMru,
   orderTabsByMru,
   recordMruTab,
@@ -74,35 +82,81 @@ describe('hotkey switcher keys', () => {
     metaKey: false,
     ...over,
   });
+  const mac = defaultSwitcherKeys(true);
+  const other = defaultSwitcherKeys(false);
+  const ctrl = (code: string, shiftKey = false) =>
+    switcherKeyDown(
+      key({ key: code.replace(/^Key/, '').toLowerCase(), code, ctrlKey: true, shiftKey }),
+      mac,
+    );
 
-  it('steps forward on Tab and arrows, back with Shift', () => {
-    expect(switcherKeyDown(key({ key: 'Tab', code: 'Tab', ctrlKey: true }))).toEqual({
+  it('moves right with Q and F, left with E, ⇧Q and B, down with N, up with P on a Mac', () => {
+    expect(ctrl('KeyQ')).toEqual({ type: 'step', delta: 1 });
+    expect(ctrl('KeyF')).toEqual({ type: 'step', delta: 1 });
+    expect(ctrl('KeyE')).toEqual({ type: 'step', delta: -1 });
+    expect(ctrl('KeyQ', true)).toEqual({ type: 'step', delta: -1 });
+    expect(ctrl('KeyB')).toEqual({ type: 'step', delta: -1 });
+    expect(ctrl('KeyN')).toEqual({ type: 'move', delta: 1 });
+    expect(ctrl('KeyP')).toEqual({ type: 'move', delta: -1 });
+  });
+
+  it('moves with arrows and Tab everywhere, and with no letter outside a Mac', () => {
+    for (const bindings of [mac, other]) {
+      expect(switcherKeyDown(key({ key: 'ArrowRight', code: 'ArrowRight' }), bindings)).toEqual({
+        type: 'step',
+        delta: 1,
+      });
+      expect(switcherKeyDown(key({ key: 'ArrowUp', code: 'ArrowUp' }), bindings)).toEqual({
+        type: 'move',
+        delta: -1,
+      });
+      expect(
+        switcherKeyDown(key({ key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true }), bindings),
+      ).toEqual({ type: 'step', delta: -1 });
+    }
+    expect(switcherKeyDown(key({ key: 'n', code: 'KeyN', ctrlKey: true }), other)).toBeNull();
+  });
+
+  it('matches the physical key, so Option or another layout cannot change it', () => {
+    // ⌥F types ƒ on a US Mac layout; the key is still KeyF.
+    expect(switcherKeyDown(key({ key: 'ƒ', code: 'KeyF', altKey: true }), mac)).toEqual({
       type: 'step',
       delta: 1,
     });
-    expect(
-      switcherKeyDown(key({ key: 'Tab', code: 'Tab', ctrlKey: true, shiftKey: true })),
-    ).toEqual({ type: 'step', delta: -1 });
-    expect(switcherKeyDown(key({ key: 'ArrowLeft' }))).toEqual({ type: 'step', delta: -1 });
   });
 
-  it('does not treat the letter of some other hotkey as a step', () => {
-    expect(switcherKeyDown(key({ key: 'q', code: 'KeyQ', ctrlKey: true }))).toBeNull();
+  it('follows the user’s own bindings and ignores keys they did not bind', () => {
+    const vim = { right: ['KeyL'], left: ['KeyH'], down: ['KeyJ'], up: ['KeyK'] };
+    expect(switcherKeyDown(key({ key: 'j', code: 'KeyJ', ctrlKey: true }), vim)).toEqual({
+      type: 'move',
+      delta: 1,
+    });
+    expect(switcherKeyDown(key({ key: 'f', code: 'KeyF', ctrlKey: true }), vim)).toBeNull();
+    // Shift is part of the key: ⇧L is not L.
+    expect(switcherKeyDown(key({ key: 'L', code: 'KeyL', shiftKey: true }), vim)).toBeNull();
   });
 
   it('picks by digit code even when Shift changes the character', () => {
-    expect(switcherKeyDown(key({ key: '"', code: 'Digit2', shiftKey: true }))).toEqual({
+    expect(switcherKeyDown(key({ key: '"', code: 'Digit2', shiftKey: true }), mac)).toEqual({
       type: 'pick',
       index: 1,
     });
-    expect(switcherKeyDown(key({ key: '9', code: 'Numpad9' }))).toEqual({ type: 'pick', index: 8 });
-    expect(switcherKeyDown(key({ key: '0', code: 'Digit0' }))).toBeNull();
+    expect(switcherKeyDown(key({ key: '9', code: 'Numpad9' }), mac)).toEqual({
+      type: 'pick',
+      index: 8,
+    });
+    expect(switcherKeyDown(key({ key: '0', code: 'Digit0' }), mac)).toBeNull();
   });
 
-  it('commits on Enter, cancels on Escape, ignores other keys', () => {
-    expect(switcherKeyDown(key({ key: 'Enter' }))).toEqual({ type: 'commit' });
-    expect(switcherKeyDown(key({ key: 'Escape' }))).toEqual({ type: 'cancel' });
-    expect(switcherKeyDown(key({ key: 'a', code: 'KeyA' }))).toBeNull();
+  it('commits on Enter and Space, cancels on Escape, ignores a bare modifier', () => {
+    expect(switcherKeyDown(key({ key: 'Enter', code: 'Enter' }), mac)).toEqual({ type: 'commit' });
+    expect(switcherKeyDown(key({ key: ' ', code: 'Space' }), mac)).toEqual({ type: 'commit' });
+    expect(switcherKeyDown(key({ key: 'Escape', code: 'Escape' }), mac)).toEqual({
+      type: 'cancel',
+    });
+    expect(
+      switcherKeyDown(key({ key: 'Shift', code: 'ShiftLeft', shiftKey: true }), mac),
+    ).toBeNull();
   });
 
   it('commits only when the last hotkey modifier goes up', () => {
@@ -112,86 +166,146 @@ describe('hotkey switcher keys', () => {
     expect(switcherModifiersReleased(key({ key: 'Alt' }))).toBe(true);
     expect(switcherModifiersReleased(key({ key: 'Shift' }))).toBe(false);
   });
+
+  it('records a key as its code with Shift, and nothing for a bare modifier', () => {
+    expect(switcherKeyToken({ key: 'Q', code: 'KeyQ', shiftKey: true })).toBe('Shift+KeyQ');
+    expect(switcherKeyToken({ key: 'Control', code: 'ControlLeft', shiftKey: false })).toBeNull();
+  });
+
+  it('labels keys for people', () => {
+    expect(formatSwitcherKey('Shift+KeyQ', true)).toBe('⇧Q');
+    expect(formatSwitcherKey('Shift+KeyQ', false)).toBe('Shift+Q');
+    expect(formatSwitcherKey('ArrowLeft', true)).toBe('←');
+  });
+
+  it('keeps only bindable keys, each in one direction, and fills missing directions', () => {
+    const clean = sanitizeSwitcherKeys(
+      {
+        right: ['KeyQ', 'Enter', 'Digit1', 'Space', 'Escape', 'nonsense', 42],
+        left: ['KeyQ', 'Shift+KeyQ'],
+        up: ['KeyP'],
+      },
+      true,
+    );
+    expect(clean).toEqual({
+      right: ['KeyQ'],
+      left: ['Shift+KeyQ'],
+      // Not stored: the default for this platform.
+      down: ['KeyN', 'ArrowDown'],
+      up: ['KeyP'],
+    });
+    expect(sanitizeSwitcherKeys(undefined, true)).toBeNull();
+    expect(sanitizeSwitcherKeys(['KeyQ'], true)).toBeNull();
+  });
+
+  it('keeps an empty direction the user cleared', () => {
+    expect(sanitizeSwitcherKeys({ right: [], left: [], up: [], down: [] }, true)).toEqual({
+      right: [],
+      left: [],
+      up: [],
+      down: [],
+    });
+  });
+
+  it('uses the platform defaults until the user binds their own', () => {
+    expect(resolveSwitcherKeys(null, true)).toEqual(mac);
+    expect(resolveSwitcherKeys(null, false)).toEqual(other);
+  });
 });
 
 describe('hotkey switcher state', () => {
-  const tabs = [10, 11, 12, 13].map((id) => ({
-    id,
-    title: `t${id}`,
-    url: `https://t${id}.test/`,
-  }));
-  const loaded = (selectedIndex = 1): SwitcherEvent => ({
+  const tab = (id: number) => ({ id, title: `t${id}`, url: `https://t${id}.test/` });
+  // The window: tab 10 in front; Space "Work" has 10, 12, 13; Space "Play" has 11, 14.
+  const rows: TabSwitcherRow[] = [
+    { kind: 'recent', title: '', items: [10, 11, 12, 13, 14].map(tab) },
+    { kind: 'space', title: 'Work', current: true, items: [10, 12, 13].map(tab) },
+    { kind: 'space', title: 'Play', items: [11, 14].map(tab) },
+  ];
+  const loaded = (col = 1, row = 0): SwitcherEvent => ({
     type: 'loaded',
-    data: { items: tabs, selectedIndex },
+    data: { rows, row, col, activeTabId: 10 },
   });
   const run = (...events: SwitcherEvent[]): SwitcherState =>
     events.reduce(reduceSwitcher, initialSwitcherState());
+  const right: SwitcherEvent = { type: 'step', delta: 1 };
+  const left: SwitcherEvent = { type: 'step', delta: -1 };
+  const down: SwitcherEvent = { type: 'move', delta: 1 };
+  const up: SwitcherEvent = { type: 'move', delta: -1 };
+  const commit: SwitcherEvent = { type: 'commit' };
 
-  it('steps with each press and switches to the selection on release', () => {
-    const s = run(loaded(), { type: 'step', delta: 1 }, { type: 'commit' });
-    expect(s.outcome).toEqual({ type: 'switch', tabId: 12 });
+  it('steps along the recent row with each press and switches on release', () => {
+    expect(run(loaded(), right, commit).outcome).toEqual({ type: 'switch', tabId: 12 });
   });
 
-  it('keeps presses and a release that arrive before the list', () => {
-    const s = run(
-      { type: 'step', delta: 1 },
-      { type: 'step', delta: 1 },
-      { type: 'commit' },
-      loaded(),
-    );
-    expect(s.outcome).toEqual({ type: 'switch', tabId: 13 });
+  it('switches to the previous tab, in any Space, on a quick tap', () => {
+    expect(run(commit, loaded()).outcome).toEqual({ type: 'switch', tabId: 11 });
   });
 
-  it('switches to the previous tab on a quick tap', () => {
-    expect(run({ type: 'commit' }, loaded()).outcome).toEqual({ type: 'switch', tabId: 11 });
+  it('keeps presses and a release that arrive before the list, in order', () => {
+    expect(run(right, right, commit, loaded()).outcome).toEqual({ type: 'switch', tabId: 13 });
+    // Down then right: into Work (lands on 12, skipping the tab in front), then one along.
+    expect(run(down, right, commit, loaded()).outcome).toEqual({ type: 'switch', tabId: 13 });
+  });
+
+  it('moves down into a Space on its most recent tab that is not the one in front', () => {
+    const s = run(loaded(), down);
+    expect([s.row, s.col]).toEqual([1, 1]);
+    expect(run(loaded(), down, down, commit).outcome).toEqual({ type: 'switch', tabId: 11 });
+  });
+
+  it('wraps rows: up from the recent row goes to the last Space', () => {
+    const s = run(loaded(), up);
+    expect([s.row, s.col]).toEqual([2, 0]);
+    expect(run(loaded(), up, down).row).toBe(0);
+  });
+
+  it('wraps within a row in both directions', () => {
+    expect(run(loaded(), down, down, right, right).col).toBe(0);
+    expect(run(loaded(), left, left).col).toBe(4);
   });
 
   it('ignores presses after the switcher settled', () => {
-    const s = run(
-      loaded(),
-      { type: 'commit' },
-      { type: 'step', delta: 1 },
-      { type: 'pick', index: 3 },
-    );
+    const s = run(loaded(), commit, right, down, { type: 'pick', index: 3 });
     expect(s.outcome).toEqual({ type: 'switch', tabId: 11 });
-    expect(s.selectedIndex).toBe(1);
+    expect([s.row, s.col]).toEqual([0, 1]);
   });
 
-  it('wraps backwards from the first card', () => {
-    const s = run(loaded(3), { type: 'step', delta: -1 }, { type: 'step', delta: -1 });
-    expect(s.selectedIndex).toBe(1);
-  });
-
-  it('keeps a number pressed before the list loaded', () => {
+  it('picks by number in the selected row, ignoring numbers past it', () => {
+    expect(run(loaded(), down, down, { type: 'pick', index: 2 }).outcome).toBeNull();
+    expect(run(loaded(), down, down, { type: 'pick', index: 1 }).outcome).toEqual({
+      type: 'switch',
+      tabId: 14,
+    });
     expect(run({ type: 'pick', index: 3 }, loaded()).outcome).toEqual({
       type: 'switch',
       tabId: 13,
     });
   });
 
-  it('picks by number, ignoring numbers past the list', () => {
-    expect(run(loaded(), { type: 'pick', index: 7 }).outcome).toBeNull();
-    expect(run(loaded(), { type: 'pick', index: 2 }).outcome).toEqual({
-      type: 'switch',
-      tabId: 12,
-    });
+  it('cancels with nothing to switch to', () => {
+    const empty: SwitcherEvent = {
+      type: 'loaded',
+      data: { rows: [{ kind: 'recent', title: '', items: [] }], row: 0, col: 0 },
+    };
+    expect(run(empty).outcome).toEqual({ type: 'cancel' });
+    expect(run(loaded(), { type: 'cancel' }, commit).outcome).toEqual({ type: 'cancel' });
   });
 
-  it('cancels with nothing to switch to', () => {
-    const empty: SwitcherEvent = { type: 'loaded', data: { items: [], selectedIndex: 0 } };
-    expect(run(empty).outcome).toEqual({ type: 'cancel' });
-    expect(run(loaded(), { type: 'cancel' }, { type: 'commit' }).outcome).toEqual({
-      type: 'cancel',
-    });
+  it('stays on the only tab of a Space that holds just the tab in front', () => {
+    const only: TabSwitcherRow = { kind: 'space', title: 'Solo', items: [tab(10)] };
+    expect(entryColumn(only, 10)).toBe(0);
   });
 });
 
 describe('hotkey switcher window', () => {
-  it('sizes to the card count, capped at nine cards', () => {
-    expect(switcherWindowSize(3).width).toBe(3 * 162 + 40);
-    expect(switcherWindowSize(20).width).toBe(9 * 162 + 40);
-    expect(switcherWindowSize(0).width).toBe(162 + 40);
-    expect(switcherWindowSize(9, 1200).width).toBe(1160);
+  it('grows with the widest row and the number of Space rows, capped at nine cards', () => {
+    const one = switcherWindowSize(3, 0);
+    const two = switcherWindowSize(3, 2);
+    expect(two.width).toBe(one.width);
+    expect(two.height).toBeGreaterThan(one.height);
+    expect(switcherWindowSize(20, 0).width).toBe(switcherWindowSize(9, 0).width);
+    expect(switcherWindowSize(9, 1, { width: 1200, height: 900 }).width).toBe(1160);
+    expect(switcherWindowSize(9, 40, { width: 1200, height: 900 }).height).toBe(860);
   });
 
   it('centers horizontally and sits a little above the middle', () => {
@@ -201,5 +315,49 @@ describe('hotkey switcher window', () => {
     );
     expect(b.left).toBe(100 + 500);
     expect(b.top).toBe(Math.round(50 + 764 / 2.6));
+  });
+});
+
+describe('hotkey switcher rows', () => {
+  const t = (id: number, spaceId?: string) => ({
+    id,
+    title: `t${id}`,
+    url: `https://t${id}.test/`,
+    ...(spaceId ? { spaceId } : {}),
+  });
+  const spaces = [
+    { id: 'w', title: 'Work', color: '#f00' },
+    { id: 'e', title: 'Empty', color: '#0f0' },
+    { id: 'p', title: 'Play', color: '#00f' },
+  ];
+
+  it('puts every tab by last use first, then one row per Space with tabs, in sidebar order', () => {
+    const rows = buildSwitcherRows({
+      // Tab strip order; 5 is a Favorite (no Space).
+      tabs: [t(1, 'w'), t(2, 'w'), t(3, 'p'), t(4, 'p'), t(5)],
+      mruIds: [3, 1, 5, 2],
+      spaces,
+      currentSpaceId: 'p',
+      limit: 9,
+    });
+    expect(rows.map((r) => [r.kind, r.title, r.items.map((i) => i.id)])).toEqual([
+      ['recent', '', [3, 1, 5, 2, 4]],
+      ['space', 'Work', [1, 2]],
+      ['space', 'Play', [3, 4]],
+    ]);
+    expect(rows[0]?.items.map((i) => i.spaceColor)).toEqual([
+      '#00f',
+      '#f00',
+      undefined,
+      '#f00',
+      '#00f',
+    ]);
+    expect(rows.find((r) => r.current)?.title).toBe('Play');
+  });
+
+  it('caps each row at the limit', () => {
+    const tabs = Array.from({ length: 12 }, (_, i) => t(i + 1, 'w'));
+    const rows = buildSwitcherRows({ tabs, mruIds: [], spaces, limit: 9 });
+    expect(rows.map((r) => r.items.length)).toEqual([9, 9]);
   });
 });

@@ -1,13 +1,23 @@
 import './style.css';
+import { IS_MAC } from '../core/platform';
+import { completeSettings } from '../core/settings';
+import type { Settings } from '../core/types';
 import {
+  defaultSwitcherKeys,
+  formatSwitcherKey,
   noHotkeyModifierHeld,
+  resolveSwitcherKeys,
+  SWITCHER_NAVS,
   type SwitcherFromView,
   type SwitcherInput,
+  type SwitcherKeyBindings,
+  type SwitcherNav,
   type SwitcherToView,
   switcherKeyDown,
   switcherModifiersReleased,
   TAB_SWITCHER_PORT,
   type TabSwitcherItem,
+  type TabSwitcherRow,
 } from '../core/tab-switcher';
 
 // The hotkey tab switcher view. It only draws: the Service Worker owns the selection and decides
@@ -23,9 +33,37 @@ const panelEl = document.getElementById('panel') as HTMLElement;
 const listEl = document.getElementById('switcher') as HTMLElement;
 const hintEl = document.getElementById('hint') as HTMLElement;
 const ja = navigator.language.toLowerCase().startsWith('ja');
-hintEl.textContent = ja
-  ? '同じキーで次へ ・ ⇧で戻る ・ 1–9 で直接 ・ 離すと切り替え ・ Esc で閉じる'
-  : 'Same key: next · ⇧: back · 1–9: jump · Release to switch · Esc: close';
+
+const NAV_ARROW: Record<SwitcherNav, string> = { right: '→', left: '←', down: '↓', up: '↑' };
+const IS_ARROW_KEY = /^Arrow/;
+
+/** "→ Q F  ← E ⇧Q  ↓ N  ↑ P · Release to switch · Esc": the bound letters, two per direction. */
+function hintText(keys: SwitcherKeyBindings): string {
+  const moves = SWITCHER_NAVS.map((nav) => {
+    const letters = keys[nav]
+      .filter((k) => !IS_ARROW_KEY.test(k) && !k.endsWith('Tab'))
+      .slice(0, 2)
+      .map((k) => formatSwitcherKey(k, IS_MAC));
+    return [NAV_ARROW[nav], ...letters].join(' ');
+  }).join('   ');
+  return ja
+    ? `${moves}  ・  離すと移動  ・  1–9 で直接  ・  Esc で閉じる`
+    : `${moves}  ·  Release to switch  ·  1–9 jump  ·  Esc close`;
+}
+
+let keys = defaultSwitcherKeys(IS_MAC);
+hintEl.textContent = hintText(keys);
+// The user's own keys, when they set any (Settings → Shortcuts).
+void chrome.storage.local
+  .get('arcline:settings')
+  .then((res) => {
+    keys = resolveSwitcherKeys(
+      completeSettings(res['arcline:settings'] as Partial<Settings> | undefined).switcherKeys,
+      IS_MAC,
+    );
+    hintEl.textContent = hintText(keys);
+  })
+  .catch(() => undefined);
 
 let rendered = false;
 let closed = false;
@@ -77,41 +115,88 @@ function faviconUrl(pageUrl: string): string {
   return `chrome-extension://${chrome.runtime.id}/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=32`;
 }
 
-function render(items: TabSwitcherItem[], selectedIndex: number): void {
-  listEl.replaceChildren();
-  items.forEach((item, i) => {
-    const card = document.createElement('div');
-    card.className = i === selectedIndex ? 'card selected' : 'card';
-    card.setAttribute('role', 'option');
-    card.setAttribute('aria-selected', String(i === selectedIndex));
-    card.dataset.tabId = String(item.id);
-    const digit = document.createElement('span');
-    digit.className = 'digit';
-    digit.textContent = String(i + 1);
-    const preview = document.createElement('div');
-    preview.className = 'preview';
-    const badge = document.createElement('div');
-    badge.className = 'badge';
-    const img = document.createElement('img');
-    img.alt = '';
-    img.src = faviconUrl(item.url);
-    badge.append(img);
-    const hostEl = document.createElement('div');
-    hostEl.className = 'host';
-    hostEl.textContent = shortHost(item.url);
-    preview.append(badge, hostEl);
-    const title = document.createElement('div');
-    title.className = 'title';
-    title.textContent = item.title;
-    card.append(digit, preview, title);
-    card.addEventListener('click', (e) => {
-      e.stopPropagation();
-      sendInput({ type: 'pick', index: i });
-    });
-    listEl.append(card);
-  });
-  listEl.children[selectedIndex]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+function card(item: TabSwitcherItem, i: number, compact: boolean): HTMLElement {
+  const el = document.createElement('div');
+  el.className = compact ? 'card compact' : 'card';
+  el.setAttribute('role', 'option');
+  el.dataset.tabId = String(item.id);
+  const digit = document.createElement('span');
+  digit.className = 'digit';
+  digit.textContent = String(i + 1);
+  const img = document.createElement('img');
+  img.alt = '';
+  img.src = faviconUrl(item.url);
+  const title = document.createElement('div');
+  title.className = 'title';
+  title.textContent = item.title;
+  if (compact) {
+    el.append(digit, img, title);
+    return el;
+  }
+  const preview = document.createElement('div');
+  preview.className = 'preview';
+  const badge = document.createElement('div');
+  badge.className = 'badge';
+  badge.append(img);
+  const hostEl = document.createElement('div');
+  hostEl.className = 'host';
+  hostEl.textContent = shortHost(item.url);
+  preview.append(badge, hostEl);
+  if (item.spaceColor) {
+    const dot = document.createElement('span');
+    dot.className = 'space-dot';
+    dot.style.background = item.spaceColor;
+    preview.append(dot);
+  }
+  el.append(digit, preview, title);
+  return el;
 }
+
+function render(rows: TabSwitcherRow[], selectedRow: number, selectedCol: number): void {
+  listEl.replaceChildren();
+  rows.forEach((row, r) => {
+    if (row.items.length === 0) return;
+    const rowEl = document.createElement('div');
+    rowEl.className = `row ${row.kind}${r === selectedRow ? ' active' : ''}`;
+    rowEl.setAttribute('role', 'group');
+    const label = document.createElement('div');
+    label.className = row.current ? 'label current' : 'label';
+    if (row.color) {
+      const dot = document.createElement('span');
+      dot.className = 'label-dot';
+      dot.style.background = row.color;
+      label.append(dot);
+    }
+    const name = document.createElement('span');
+    name.className = 'label-name';
+    name.textContent = row.kind === 'recent' ? (ja ? '最近' : 'Recent') : row.title;
+    label.append(name);
+    rowEl.setAttribute('aria-label', name.textContent ?? '');
+    const cards = document.createElement('div');
+    cards.className = 'cards';
+    row.items.forEach((item, i) => {
+      const el = card(item, i, row.kind === 'space');
+      const selected = r === selectedRow && i === selectedCol;
+      if (selected) el.classList.add('selected');
+      el.setAttribute('aria-selected', String(selected));
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        // A click picks in the selected row; move there first.
+        const rowDelta = r - currentRow;
+        for (let k = 0; k < Math.abs(rowDelta); k++) {
+          sendInput({ type: 'move', delta: rowDelta > 0 ? 1 : -1 });
+        }
+        sendInput({ type: 'pick', index: i });
+      });
+      cards.append(el);
+    });
+    rowEl.append(label, cards);
+    listEl.append(rowEl);
+  });
+  listEl.querySelector('.card.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+}
+
+let currentRow = 0;
 
 port.onMessage.addListener((msg: SwitcherToView) => {
   if (msg?.type !== 'render') return;
@@ -119,7 +204,8 @@ port.onMessage.addListener((msg: SwitcherToView) => {
     document.documentElement.style.setProperty('--accent', msg.accentHex);
     document.documentElement.style.setProperty('--accent-bg', `${msg.accentHex}38`);
   }
-  render(msg.items, msg.selectedIndex);
+  currentRow = msg.row;
+  render(msg.rows, msg.row, msg.col);
   if (!rendered) {
     rendered = true;
     tellParent('arcline:switcher-ready');
@@ -131,7 +217,7 @@ port.onMessage.addListener((msg: SwitcherToView) => {
 window.addEventListener(
   'keydown',
   (e) => {
-    const action = switcherKeyDown(e);
+    const action = switcherKeyDown(e, keys);
     if (!action) return;
     e.preventDefault();
     e.stopPropagation();

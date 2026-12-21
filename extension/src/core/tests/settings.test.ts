@@ -39,7 +39,19 @@ describe('completeSettings', () => {
       favoriteShortcuts: {},
       ctrlTabSwitcher: false,
       customShortcuts: {},
+      switcherKeys: null,
     });
+  });
+
+  it('keeps the Tab Switcher keys the user set, cleaned, and null for the defaults', () => {
+    const keys = { right: ['KeyL'], left: ['KeyH', 'Enter'], down: ['KeyJ'], up: ['KeyK'] };
+    expect(completeSettings({ switcherKeys: keys }).switcherKeys).toEqual({
+      right: ['KeyL'],
+      left: ['KeyH'],
+      down: ['KeyJ'],
+      up: ['KeyK'],
+    });
+    expect(completeSettings({ switcherKeys: 'nonsense' as never }).switcherKeys).toBeNull();
   });
 
   it('keeps valid language, search engine, command bar mode, and custom shortcuts', () => {
