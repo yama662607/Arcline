@@ -566,10 +566,10 @@ async function runScenario(s) {
       await sleep(150);
     }
     if (s.internal) {
-      const page = await ctx.newPage();
-      await page.goto('brave://settings');
-      await page.bringToFront();
-      await sleep(300);
+      // Opened the way a person would (a new active tab), not through CDP: a page brought to the
+      // front over CDP can leave the browser's own focus, and so the hotkey, on the previous tab.
+      await (await worker(ctx)).evaluate(() => chrome.tabs.create({ url: 'chrome://settings', active: true }));
+      await sleep(600);
     }
     if (s.focusProbe) await pageOf(ctx, s.mru.at(-1))?.evaluate(() => document.getElementById('probe')?.focus());
     const state = await snapshot(ctx, true);

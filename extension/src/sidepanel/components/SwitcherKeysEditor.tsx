@@ -158,7 +158,7 @@ export function SwitcherKeysEditor({ settings, onUpdateSettings }: Props) {
             className="flex items-center gap-2 px-2.5 py-1.5"
             data-testid={`switcher-keys-${nav}`}
           >
-            <div className="w-[88px] shrink-0 text-[12px] font-medium">{t(NAV_LABEL[nav])}</div>
+            <div className="w-[104px] shrink-0 text-[12px] font-medium">{t(NAV_LABEL[nav])}</div>
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
               {keys[nav].map((k) => (
                 <span
