@@ -41,7 +41,7 @@ Import `StorableSidebar.json`: Spaces (colors, grain, light or dark, icons), pin
 A bundled skill and CLI let Claude Code, Codex, and other coding agents edit Spaces, Favorites, and pins. The Raycast extension has seven commands for tabs, Spaces, and Favorites. Install both from the Guide, under Tools (or at https://github.com/yama662607/Arcline/tree/main/integrations/raycast). Favorites and Space folders are saved in Other Bookmarks / Arcline. Idle temporary tabs are archived.
 
 Permissions
-- "Read and change all your data on all websites": Used solely to display the left-edge hover trigger and sidebar overlay on web pages. Page content is never read or transmitted.
+- "Read and change all your data on all websites": Used to show the left-edge hover trigger and sidebar overlay on web pages, and to take a small picture of each tab you view for the Tab Switcher. The pictures stay in memory on your device, are deleted when the tab closes or the browser quits, and are never transmitted. Arcline does not read page text, forms, passwords, or cookies.
 - "Read and change your bookmarks": Saves your Favorites, Spaces, and pinned folders under Other Bookmarks / Arcline.
 - "Read your browsing history": Searches past visited pages inside the Command Bar new tab alongside your open tabs and bookmarks.
 
@@ -83,7 +83,7 @@ Space ごとに、1〜3 色、調和（手動、類似色、補色、トライ�
 同梱の Skill と CLI から、Claude Code や Codex などのコーディングエージェントが Space、お気に入り、ピンを編集できます。Raycast 拡張は 7 コマンドで、タブ、Space、お気に入りを扱います。どちらもガイドの「ツール」（または https://github.com/yama662607/Arcline/tree/main/integrations/raycast ）から入れます。お気に入りと Space のフォルダは「その他のブックマーク / Arcline」に保存します。使っていない一時タブはアーカイブします。
 
 権限について
-- 「すべてのウェブサイト上のデータの読み取りと変更」: 左端のホバー検知とサイドバー表示のためだけに使います。ページの内容は読みません。送信もしません。
+- 「すべてのウェブサイト上のデータの読み取りと変更」: 左端のホバー検知とサイドバー表示、そしてタブスイッチャーに出す、見たタブの小さな画像のために使います。画像は端末のメモリにだけ置き、タブを閉じるかブラウザを終了すると消えます。送信はしません。ページの文字、フォーム、パスワード、Cookie は読み取りません。
 - 「ブックマークの読み取りと変更」: お気に入り、Space、ピン留めフォルダを「その他のブックマーク / Arcline」に保存します。
 - 「閲覧履歴の読み取り」: コマンドバーから過去に開いたページを検索するために使います。
 
@@ -129,7 +129,8 @@ Space ごとに、1〜3 色、調和（手動、類似色、補色、トライ�
 | `alarms` | permissions | Required to run periodic checks every 30 minutes to auto-archive idle temporary tabs without keeping a persistent background service worker alive. |
 | `favicon` | permissions | Required to render cached website icons locally using the browser's built-in `_favicon` endpoint with zero third-party network calls. |
 | `nativeMessaging` | permissions | Required only for the optional local CLI bridge (`com.arcline.bridge`) on this computer. It exchanges bookmarks and settings with the Arcline CLI. It makes no network connection and does not run unless the user installs the native host. |
-| `http://*/*`, `https://*/*` (`content_scripts` & `web_accessible_resources`) | host_permissions | Required to inject the lightweight left-edge hover detector (`overlay.js`) and mount the local sidebar overlay frame (`sidepanel.html`) on web pages. Never reads, modifies, or transmits page contents. |
+| `http://*/*`, `https://*/*` (`content_scripts` & `web_accessible_resources`) | host_permissions | Required to inject the lightweight left-edge hover detector (`overlay.js`) and mount the local sidebar overlay frame (`sidepanel.html`) on web pages. The script does not read, modify, or transmit page contents. |
+| `<all_urls>` | host_permissions | Required by `chrome.tabs.captureVisibleTab`, which accepts no narrower host permission. Once a tab has been in front for a moment, Arcline captures it and keeps a 480×300 WebP (a few KB to ~20 KB) in `chrome.storage.session` so the Tab Switcher can show the page on its card. Kept in memory only, at most 150 tabs and ~6 MB, deleted when the tab closes or the browser quits, never written to disk or transmitted. Incognito tabs, browser pages, and minimized windows are never captured; local `file:` pages only when the user allows file access. Nothing is taken while Arcline's own sidebar, Command Bar, or switcher covers the page. Adds no new permission warning (same "Read and change all your data on all websites"). |
 
 ---
 

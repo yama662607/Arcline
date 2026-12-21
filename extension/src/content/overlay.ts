@@ -1457,8 +1457,19 @@ import type { Settings } from '../core/types';
           arclineNativeSidePanel?: boolean;
           arclineSwitcherShow?: { session?: unknown };
           arclineSwitcherClose?: { session?: unknown };
+          arclinePreviewClear?: boolean;
         }
       | undefined;
+    // Asked before and after a Tab Switcher preview is taken: Arcline's own sidebar, Command Bar
+    // or drawn switcher list over the page would be in the picture. The list stays invisible
+    // until it is drawn (`ready`), and stays drawn for its session, so "not ready after" means
+    // it was not in the picture.
+    if (msg?.arclinePreviewClear) {
+      sendResponse({
+        clear: !machine.isOpen && !commandBarOpen && !switcherFrameEl?.classList.contains('ready'),
+      });
+      return false;
+    }
     if (msg?.arclineSwitcherShow) {
       const session = msg.arclineSwitcherShow.session;
       sendResponse(

@@ -21,6 +21,7 @@ import { buildTabSwitcherList, listenToRuntimeRoutes } from './runtime-routes';
 import { syncShortcutsToBookmarks } from './shortcut-sync';
 import { SPACE_META_SYNC_PREFIX, STORAGE_KEYS, stampTabActivity, storage } from './storage';
 import { createTabSwitcherHost } from './tab-switcher-host';
+import { createTabPreviews } from './tab-previews';
 
 initDebugLogging();
 
@@ -115,12 +116,20 @@ const tabSwitcherHost = createTabSwitcherHost({
   onEnded: (summary) => {
     (globalThis as { arclineTabSwitcherLast?: unknown }).arclineTabSwitcherLast = summary;
   },
+  // The freshest picture of the tab about to be left, taken before the list covers it.
+  beforeShow: (origin) => tabPreviews.captureAtHotkey(origin.windowId),
 });
+const tabPreviews = createTabPreviews({ isSwitcherOpen: tabSwitcherHost.isOpen });
+
+function onSwitcherCommand(direction: 1 | -1, tab: chrome.tabs.Tab | undefined): void {
+  tabSwitcherHost.onCommand(direction, tab);
+}
+
 // The hotkey's own entry point, for E2E: Playwright cannot press extension shortcuts. Only code
 // running in this Service Worker (DevTools, CDP) can call it; pages and content scripts cannot.
 (globalThis as { arclineTabSwitcherCommand?: unknown }).arclineTabSwitcherCommand = (
   direction: 1 | -1,
-) => tabSwitcherHost.onCommand(direction, undefined);
+) => onSwitcherCommand(direction, undefined);
 
 function notifyOverlayOpen(tabId: number): void {
   chrome.tabs
@@ -358,7 +367,7 @@ async function runSpaceOrPinCommand(
 chrome.commands.onCommand.addListener((command, tab) => {
   if (command === 'open-tab-switcher' || command === 'open-tab-switcher-back') {
     // Synchronous: the switcher session is claimed in this turn, so quick presses step it.
-    tabSwitcherHost.onCommand(command === 'open-tab-switcher' ? 1 : -1, tab);
+    onSwitcherCommand(command === 'open-tab-switcher' ? 1 : -1, tab);
     return;
   }
   if (command === 'toggle-sidebar') {

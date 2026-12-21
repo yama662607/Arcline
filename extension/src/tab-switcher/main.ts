@@ -3,7 +3,14 @@ import { IS_MAC } from '../core/platform';
 import { completeSettings } from '../core/settings';
 import type { Settings } from '../core/types';
 import {
+  PREVIEW_KEY_PREFIX,
+  type PreviewEntry,
+  previewKey,
+  previewMatches,
+} from '../core/tab-previews';
+import {
   defaultSwitcherKeys,
+  fitSwitcherCard,
   formatSwitcherKey,
   noHotkeyModifierHeld,
   resolveSwitcherKeys,
@@ -13,6 +20,7 @@ import {
   type SwitcherKeyBindings,
   type SwitcherNav,
   type SwitcherToView,
+  switcherCardHeight,
   switcherKeyDown,
   switcherModifiersReleased,
   TAB_SWITCHER_PORT,
@@ -115,94 +123,195 @@ function faviconUrl(pageUrl: string): string {
   return `chrome-extension://${chrome.runtime.id}/_favicon/?pageUrl=${encodeURIComponent(pageUrl)}&size=32`;
 }
 
-function card(item: TabSwitcherItem, i: number, compact: boolean): HTMLElement {
+// Previews of the pages (background/tab-previews.ts), read once per tab while this view lives.
+// storage.session is out of reach of the page this frame sits on.
+const previews = new Map<number, PreviewEntry | null>();
+
+async function loadPreviews(rows: TabSwitcherRow[]): Promise<void> {
+  const ids = [...new Set(rows.flatMap((r) => r.items.map((t) => t.id)))].filter(
+    (id) => !previews.has(id),
+  );
+  if (ids.length === 0) return;
+  for (const id of ids) previews.set(id, null);
+  const stored = await chrome.storage.session.get(ids.map(previewKey)).catch(() => ({}));
+  for (const id of ids) {
+    const entry = (stored as Record<string, PreviewEntry | undefined>)[previewKey(id)];
+    if (entry?.data) previews.set(id, entry);
+  }
+  for (const el of listEl.querySelectorAll<HTMLElement>('.card')) fillPreview(el);
+}
+
+/** Puts the page's picture in a card once there is one for the page the tab shows now. */
+function fillPreview(cardEl: HTMLElement): void {
+  const entry = previews.get(Number(cardEl.dataset.tabId));
+  const url = cardEl.dataset.url ?? '';
+  if (!entry || !previewMatches(entry.url, url)) return;
+  let shot = cardEl.querySelector<HTMLImageElement>('img.shot');
+  if (shot?.src === entry.data) return;
+  if (!shot) {
+    shot = document.createElement('img');
+    shot.className = 'shot';
+    shot.alt = '';
+    shot.decoding = 'async';
+    cardEl.querySelector('.preview')?.prepend(shot);
+  }
+  shot.src = entry.data;
+}
+
+// A picture taken while this view is open (the tab just left, at the hotkey) replaces the old one.
+chrome.storage.session.onChanged.addListener((changes) => {
+  let changed = false;
+  for (const [key, change] of Object.entries(changes)) {
+    if (!key.startsWith(PREVIEW_KEY_PREFIX)) continue;
+    const id = Number(key.slice(PREVIEW_KEY_PREFIX.length));
+    if (!previews.has(id)) continue;
+    const entry = change.newValue as PreviewEntry | undefined;
+    previews.set(id, entry?.data ? entry : null);
+    changed = true;
+  }
+  if (!changed) return;
+  for (const el of listEl.querySelectorAll<HTMLElement>('.card')) fillPreview(el);
+});
+
+/** `spaceDot`: on the recent row, which mixes Spaces; a Space's own row names it above. */
+function card(item: TabSwitcherItem, i: number, spaceDot: boolean): HTMLElement {
   const el = document.createElement('div');
-  el.className = compact ? 'card compact' : 'card';
+  el.className = 'card';
   el.setAttribute('role', 'option');
   el.dataset.tabId = String(item.id);
-  const digit = document.createElement('span');
-  digit.className = 'digit';
-  digit.textContent = String(i + 1);
-  const img = document.createElement('img');
-  img.alt = '';
-  img.src = faviconUrl(item.url);
-  const title = document.createElement('div');
-  title.className = 'title';
-  title.textContent = item.title;
-  if (compact) {
-    el.append(digit, img, title);
-    return el;
-  }
+  el.dataset.url = item.url;
   const preview = document.createElement('div');
   preview.className = 'preview';
+  const placeholder = document.createElement('div');
+  placeholder.className = 'placeholder';
   const badge = document.createElement('div');
   badge.className = 'badge';
-  badge.append(img);
+  const bigIcon = document.createElement('img');
+  bigIcon.alt = '';
+  bigIcon.src = faviconUrl(item.url);
+  badge.append(bigIcon);
   const hostEl = document.createElement('div');
   hostEl.className = 'host';
   hostEl.textContent = shortHost(item.url);
-  preview.append(badge, hostEl);
-  if (item.spaceColor) {
+  placeholder.append(badge, hostEl);
+  const digit = document.createElement('span');
+  digit.className = 'digit';
+  digit.textContent = String(i + 1);
+  preview.append(placeholder, digit);
+  if (spaceDot && item.spaceColor) {
     const dot = document.createElement('span');
     dot.className = 'space-dot';
     dot.style.background = item.spaceColor;
     preview.append(dot);
   }
-  el.append(digit, preview, title);
+  const caption = document.createElement('div');
+  caption.className = 'caption';
+  const icon = document.createElement('img');
+  icon.alt = '';
+  icon.src = faviconUrl(item.url);
+  const title = document.createElement('span');
+  title.className = 'title';
+  title.textContent = item.title;
+  caption.append(icon, title);
+  el.append(preview, caption);
+  fillPreview(el);
   return el;
 }
 
 /**
- * One card width for every row, so columns line up: as wide as fits the longest row in the space
- * the panel may take (the page frame keeps the panel within 94% of the page, at most 1500px).
+ * One card width for every row (see SWITCHER_LAYOUT): as large as lets every row fit across and
+ * down in the room the panel has. The page frame keeps the panel within 96% × 88% of the page;
+ * the window was sized for this grid. Past the smallest size the grid scrolls.
  */
 function fitCardWidth(rows: TabSwitcherRow[]): void {
-  const most = Math.max(1, ...rows.map((r) => r.items.length));
-  const panel = surface === 'frame' ? Math.min(window.innerWidth * 0.94, 1500) : window.innerWidth;
-  // Label column 92px, side padding 2×20px, 10px between cards.
-  const room = panel - 92 - 40 - (most - 1) * 10;
-  const width = Math.max(72, Math.min(167, Math.floor(room / most)));
-  document.documentElement.style.setProperty('--card-w', `${width}px`);
+  const shown = rows.filter((r) => r.items.length > 0);
+  const most = Math.max(1, ...shown.map((r) => r.items.length));
+  const room =
+    surface === 'frame'
+      ? { width: Math.min(window.innerWidth * 0.96, 1800), height: window.innerHeight * 0.88 }
+      : { width: window.innerWidth, height: window.innerHeight };
+  const width = fitSwitcherCard(most, shown.length, room);
+  const root = document.documentElement.style;
+  root.setProperty('--card-w', `${width}px`);
+  root.setProperty('--card-h', `${switcherCardHeight(width)}px`);
+}
+
+/** The tabs on screen, row by row: a new list is drawn only when it changes. */
+let drawn = '';
+let drawnRows: TabSwitcherRow[] = [];
+window.addEventListener('resize', () => {
+  if (drawnRows.length > 0) fitCardWidth(drawnRows);
+  updateFade();
+});
+
+/** Fades the side where the grid goes on past the panel, so cards cut off read as more to see. */
+function updateFade(): void {
+  const left = listEl.scrollLeft > 1;
+  const right = listEl.scrollLeft + listEl.clientWidth < listEl.scrollWidth - 1;
+  const edge = 56;
+  listEl.style.maskImage =
+    left || right
+      ? `linear-gradient(to right, ${left ? 'transparent' : '#000'}, #000 ${edge}px, #000 calc(100% - ${edge}px), ${right ? 'transparent' : '#000'})`
+      : '';
+}
+listEl.addEventListener('scroll', updateFade, { passive: true });
+
+function select(selectedRow: number, selectedCol: number): void {
+  listEl.querySelectorAll<HTMLElement>('.row').forEach((rowEl) => {
+    const r = Number(rowEl.dataset.row);
+    rowEl.classList.toggle('active', r === selectedRow);
+    rowEl.querySelectorAll<HTMLElement>('.card').forEach((el, i) => {
+      const selected = r === selectedRow && i === selectedCol;
+      el.classList.toggle('selected', selected);
+      el.setAttribute('aria-selected', String(selected));
+    });
+  });
+  listEl.querySelector('.card.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  updateFade();
 }
 
 function render(rows: TabSwitcherRow[], selectedRow: number, selectedCol: number): void {
-  fitCardWidth(rows);
-  listEl.replaceChildren();
-  rows.forEach((row, r) => {
-    if (row.items.length === 0) return;
-    const rowEl = document.createElement('div');
-    rowEl.className = `row ${row.kind}${r === selectedRow ? ' active' : ''}`;
-    rowEl.setAttribute('role', 'group');
-    const label = document.createElement('div');
-    label.className = row.current ? 'label current' : 'label';
-    if (row.color) {
-      const dot = document.createElement('span');
-      dot.className = 'label-dot';
-      dot.style.background = row.color;
-      label.append(dot);
-    }
-    const name = document.createElement('span');
-    name.className = 'label-name';
-    name.textContent = row.kind === 'recent' ? (ja ? '最近' : 'Recent') : row.title;
-    label.append(name);
-    rowEl.setAttribute('aria-label', name.textContent ?? '');
-    const cards = document.createElement('div');
-    cards.className = 'cards';
-    row.items.forEach((item, i) => {
-      const el = card(item, i, row.kind === 'space');
-      const selected = r === selectedRow && i === selectedCol;
-      if (selected) el.classList.add('selected');
-      el.setAttribute('aria-selected', String(selected));
-      el.addEventListener('click', (e) => {
-        e.stopPropagation();
-        sendInput({ type: 'pickAt', row: r, index: i });
+  const signature = JSON.stringify(rows.map((r) => r.items.map((t) => [t.id, t.url, t.title])));
+  if (signature !== drawn) {
+    drawn = signature;
+    drawnRows = rows;
+    fitCardWidth(rows);
+    listEl.replaceChildren();
+    rows.forEach((row, r) => {
+      if (row.items.length === 0) return;
+      const rowEl = document.createElement('div');
+      rowEl.className = `row ${row.kind}`;
+      rowEl.dataset.row = String(r);
+      rowEl.setAttribute('role', 'group');
+      const head = document.createElement('div');
+      head.className = row.current ? 'row-head current' : 'row-head';
+      if (row.color) {
+        const dot = document.createElement('span');
+        dot.className = 'label-dot';
+        dot.style.background = row.color;
+        head.append(dot);
+      }
+      const name = document.createElement('span');
+      name.className = 'label-name';
+      name.textContent = row.kind === 'recent' ? (ja ? '最近' : 'Recent') : row.title;
+      head.append(name);
+      rowEl.setAttribute('aria-label', name.textContent ?? '');
+      const cards = document.createElement('div');
+      cards.className = 'cards';
+      row.items.forEach((item, i) => {
+        const el = card(item, i, row.kind === 'recent');
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          sendInput({ type: 'pickAt', row: r, index: i });
+        });
+        cards.append(el);
       });
-      cards.append(el);
+      rowEl.append(head, cards);
+      listEl.append(rowEl);
     });
-    rowEl.append(label, cards);
-    listEl.append(rowEl);
-  });
-  listEl.querySelector('.card.selected')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    void loadPreviews(rows);
+  }
+  select(selectedRow, selectedCol);
 }
 
 port.onMessage.addListener((msg: SwitcherToView) => {

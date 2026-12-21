@@ -1,6 +1,6 @@
 # Privacy Policy for Arcline
 
-**Last Updated**: 2026-12-02  
+**Last Updated**: 2026-12-22  
 *[日本語での概要は下部に記載しています / Japanese summary below](#privacy-ja)*
 
 Arcline is a local, open-source browser extension for Chrome and Brave. Tabs, bookmarks, and history stay in your browser profile.
@@ -21,6 +21,7 @@ All data remains inside your browser profile on your device:
 - **Browser History (`chrome.history`, read-only)**: When you search in the Command Bar, Arcline reads matching history in the browser. It does not copy history to a server.
 - **Local Extension Storage (`chrome.storage.local`)**: Stores preferences (theme, language, search engine, hover sensitivity, two-finger swipe toggle, onboarding state), Space themes and icons, open folder IDs, and archived tab entries. Arcline does not use `chrome.storage.sync`.
 - **Session Storage (`chrome.storage.session`)**: Holds ephemeral in-memory mappings between live tab IDs, Tab Group IDs, and bookmarked pins during the active browser session.
+- **Tab Switcher previews (`chrome.storage.session`)**: Once a tab has been in front for a moment, Arcline takes a small picture of it (480×300) so the Tab Switcher can show the page on its card. Pictures stay in memory only: never written to disk, never sent anywhere, deleted when the tab closes or the browser quits, at most 150 tabs. Incognito tabs and browser pages are never captured (local `file:` pages only if you allow file access). Web pages cannot read them. Arcline does not read the page's text or forms to make them.
 
 ## 3. Permissions Used & Justifications
 
@@ -34,7 +35,8 @@ All data remains inside your browser profile on your device:
 | `storage` | Stores preferences, themes, open folder states, archive history (`chrome.storage.local`), and session tab bindings (`chrome.storage.session`) locally. |
 | `alarms` | Runs periodic background checks every 30 minutes to auto-archive inactive temporary tabs without keeping a background page running. |
 | `favicon` | Displays cached site favicons locally via the browser's built-in `_favicon` endpoint without contacting third-party servers. |
-| `http://*/*`, `https://*/*` | Mounts the local left-edge hover trigger (`overlay.js`) and extension-origin sidebar overlay (`sidepanel.html`) when hovered. Never inspects page data. |
+| `http://*/*`, `https://*/*` | Mounts the local left-edge hover trigger (`overlay.js`) and extension-origin sidebar overlay (`sidepanel.html`) when hovered. The script does not inspect page data. |
+| `<all_urls>` | Takes the Tab Switcher previews above (`chrome.tabs.captureVisibleTab` requires this permission). |
 
 ## 4. Arc Import, Export, CLI & Raycast Integrations
 
@@ -51,5 +53,6 @@ Questions or privacy inquiries: https://github.com/yama662607/Arcline/issues
 
 - **収集・外部送信なし**: 収集も外部送信もしません。アクセス解析やトラッキングも入れていません。
 - **履歴権限（`history`）の用途**: 新規タブの検索で、ブラウザ内の履歴を読み取り専用で参照します。外には送りません。
+- **タブスイッチャーの画像**: 見たタブの小さな画像（480×300）をタブスイッチャーのカードに表示するため、メモリ上にだけ保持します。ディスクには書かず、送信もせず、タブを閉じるかブラウザを終了すると消えます（最大 150 タブ）。シークレットウィンドウとブラウザのページは撮りません。
 - **ブックマーク・ローカル保存**: お気に入り、Space、ピン、テーマ設定、自動アーカイブは端末内の `chrome.bookmarks` と `chrome.storage.local` / `session` に保存します。
 - **お問い合わせ**: https://github.com/yama662607/Arcline/issues

@@ -243,3 +243,151 @@ test.describe('Start Guide: Tab Switcher step', () => {
     await expect(onb.getByTestId('onboarding-switcher-practice')).toHaveCount(0);
   });
 });
+
+test('cards show a picture of each page seen, kept only in session memory', async ({ arcline }) => {
+  const open = async (name: string) => {
+    const p = await arcline.context.newPage();
+    await p.goto(`${arcline.serverUrl}/page/${name}`);
+    await p.bringToFront();
+    return p;
+  };
+  const tabIdOf = (name: string) =>
+    arcline.worker.evaluate(async (n) => {
+      const tabs = await chrome.tabs.query({});
+      return tabs.find((t) => t.url?.includes(`/page/${n}`))?.id ?? -1;
+    }, name);
+  const stored = () =>
+    arcline.worker.evaluate(async () => {
+      const all = await chrome.storage.session.get(null);
+      return Object.fromEntries(
+        Object.entries(all)
+          .filter(([k]) => k.startsWith('arcline:preview:'))
+          .map(([k, v]) => [k.slice('arcline:preview:'.length), (v as { url: string }).url]),
+      );
+    });
+
+  const alpha = await open('alpha');
+  const beta = await open('beta');
+  const gamma = await open('gamma');
+  const ids = { alpha: await tabIdOf('alpha'), beta: await tabIdOf('beta'), gamma: await tabIdOf('gamma') };
+  // Each page is captured once it has been in front for a moment.
+  for (const [name, page] of [['alpha', alpha], ['beta', beta], ['gamma', gamma]] as const) {
+    await arcline.worker.evaluate((id) => chrome.tabs.update(id, { active: true }), ids[name]);
+    await page.bringToFront();
+    await expect.poll(stored, { timeout: 5_000 }).toHaveProperty(String(ids[name]));
+  }
+  // Nothing of it in local storage: the pictures go when the browser quits.
+  expect(
+    await arcline.worker.evaluate(async () =>
+      Object.keys(await chrome.storage.local.get(null)).filter((k) => k.includes('preview')),
+    ),
+  ).toEqual([]);
+
+  // Beta moves on to another page while in the background: its old picture is not shown.
+  await arcline.worker.evaluate(
+    ([id, url]) => chrome.tabs.update(id, { url }),
+    [ids.beta, `${arcline.serverUrl}/page/delta`] as const,
+  );
+  await expect.poll(() => tabIdOf('delta')).toBe(ids.beta);
+
+  await gamma.bringToFront();
+  await gamma.keyboard.down('Control');
+  await arcline.pressSwitcherHotkey();
+  const frame = () => gamma.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
+  const switcher = frame();
+  if (!switcher) throw new Error('switcher frame missing');
+  const shot = (id: number) => switcher.locator(`.row.recent .card[data-tab-id="${id}"] img.shot`);
+  await expect(shot(ids.alpha)).toBeVisible();
+  await expect(shot(ids.gamma)).toBeVisible();
+  await expect(shot(ids.beta)).toHaveCount(0);
+  // The row's name sits above its cards.
+  const head = await switcher.locator('.row.recent .row-head').boundingBox();
+  const firstCard = await switcher.locator('.row.recent .card').first().boundingBox();
+  expect(head && firstCard && head.y + head.height <= firstCard.y).toBe(true);
+  // Four cards and two rows fit the page: nothing to scroll to.
+  expect(
+    await switcher.locator('#switcher').evaluate((el) => ({
+      x: el.scrollWidth - el.clientWidth,
+      y: el.scrollHeight - el.clientHeight,
+    })),
+  ).toEqual({ x: 0, y: 0 });
+  await gamma.waitForTimeout(300);
+  await gamma.screenshot({ path: join(VISUAL_DIR, 'tab-switcher-previews.png') });
+  await gamma.keyboard.press('Escape');
+  await gamma.keyboard.up('Control');
+
+  // A closed tab's picture is dropped.
+  await alpha.close();
+  await expect.poll(stored).not.toHaveProperty(String(ids.alpha));
+});
+
+test('no picture is taken while Arcline’s sidebar covers the page', async ({ arcline }) => {
+  const page = await arcline.context.newPage();
+  await page.goto(`${arcline.serverUrl}/page/alpha`);
+  const id = await arcline.worker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    return tabs.find((t) => t.url?.includes('/page/alpha'))?.id ?? -1;
+  });
+  const hasPreview = () =>
+    arcline.worker.evaluate(
+      async (key) => key in (await chrome.storage.session.get(key)),
+      `arcline:preview:${id}`,
+    );
+  await arcline.worker.evaluate((tabId) => chrome.tabs.sendMessage(tabId, { arclineOverlay: 'open' }), id);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const panel = document
+          .getElementById('arcline-overlay-host')
+          ?.shadowRoot?.querySelector('[data-arcline-panel]');
+        return (panel?.getBoundingClientRect().right ?? 0) > 0;
+      }),
+    )
+    .toBe(true);
+  await arcline.worker.evaluate((tabId) => chrome.tabs.update(tabId, { active: true }), id);
+  await page.bringToFront();
+  await page.waitForTimeout(1500);
+  expect(await hasPreview()).toBe(false);
+  // Once it is out of the way, the page is taken.
+  await arcline.worker.evaluate((tabId) => chrome.tabs.sendMessage(tabId, { arclineOverlay: 'close' }), id);
+  await expect.poll(hasPreview, { timeout: 6_000 }).toBe(true);
+});
+
+test('the page left at the hotkey gets its picture while the switcher is open', async ({ arcline }) => {
+  const first = await arcline.context.newPage();
+  await first.goto(`${arcline.serverUrl}/page/alpha`);
+  const page = await arcline.context.newPage();
+  await page.goto(`${arcline.serverUrl}/page/beta`);
+  await page.bringToFront();
+  const id = await arcline.worker.evaluate(async () => {
+    const tabs = await chrome.tabs.query({});
+    const tab = tabs.find((t) => t.url?.includes('/page/beta'));
+    if (tab?.id !== undefined) await chrome.tabs.update(tab.id, { active: true });
+    return tab?.id ?? -1;
+  });
+  // Before the page has settled long enough for its own picture.
+  await page.keyboard.down('Control');
+  await arcline.pressSwitcherHotkey();
+  const frame = () => page.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
+  await expect(
+    frame()!.locator(`.row.recent .card[data-tab-id="${id}"] img.shot`),
+  ).toBeVisible();
+  // A picture stored while the list is open shows up on its card without reopening.
+  const alpha = await arcline.worker.evaluate(async (url) => {
+    const [tab] = await chrome.tabs.query({ url });
+    const data =
+      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+    if (tab?.id !== undefined) {
+      await chrome.storage.session.set({ [`arcline:preview:${tab.id}`]: { url: tab.url, at: 1, data } });
+    }
+    return { id: tab?.id ?? -1, data };
+  }, `${arcline.serverUrl}/page/alpha`);
+  await expect(
+    frame()!.locator(`.row.recent .card[data-tab-id="${alpha.id}"] img.shot`),
+  ).toHaveAttribute('src', alpha.data);
+  await page.keyboard.press('Escape');
+  await page.keyboard.up('Control');
+  void first;
+});

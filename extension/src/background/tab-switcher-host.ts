@@ -71,7 +71,14 @@ export interface SwitcherSessionSummary {
 export interface TabSwitcherHostDeps {
   buildList(windowId: number, direction: 1 | -1): Promise<TabSwitcherResponse>;
   onEnded?(summary: SwitcherSessionSummary): void;
+  /**
+   * Runs as a session opens, before the page is told to show the list (awaited at most
+   * BEFORE_SHOW_MAX_MS): the last moment the page is on screen without it.
+   */
+  beforeShow?(origin: chrome.tabs.Tab & { id: number; windowId: number }): Promise<void>;
 }
+
+const BEFORE_SHOW_MAX_MS = 150;
 
 /** A view that never connects (its frame or window failed) must not swallow later presses. */
 const CONNECT_TIMEOUT_MS = 3000;
@@ -264,6 +271,15 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
           debugWarn('switcher: list')(err);
           void end(s, { type: 'cancel' }, false, 'list-failed');
         });
+      if (deps.beforeShow) {
+        const id = origin.id;
+        const windowId = origin.windowId;
+        await Promise.race([
+          deps.beforeShow({ ...origin, id, windowId }).catch(debugWarn('switcher: before show')),
+          new Promise((resolve) => setTimeout(resolve, BEFORE_SHOW_MAX_MS)),
+        ]);
+        if (s.ended) return;
+      }
       const shown = (await chrome.tabs
         .sendMessage(origin.id, { arclineSwitcherShow: { session: s.id } })
         // Internal pages, PDFs and the Web Store run no content script.
@@ -365,5 +381,8 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
     return true;
   }
 
-  return { onCommand, onConnect, onPageInput };
+  /** A session is open: its list may be on screen. */
+  const isOpen = (): boolean => session !== null && !session.ended;
+
+  return { onCommand, onConnect, onPageInput, isOpen };
 }

@@ -494,19 +494,70 @@ export interface WindowBounds {
   height: number;
 }
 
-/** Card width plus the gap after it. */
-const CARD_PITCH = 177;
-/** The column of row labels on the left of the panel. */
-const LABEL_WIDTH = 92;
-const RECENT_ROW_HEIGHT = 132;
-const SPACE_ROW_HEIGHT = 48;
-/** Padding above and below the rows, the hint line, and the popup window's title bar. */
-const PANEL_CHROME_HEIGHT = 74 + 28;
+/**
+ * The switcher's grid, in CSS pixels. Every card has one width, so columns line up and up/down
+ * land on the card straight above or below. A card is a 16:10 preview over a one-line caption;
+ * each row has its name above it.
+ */
+export const SWITCHER_LAYOUT = {
+  gap: 12,
+  rowGap: 16,
+  rowHead: 24,
+  cardPad: 6,
+  caption: 30,
+  /** Padding left and right of the grid. */
+  side: 20,
+  cardMin: 150,
+  cardMax: 300,
+  /** Panel padding above and below the rows, and the hint line. */
+  chrome: 64,
+} as const;
+/** The popup window's title bar, on top of its page. */
+const TITLE_BAR = 28;
+
+export function switcherCardHeight(width: number): number {
+  const { cardPad, caption } = SWITCHER_LAYOUT;
+  return Math.round(cardPad * 2 + (width - cardPad * 2) * 0.625 + caption);
+}
 
 /**
- * Size of the switcher window for the widest row of `cards` cards and `spaceRows` Space rows,
- * never wider than the browser window it opens over: a window that does not fit gets its bounds
- * rejected and opens at a default size without focus. Cards shrink to fit instead.
+ * The card width that lets `cols` cards across and `rows` rows down fit in `room` (the panel's
+ * whole size), as large as that allows: never smaller than `cardMin` (the grid then scrolls) or
+ * larger than `cardMax`.
+ */
+export function fitSwitcherCard(
+  cols: number,
+  rows: number,
+  room: { width: number; height: number },
+): number {
+  const { gap, rowGap, rowHead, cardPad, caption, side, cardMin, cardMax, chrome } =
+    SWITCHER_LAYOUT;
+  const c = Math.max(1, cols);
+  const byWidth = (room.width - side * 2 - (c - 1) * gap) / c;
+  const perRow = (room.height - chrome) / Math.max(1, rows) - rowHead - rowGap;
+  const byHeight = (perRow - cardPad * 2 - caption) / 0.625 + cardPad * 2;
+  return Math.floor(Math.max(cardMin, Math.min(cardMax, byWidth, byHeight)));
+}
+
+/** The panel's size for `cols` × `rows` cards of `cardWidth`. */
+export function switcherGridSize(
+  cols: number,
+  rows: number,
+  cardWidth: number,
+): { width: number; height: number } {
+  const { gap, rowGap, rowHead, side, chrome } = SWITCHER_LAYOUT;
+  const c = Math.max(1, cols);
+  return {
+    width: c * cardWidth + (c - 1) * gap + side * 2,
+    height: chrome + Math.max(1, rows) * (rowHead + rowGap + switcherCardHeight(cardWidth)),
+  };
+}
+
+/**
+ * Size of the switcher window for the widest row of `cards` cards and `spaceRows` Space rows:
+ * the grid at the card size the view will pick in it, so no empty band is left. Never larger than
+ * the browser window it opens over (less a margin): a window that does not fit gets its bounds
+ * rejected and opens at a default size without focus. Past the smallest card the grid scrolls.
  */
 export function switcherWindowSize(
   cards: number,
@@ -516,13 +567,13 @@ export function switcherWindowSize(
     height: Number.POSITIVE_INFINITY,
   },
 ): { width: number; height: number } {
-  const n = Math.max(1, Math.min(cards, HOTKEY_SWITCHER_LIMIT));
-  const width = n * CARD_PITCH + LABEL_WIDTH + 40;
-  const height =
-    PANEL_CHROME_HEIGHT + RECENT_ROW_HEIGHT + Math.max(0, spaceRows) * SPACE_ROW_HEIGHT;
+  const cols = Math.max(1, Math.min(cards, HOTKEY_SWITCHER_LIMIT));
+  const rows = 1 + Math.max(0, spaceRows);
+  const room = { width: maxSize.width - 40, height: maxSize.height - 40 - TITLE_BAR };
+  const grid = switcherGridSize(cols, rows, fitSwitcherCard(cols, rows, room));
   return {
-    width: Math.round(Math.min(width, maxSize.width - 40)),
-    height: Math.round(Math.min(height, maxSize.height - 40)),
+    width: Math.round(Math.min(grid.width, maxSize.width - 40)),
+    height: Math.round(Math.min(grid.height + TITLE_BAR, maxSize.height - 40)),
   };
 }
 

@@ -21,6 +21,9 @@ import {
   initialSwitcherState,
   switcherModifiersReleased,
   switcherWindowSize,
+  fitSwitcherCard,
+  switcherGridSize,
+  SWITCHER_LAYOUT,
 } from '../tab-switcher';
 
 describe('tab-switcher MRU ordering & selection', () => {
@@ -342,6 +345,34 @@ describe('hotkey switcher window', () => {
     expect(switcherWindowSize(20, 0).width).toBe(switcherWindowSize(9, 0).width);
     expect(switcherWindowSize(9, 1, { width: 1200, height: 900 }).width).toBe(1160);
     expect(switcherWindowSize(9, 40, { width: 1200, height: 900 }).height).toBe(860);
+  });
+
+  it('is exactly the grid the view draws in it, so no empty band is left', () => {
+    for (const [cards, spaces, screen] of [
+      [5, 2, { width: 2000, height: 1400 }],
+      [8, 3, { width: 1200, height: 1000 }],
+      [2, 0, { width: 1512, height: 900 }],
+    ] as const) {
+      const size = switcherWindowSize(cards, spaces, screen);
+      const page = { width: size.width, height: size.height - 28 };
+      const card = fitSwitcherCard(cards, spaces + 1, page);
+      const grid = switcherGridSize(cards, spaces + 1, card);
+      // The grid fills the page; when cards hit their smallest size it may scroll instead.
+      if (card > SWITCHER_LAYOUT.cardMin) {
+        expect(Math.max(page.width - grid.width, page.height - grid.height)).toBeLessThanOrEqual(2);
+      }
+      expect(grid.height).toBeGreaterThanOrEqual(page.height - 2);
+    }
+  });
+
+  it('gives cards the size that fits both across and down, within bounds', () => {
+    const { cardMin, cardMax } = SWITCHER_LAYOUT;
+    expect(fitSwitcherCard(3, 1, { width: 4000, height: 4000 })).toBe(cardMax);
+    expect(fitSwitcherCard(9, 1, { width: 600, height: 4000 })).toBe(cardMin);
+    const across = fitSwitcherCard(4, 1, { width: 1000, height: 4000 });
+    const down = fitSwitcherCard(4, 4, { width: 1000, height: 800 });
+    expect(down).toBeLessThan(across);
+    expect(switcherGridSize(4, 4, down).height).toBeLessThanOrEqual(800);
   });
 
   it('centers horizontally and sits a little above the middle', () => {
