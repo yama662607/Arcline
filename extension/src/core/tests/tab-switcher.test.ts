@@ -3,7 +3,6 @@ import {
   buildSwitcherRows,
   centerOver,
   defaultSwitcherKeys,
-  entryColumn,
   formatSwitcherKey,
   resolveSwitcherKeys,
   sanitizeSwitcherKeys,
@@ -93,7 +92,8 @@ describe('hotkey switcher keys', () => {
   it('moves right with Q and F, left with E, ⇧Q and B, down with N, up with P on a Mac', () => {
     expect(ctrl('KeyQ')).toEqual({ type: 'step', delta: 1 });
     expect(ctrl('KeyF')).toEqual({ type: 'step', delta: 1 });
-    expect(ctrl('KeyE')).toEqual({ type: 'step', delta: -1 });
+    expect(ctrl('KeyA')).toEqual({ type: 'step', delta: -1 });
+    expect(ctrl('KeyE')).toBeNull();
     expect(ctrl('KeyQ', true)).toEqual({ type: 'step', delta: -1 });
     expect(ctrl('KeyB')).toEqual({ type: 'step', delta: -1 });
     expect(ctrl('KeyN')).toEqual({ type: 'move', delta: 1 });
@@ -243,24 +243,40 @@ describe('hotkey switcher state', () => {
 
   it('keeps presses and a release that arrive before the list, in order', () => {
     expect(run(right, right, commit, loaded()).outcome).toEqual({ type: 'switch', tabId: 13 });
-    // Down then right: into Work (lands on 12, skipping the tab in front), then one along.
+    // Down then right: straight down into Work (12, below 11), then one along.
     expect(run(down, right, commit, loaded()).outcome).toEqual({ type: 'switch', tabId: 13 });
   });
 
-  it('moves down into a Space on its most recent tab that is not the one in front', () => {
-    const s = run(loaded(), down);
-    expect([s.row, s.col]).toEqual([1, 1]);
-    expect(run(loaded(), down, down, commit).outcome).toEqual({ type: 'switch', tabId: 11 });
+  it('moves straight up and down from the selected card', () => {
+    const s = run(loaded(), right, down);
+    expect([s.row, s.col]).toEqual([1, 2]);
+    expect(run(loaded(), down, down, commit).outcome).toEqual({ type: 'switch', tabId: 14 });
+    // Even onto the tab in front: the card below is the card below.
+    expect(run(loaded(), left, down, commit).outcome).toEqual({ type: 'switch', tabId: 10 });
+  });
+
+  it('keeps the column it aims for across a shorter row, like a text cursor', () => {
+    // Column 4 (tab 14), down to Work's last (col 2), down to Play's last (col 1), down: back to 4.
+    const there = run(loaded(), left, left);
+    expect(there.col).toBe(4);
+    expect([
+      run(loaded(), left, left, down).col,
+      run(loaded(), left, left, down, down).col,
+    ]).toEqual([2, 1]);
+    expect(run(loaded(), left, left, down, down, down)).toMatchObject({ row: 0, col: 4 });
+    // A move along the row resets the aim to where it lands.
+    expect(run(loaded(), left, left, down, left, up)).toMatchObject({ row: 0, col: 1 });
   });
 
   it('wraps rows: up from the recent row goes to the last Space', () => {
     const s = run(loaded(), up);
-    expect([s.row, s.col]).toEqual([2, 0]);
+    expect([s.row, s.col]).toEqual([2, 1]);
     expect(run(loaded(), up, down).row).toBe(0);
   });
 
   it('wraps within a row in both directions', () => {
-    expect(run(loaded(), down, down, right, right).col).toBe(0);
+    // Play's second card (below the selected one), then right past its end: back to the first.
+    expect(run(loaded(), down, down, right).col).toBe(0);
     expect(run(loaded(), left, left).col).toBe(4);
   });
 
@@ -314,11 +330,6 @@ describe('hotkey switcher state', () => {
       tabId: 14,
     });
     expect(run(loaded(), { type: 'pickAt', row: 5, index: 0 }).outcome).toBeNull();
-  });
-
-  it('stays on the only tab of a Space that holds just the tab in front', () => {
-    const only: TabSwitcherRow = { kind: 'space', title: 'Solo', items: [tab(10)] };
-    expect(entryColumn(only, 10)).toBe(0);
   });
 });
 

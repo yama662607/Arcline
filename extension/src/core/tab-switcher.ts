@@ -200,7 +200,7 @@ export function defaultSwitcherKeys(mac: boolean): SwitcherKeyBindings {
   if (mac) {
     return {
       right: ['KeyQ', 'KeyF', 'ArrowRight', 'Tab'],
-      left: ['KeyE', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
+      left: ['KeyA', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
       down: ['KeyN', 'ArrowDown'],
       up: ['KeyP', 'ArrowUp'],
     };
@@ -372,6 +372,11 @@ export interface SwitcherState {
   rows: TabSwitcherRow[] | null;
   row: number;
   col: number;
+  /**
+   * The column up and down aim for, like a text cursor: a shorter row in between does not lose
+   * it. Set by every move along a row.
+   */
+  wantCol: number;
   activeTabId?: number;
   accentHex?: string;
   /** Moves made before the list loaded, replayed in order once it has. */
@@ -388,6 +393,7 @@ export function initialSwitcherState(): SwitcherState {
     rows: null,
     row: 0,
     col: 0,
+    wantCol: 0,
     pendingMoves: [],
     pendingCommit: false,
     pendingPick: null,
@@ -401,24 +407,21 @@ function settle(state: SwitcherState, col: number): SwitcherOutcome {
 }
 
 /** Where the selection lands in a row it moves into: the most recent tab that is not in front. */
-export function entryColumn(row: TabSwitcherRow, activeTabId: number | undefined): number {
-  const i = row.items.findIndex((t) => t.id !== activeTabId);
-  return i < 0 ? 0 : i;
-}
-
 function applyMove(state: SwitcherState, move: PendingMove): SwitcherState {
   const rows = state.rows;
   if (!rows || rows.length === 0) return state;
   if (move.type === 'step') {
     const count = rows[state.row]?.items.length ?? 0;
-    return { ...state, col: stepSwitcherIndex(state.col, move.delta, count) };
+    const col = stepSwitcherIndex(state.col, move.delta, count);
+    return { ...state, col, wantCol: col };
   }
   // With one row there is nowhere to go: keep the column.
   if (rows.length < 2) return state;
   const row = stepSwitcherIndex(state.row, move.delta, rows.length);
   const target = rows[row];
   if (!target) return state;
-  return { ...state, row, col: entryColumn(target, state.activeTabId) };
+  // Straight up or down from the selected card; past the end of a shorter row, its last card.
+  return { ...state, row, col: Math.min(state.wantCol, Math.max(0, target.items.length - 1)) };
 }
 
 /** Applies one event. Once the switcher has an outcome, later events change nothing. */
@@ -432,11 +435,13 @@ export function reduceSwitcher(state: SwitcherState, event: SwitcherEvent): Swit
       }
       const row = Math.min(Math.max(0, event.data.row), rows.length - 1);
       const count = rows[row]?.items.length ?? 0;
+      const col = Math.min(Math.max(0, event.data.col), Math.max(0, count - 1));
       let next: SwitcherState = {
         ...state,
         rows,
         row,
-        col: Math.min(Math.max(0, event.data.col), Math.max(0, count - 1)),
+        col,
+        wantCol: col,
         activeTabId: event.data.activeTabId,
         accentHex: event.data.accentHex,
         pendingMoves: [],

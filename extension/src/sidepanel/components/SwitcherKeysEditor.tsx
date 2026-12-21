@@ -29,7 +29,7 @@ const PRESETS: ReadonlyArray<{ id: string; label: MessageKey; keys: SwitcherKeyB
     label: 'settings.switcherKeys.presetEmacs',
     keys: {
       right: ['KeyQ', 'KeyF', 'ArrowRight', 'Tab'],
-      left: ['KeyE', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
+      left: ['KeyA', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
       down: ['KeyN', 'ArrowDown'],
       up: ['KeyP', 'ArrowUp'],
     },
@@ -39,7 +39,7 @@ const PRESETS: ReadonlyArray<{ id: string; label: MessageKey; keys: SwitcherKeyB
     label: 'settings.switcherKeys.presetVim',
     keys: {
       right: ['KeyQ', 'KeyL', 'ArrowRight', 'Tab'],
-      left: ['KeyE', 'Shift+KeyQ', 'KeyH', 'ArrowLeft', 'Shift+Tab'],
+      left: ['KeyA', 'Shift+KeyQ', 'KeyH', 'ArrowLeft', 'Shift+Tab'],
       down: ['KeyJ', 'ArrowDown'],
       up: ['KeyK', 'ArrowUp'],
     },
@@ -49,7 +49,7 @@ const PRESETS: ReadonlyArray<{ id: string; label: MessageKey; keys: SwitcherKeyB
     label: 'settings.switcherKeys.presetWasd',
     keys: {
       right: ['KeyQ', 'KeyD', 'ArrowRight', 'Tab'],
-      left: ['KeyE', 'Shift+KeyQ', 'KeyA', 'ArrowLeft', 'Shift+Tab'],
+      left: ['KeyA', 'Shift+KeyQ', 'ArrowLeft', 'Shift+Tab'],
       down: ['KeyS', 'ArrowDown'],
       up: ['KeyW', 'ArrowUp'],
     },

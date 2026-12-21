@@ -9,7 +9,7 @@ import { expect, test, VISUAL_DIR } from './fixtures';
 
 const EMACS = {
   right: ['KeyQ', 'KeyF', 'ArrowRight', 'Tab'],
-  left: ['KeyE', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
+  left: ['KeyA', 'Shift+KeyQ', 'KeyB', 'ArrowLeft', 'Shift+Tab'],
   down: ['KeyN', 'ArrowDown'],
   up: ['KeyP', 'ArrowUp'],
 };
@@ -89,19 +89,20 @@ test.describe('Tab Switcher across Spaces', () => {
     await play.keyboard.press('n');
     await play.keyboard.press('p');
     await expect.poll(activeRow).toBe('Work');
-    // Entering a row selects its most recent tab; ⌃F moves right (older), ⌃B back.
+    // Up and down go straight from the selected card: it started on the recent row's second card,
+    // so Work's second card (work-one), whatever shorter rows were passed. ⌃A/⌃B back, ⌃F on.
+    await expect.poll(selectedTab).toBe(await tabIdOf('work-one'));
+    await play.screenshot({ path: join(VISUAL_DIR, 'tab-switcher-rows.png') });
+    await play.keyboard.press('a');
     await expect.poll(selectedTab).toBe(await tabIdOf('work-two'));
     await play.keyboard.press('f');
     await expect.poll(selectedTab).toBe(await tabIdOf('work-one'));
-    await play.screenshot({ path: join(VISUAL_DIR, 'tab-switcher-rows.png') });
-    await play.keyboard.press('b');
-    await play.keyboard.press('f');
-    // A key the user did not bind (⌃A) neither moves the selection nor reaches the page.
+    // A key the user did not bind (⌃K) neither moves the selection nor reaches the page.
     await play.evaluate(() => {
       (window as { sawKey?: string[] }).sawKey = [];
       window.addEventListener('keydown', (e) => (window as { sawKey?: string[] }).sawKey?.push(e.code));
     });
-    await play.keyboard.press('a');
+    await play.keyboard.press('k');
     await play.waitForTimeout(150);
     expect(await play.evaluate(() => (window as { sawKey?: string[] }).sawKey)).toEqual([]);
     await expect.poll(selectedTab).toBe(await tabIdOf('work-one'));

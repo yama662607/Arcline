@@ -149,20 +149,21 @@ const scenarios = [
   },
   {
     name: 'letters-back',
-    what: 'Web page: hotkey three times, then ⌃E and ⌃B each move back one card',
+    what: 'Web page: hotkey three times, then ⌃A and ⌃B each move back one card',
     mru: 'ABCD',
-    keys: ['ctrl-down', HOT, 'wait:300', HOT, 'wait:300', HOT, 'wait:300', 'e', 'wait:300', 'b', 'wait:400', 'ctrl-up'],
+    keys: ['ctrl-down', HOT, 'wait:300', HOT, 'wait:300', HOT, 'wait:300', 'a', 'wait:300', 'b', 'wait:400', 'ctrl-up'],
     expect: 'C',
     surface: 'frame',
     session: { surface: 'frame', outcome: 'switch', reason: 'outcome', connected: true },
   },
   {
     name: 'space-rows',
-    what: 'Spaces: ⌃P ⌃P ⌃N ⌃P ends on the Work row, ⌃F one right, release → that tab and its Space',
+    what: 'Spaces: ⌃P ⌃P ⌃N ⌃P keeps the column (Work, 2nd card), ⌃F and ⌃A, release → that tab and its Space',
     // G is in Play, E and F in Work (see setUp); Play and Work are the last two rows.
     mru: 'EFG',
     keys: [
       'ctrl-down', HOT, 'wait:300', 'p', 'wait:300', 'p', 'wait:300', 'n', 'wait:300', 'p', 'wait:300', 'f',
+      'wait:300', 'a',
       'wait:2000', 'ctrl-up',
     ],
     expect: 'E',
