@@ -142,3 +142,103 @@ test('a fresh install gets Control+Q for the Tab Switcher and no key for pinning
   expect(commands['open-tab-switcher']).toMatch(/^(⌃Q|Ctrl\+Q)$/);
   expect(commands['toggle-pin']).toBe('');
 });
+
+test.describe('Start Guide: Tab Switcher step', () => {
+  const toSwitcherStep = async (onb: Page) => {
+    await expect(onb.getByTestId('onboarding-step-welcome')).toBeVisible();
+    await onb.getByTestId('onboarding-language-toggle').locator('[data-value="en"]').click();
+    await onb.getByTestId('onboarding-choice-fresh').click();
+    while (!(await onb.getByTestId('onboarding-step-switcher').isVisible())) {
+      await onb.getByTestId('onboarding-next').click();
+    }
+  };
+
+  test('is checked off by really opening the switcher, leaving, and tapping back', async ({
+    arcline,
+  }) => {
+    const other = await arcline.context.newPage();
+    await other.goto(`${arcline.serverUrl}/page/alpha`);
+    const onb = await arcline.context.newPage();
+    const errors: string[] = [];
+    onb.on('pageerror', (e) => errors.push(e.message));
+    await onb.goto(`chrome-extension://${arcline.extensionId}/onboarding.html`);
+    await toSwitcherStep(onb);
+    const activeUrl = () =>
+      arcline.worker.evaluate(async () => {
+        const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        return t?.url ?? '';
+      });
+
+    // The title shows the key that is really bound, not a hard-coded one.
+    await expect(onb.getByRole('heading', { level: 1 })).toHaveText(/^(⌃Q|Ctrl\+Q) switches tabs$/);
+    const rows = onb.getByTestId('onboarding-switcher-practice').locator('li');
+    await expect(rows.nth(0)).not.toHaveAttribute('data-done');
+    // There is another tab to go to, so no practice tab is offered.
+    await expect(onb.getByTestId('onboarding-switcher-practice-tab')).toHaveCount(0);
+
+    // 1. Hold the hotkey on this page: the in-page list opens here and the first row is done.
+    await onb.bringToFront();
+    await onb.keyboard.down('Control');
+    await arcline.pressSwitcherHotkey();
+    await expect(rows.nth(0)).toHaveAttribute('data-done', 'true');
+    await expect(rows.nth(1)).not.toHaveAttribute('data-done');
+    // 2. Let go: the previous tab comes forward. Then a quick tap there brings this page back.
+    await onb.keyboard.up('Control');
+    await expect.poll(activeUrl).toContain('/page/alpha');
+    await expect(rows.nth(1)).not.toHaveAttribute('data-done');
+    await other.bringToFront();
+    await other.keyboard.down('Control');
+    await arcline.pressSwitcherHotkey();
+    await other.keyboard.up('Control');
+    await expect.poll(activeUrl).toContain('/onboarding.html');
+    await onb.bringToFront();
+    await expect(rows.nth(1)).toHaveAttribute('data-done', 'true');
+    await expect(onb.getByTestId('onboarding-switcher-tried')).toBeVisible();
+    await onb.screenshot({ path: join(VISUAL_DIR, 'onboarding-switcher-step.png') });
+    expect(errors).toEqual([]);
+  });
+
+  test('offers a practice tab when there is nowhere to switch, and leads to the shortcut when unbound', async ({
+    arcline,
+  }) => {
+    const onb = await arcline.context.newPage();
+    await onb.goto(`chrome-extension://${arcline.extensionId}/onboarding.html`);
+    for (const p of arcline.context.pages()) if (p !== onb) await p.close();
+    await toSwitcherStep(onb);
+    await expect(onb.getByTestId('onboarding-switcher-practice-tab')).toBeVisible();
+    await onb.getByTestId('onboarding-switcher-practice-tab').click();
+    await expect(onb.getByTestId('onboarding-switcher-practice-tab')).toHaveCount(0);
+    // The practice tab opened behind, so this page keeps the user.
+    expect(
+      await arcline.worker.evaluate(async () => {
+        const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+        return t?.url ?? '';
+      }),
+    ).toContain('/onboarding.html');
+
+    // Take the key away, as when another extension owns it: the step asks to assign one.
+    const shortcuts = await arcline.context.newPage();
+    await shortcuts.goto('chrome://extensions/shortcuts');
+    await shortcuts.evaluate(
+      (id) =>
+        (
+          chrome as unknown as {
+            developerPrivate: {
+              updateExtensionCommand: (u: object) => Promise<void>;
+            };
+          }
+        ).developerPrivate.updateExtensionCommand({
+          extensionId: id,
+          commandName: 'open-tab-switcher',
+          keybinding: '',
+        }),
+      arcline.extensionId,
+    );
+    await shortcuts.close();
+    await onb.bringToFront();
+    await onb.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(onb.getByTestId('onboarding-switcher-unbound')).toBeVisible();
+    await expect(onb.getByRole('heading', { level: 1 })).toHaveText('Switch tabs from the keyboard');
+    await expect(onb.getByTestId('onboarding-switcher-practice')).toHaveCount(0);
+  });
+});

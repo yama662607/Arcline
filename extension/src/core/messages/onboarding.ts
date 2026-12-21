@@ -85,6 +85,23 @@ export const onboardingEn = {
   'onboarding.command.try': 'Open the Command Bar',
   'onboarding.command.flicker': 'Make ⌘T open it instantly, without the flash',
 
+  // Tab Switcher
+  'onboarding.switcher.title': '{keys} switches tabs',
+  'onboarding.switcher.titleUnbound': 'Switch tabs from the keyboard',
+  'onboarding.switcher.subtitle':
+    'Hold {mod} and press {key}: your tabs line up, most recent first. Let go of {mod} to jump.',
+  'onboarding.switcher.try1': 'Hold {mod} and press {key} here. The list opens.',
+  'onboarding.switcher.try2': 'Let go of {mod} to go to another tab, then tap {keys} to come back.',
+  'onboarding.switcher.practiceTab': 'Open a tab to try',
+  'onboarding.switcher.tried': 'That’s it. A quick tap always takes you back to the last tab.',
+  'onboarding.switcher.more':
+    'In the list, arrow keys move between cards and to the rows below, one per Space. Keys can be changed in Settings › Shortcuts.',
+  'onboarding.switcher.unbound':
+    'The Tab Switcher has no shortcut yet. In extension shortcuts, give one to “Open the Arcline Tab Switcher”.',
+  'onboarding.switcher.noReaction':
+    'Nothing happening? Another app may be using {keys}. You can pick another key in extension shortcuts.',
+  'onboarding.switcher.openShortcuts': 'Extension shortcuts',
+
   // Brave tidy-up (Brave only)
   'onboarding.brave.title': 'Set up Brave',
   'onboarding.brave.subtitle': 'Set these six and Brave’s tab bar gets out of the way.',
@@ -203,6 +220,23 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.command.placeholder': '「gh react」と入力してみてください',
   'onboarding.command.try': 'コマンドバーを開く',
   'onboarding.command.flicker': '⌘T でちらつかずに開く設定',
+
+  // Tab Switcher
+  'onboarding.switcher.title': '{keys} でタブを切り替える',
+  'onboarding.switcher.titleUnbound': 'キーボードでタブを切り替える',
+  'onboarding.switcher.subtitle':
+    '{mod} を押したまま {key} を押すと、最近使った順にタブが並びます。{mod} を離すと、選んだタブへ移ります。',
+  'onboarding.switcher.try1': 'この画面で {mod} を押したまま {key} を押し、一覧を出す',
+  'onboarding.switcher.try2': '{mod} を離して別のタブへ移り、{keys} を軽く押してここへ戻る',
+  'onboarding.switcher.practiceTab': '練習用のタブを開く',
+  'onboarding.switcher.tried': 'それです。軽く押すだけで、いつでも直前のタブへ戻れます。',
+  'onboarding.switcher.more':
+    '一覧の中は矢印キーで移動できます。下の行はスペースごとのタブです。キーは 設定 › ショートカット で変えられます。',
+  'onboarding.switcher.unbound':
+    'タブスイッチャーにキーが割り当てられていません。拡張機能のショートカットで「Arcline のタブスイッチャーを開く」にキーを割り当ててください。',
+  'onboarding.switcher.noReaction':
+    '反応しないときは、他のアプリが {keys} を使っているかもしれません。拡張機能のショートカットで別のキーにできます。',
+  'onboarding.switcher.openShortcuts': '拡張機能のショートカット',
 
   // Brave tidy-up (Brave only)
   'onboarding.brave.title': 'Brave の画面を整える',

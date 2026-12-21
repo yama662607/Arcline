@@ -5,7 +5,15 @@ import { DEFAULT_SETTINGS } from '../core/settings';
 import type { ThemeMode } from '../core/types';
 import { resolveColorScheme, useRootSpaceHue, useSystemDark } from '../shared/appearance';
 
-export type StepId = 'welcome' | 'import' | 'edge' | 'shortcut' | 'command' | 'brave' | 'done';
+export type StepId =
+  | 'welcome'
+  | 'import'
+  | 'edge'
+  | 'shortcut'
+  | 'command'
+  | 'switcher'
+  | 'brave'
+  | 'done';
 
 /** Per-step hue so the background drifts gently. Cool/calm hues only — no reds that read as warnings. */
 const STEP_HUES: Record<StepId, number> = {
@@ -14,6 +22,7 @@ const STEP_HUES: Record<StepId, number> = {
   edge: 275,
   shortcut: 230,
   command: 255,
+  switcher: 290,
   brave: 205,
   done: 150,
 };

@@ -9,6 +9,7 @@ import { DoneStep } from './steps/DoneStep';
 import { EdgeStep } from './steps/EdgeStep';
 import { ImportStep } from './steps/ImportStep';
 import { ShortcutStep } from './steps/ShortcutStep';
+import { SwitcherStep } from './steps/SwitcherStep';
 import { WelcomeStep } from './steps/WelcomeStep';
 import { Segmented } from './ui';
 import { type StepId, useAppearance } from './useAppearance';
@@ -35,6 +36,8 @@ export function OnboardingApp() {
     // Brave: bind ⌘T to Arcline before trying it, otherwise ⌘T flashes a new tab first.
     if (isBrave) list.push('shortcut');
     list.push('command');
+    // Right after the Command Bar: the other everyday key, tried on this page.
+    list.push('switcher');
     if (isBrave) list.push('brave');
     list.push('done');
     return list;
@@ -145,6 +148,7 @@ export function OnboardingApp() {
           {stepId === 'edge' && <EdgeStep {...stepProps} />}
           {stepId === 'shortcut' && <ShortcutStep {...stepProps} />}
           {stepId === 'command' && <CommandStep {...stepProps} showFlickerLink={!isBrave} />}
+          {stepId === 'switcher' && <SwitcherStep {...stepProps} isBrave={isBrave} />}
           {stepId === 'brave' && <BraveStep {...stepProps} />}
           {stepId === 'done' && <DoneStep {...stepProps} />}
         </main>
