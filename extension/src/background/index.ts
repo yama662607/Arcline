@@ -89,7 +89,7 @@ void storage
   .catch(debugWarn('index: hydrate command bar mode'));
 
 // MV3 Service Workers are terminated after ~30s idle, wiping the in-memory MRU / return-target maps.
-// Rebuild them from `tab.lastAccessed` so Ctrl+Tab order and the Cmd+T → Esc return tab survive.
+// Rebuild them from `tab.lastAccessed` so the Tab Switcher order and the Cmd+T → Esc return tab survive.
 const tabStateHydrated: Promise<void> = chrome.tabs
   .query({})
   .then((allTabs) => {
@@ -116,6 +116,11 @@ const tabSwitcherHost = createTabSwitcherHost({
     (globalThis as { arclineTabSwitcherLast?: unknown }).arclineTabSwitcherLast = summary;
   },
 });
+// The hotkey's own entry point, for E2E: Playwright cannot press extension shortcuts. Only code
+// running in this Service Worker (DevTools, CDP) can call it; pages and content scripts cannot.
+(globalThis as { arclineTabSwitcherCommand?: unknown }).arclineTabSwitcherCommand = (
+  direction: 1 | -1,
+) => tabSwitcherHost.onCommand(direction, undefined);
 
 function notifyOverlayOpen(tabId: number): void {
   chrome.tabs

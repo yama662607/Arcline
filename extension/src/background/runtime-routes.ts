@@ -185,15 +185,6 @@ export function createRuntimeRoutes(
       handle: (p: { session: string; input: SwitcherInput }, sender) =>
         deps.tabSwitcher.onPageInput(p, sender),
     },
-    // Ctrl+Tab caught inside the page (the experimental setting), handled like the hotkey.
-    arclineSwitcherCommand: {
-      policy: 'tab',
-      validate: (v): v is 1 | -1 => v === 1 || v === -1,
-      handle: (direction: 1 | -1, sender) => {
-        deps.tabSwitcher.onCommand(direction, sender.tab);
-        return { ok: true };
-      },
-    },
     arclineIssueFrameToken: {
       policy: 'tab',
       validate: isFrameKind,

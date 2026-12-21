@@ -56,8 +56,7 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
     await expect(sidebarFrame.locator('.arcline-shell')).toBeVisible({ timeout: 5000 });
   });
 
-  test('Ctrl+Tab MRU order survives a Service Worker restart', async ({ arcline }) => {
-    await arcline.setSettings({ ctrlTabSwitcher: true });
+  test('Tab Switcher MRU order survives a Service Worker restart', async ({ arcline }) => {
     const pages = new Map<string, import('@playwright/test').Page>();
     for (const name of ['alpha', 'beta', 'gamma']) {
       const p = await arcline.context.newPage();
@@ -83,15 +82,33 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
     }
 
     // Terminate the worker: in-memory MRU is lost and must be rebuilt from tab.lastAccessed
+    type Marked = { arclineTestBeforeStop?: boolean };
+    await arcline.worker.evaluate(() => {
+      (globalThis as Marked).arclineTestBeforeStop = true;
+    });
     const beta = pages.get('beta');
     if (!beta) throw new Error('beta page missing');
     const cdp = await arcline.context.newCDPSession(beta);
     await cdp.send('ServiceWorker.enable');
     await cdp.send('ServiceWorker.stopAllWorkers');
     await beta.waitForTimeout(250);
+    // The hotkey wakes the worker in real use; here CDP does, then the test presses it.
+    await cdp.send('ServiceWorker.startWorker', {
+      scopeURL: `chrome-extension://${arcline.extensionId}/`,
+    });
+    // Playwright's handle follows the restarted worker; wait until its script has run.
+    await expect
+      .poll(() =>
+        arcline.worker
+          .evaluate(() => typeof (globalThis as { arclineTabSwitcherCommand?: unknown }).arclineTabSwitcherCommand)
+          .catch(() => 'not running'),
+      )
+      .toBe('function');
+    // A worker that never stopped would still have the in-memory MRU and pass for the wrong reason.
+    expect(await arcline.worker.evaluate(() => (globalThis as Marked).arclineTestBeforeStop)).toBeUndefined();
 
     await beta.keyboard.down('Control');
-    await beta.keyboard.press('Tab');
+    await arcline.pressSwitcherHotkey();
     const switcherFrame = () => beta.frames().find((f) => f.url().includes('/tab-switcher.html'));
     await expect.poll(() => Boolean(switcherFrame()), { timeout: 5_000 }).toBe(true);
     const switcher = switcherFrame();

@@ -54,9 +54,6 @@ export const settingsEn = {
   'settings.emptySpacePage.description': 'Off: stay on the current page.',
   'settings.emptySpacePage.interactionDescription': 'Off: stay on the current page.',
   'settings.emptySpacePage.interactionAria': 'Empty Space shows its theme (Controls tab)',
-  'settings.ctrlTabSwitcher.title': 'Arc-style Ctrl+Tab switcher (Experimental)',
-  'settings.ctrlTabSwitcher.description':
-    'Hold Ctrl+Tab on webpages to preview recent tabs and switch on release. Remove Ctrl+Tab / Ctrl+Shift+Tab from Brave shortcuts first (does not run on brave:// or PDF tabs).',
   'settings.tabSwitcherHotkey.title': 'Tab Switcher shortcut',
   'settings.tabSwitcherHotkey.description':
     'Assign a key to “Open the Arcline Tab Switcher” (next and previous tab), for example ⌃. — avoid keys another app already uses. Hold the modifier and press the key again to move; release to switch. On webpages the switcher appears in the page; on brave:// pages, PDFs and while typing in the address bar it opens in a small window.',
@@ -272,9 +269,6 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.emptySpacePage.description': 'オフだと、今のページのままです。',
   'settings.emptySpacePage.interactionDescription': 'オフだと、今のページのままです。',
   'settings.emptySpacePage.interactionAria': '空の Space ではテーマを表示（操作タブ）',
-  'settings.ctrlTabSwitcher.title': 'Arc 風 Ctrl+Tab スイッチャー（実験的）',
-  'settings.ctrlTabSwitcher.description':
-    'Ctrl+Tab 長押しで最近使ったタブ一覧を表示し、Ctrl を離して切り替えます。事前に Brave 設定で Ctrl+Tab / Ctrl+Shift+Tab を削除してください（brave:// や PDF タブでは無効）。',
   'settings.tabSwitcherHotkey.title': 'タブスイッチャーのショートカット',
   'settings.tabSwitcherHotkey.description':
     '「Arcline のタブスイッチャーを開く」（次のタブ・前のタブ）にキーを割り当てます（例: ⌃.。ほかのアプリが使っているキーは避けてください）。修飾キーを押したまま同じキーで移動し、離すと切り替わります。ウェブページではページの中に、brave:// のページ・PDF・アドレスバーで入力中は小さなウィンドウに表示します。',

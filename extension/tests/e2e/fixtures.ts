@@ -229,6 +229,11 @@ export interface ArclineFixture {
   userDataDir: string;
   openPanel: (viewport?: { width: number; height: number }) => Promise<Page>;
   setSettings: (patch: Record<string, unknown>) => Promise<void>;
+  /**
+   * What pressing the Tab Switcher hotkey does (Playwright cannot press extension shortcuts).
+   * Hold Control in the page first, as a person would; releasing it then switches.
+   */
+  pressSwitcherHotkey: (direction?: 1 | -1) => Promise<void>;
   getSettings: () => Promise<Record<string, unknown>>;
 }
 
@@ -279,6 +284,14 @@ export const test = base.extend<{ arcline: ArclineFixture }>({
           const cur = (await chrome.storage.local.get('arcline:settings'))['arcline:settings'] ?? {};
           await chrome.storage.local.set({ 'arcline:settings': { ...cur, ...p } });
         }, patch);
+      },
+      pressSwitcherHotkey: async (direction = 1) => {
+        await worker.evaluate((d) => {
+          const press = (globalThis as { arclineTabSwitcherCommand?: (d: 1 | -1) => void })
+            .arclineTabSwitcherCommand;
+          if (!press) throw new Error('arclineTabSwitcherCommand missing from the Service Worker');
+          press(d);
+        }, direction);
       },
       getSettings: async () => {
         return worker.evaluate(async () => {

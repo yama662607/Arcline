@@ -416,11 +416,9 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     await tabB.waitForTimeout(200);
     expect((await readOverlayState(tabB)).open).toBe(false);
 
-    // 4. Opt-in Arc-style Ctrl+Tab MRU switcher: hold Ctrl+Tab to preview, release Ctrl to switch
-    await arcline.setSettings({ ctrlTabSwitcher: true });
-    await tabB.waitForTimeout(80);
+    // 4. Tab Switcher on a web page: hold the hotkey to preview, release Control to switch
     await tabB.keyboard.down('Control');
-    await tabB.keyboard.press('Tab');
+    await arcline.pressSwitcherHotkey();
     // The list renders inside an extension frame the page cannot reach: its host's shadow root is
     // closed, and the page's own DOM holds no cards.
     const switcherFrame = () => tabB.frames().find((f) => f.url().includes('/tab-switcher.html'));

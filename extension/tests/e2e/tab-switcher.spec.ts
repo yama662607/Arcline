@@ -3,9 +3,9 @@ import { join } from 'node:path';
 import { expect, test, VISUAL_DIR } from './fixtures';
 
 // The hotkey Tab Switcher across Spaces. Browser commands cannot be pressed from Playwright, so
-// the switcher opens through the page-level Ctrl+Tab fallback (`ctrlTabSwitcher`); everything
-// after that (keys, rows, release) is the same path a real hotkey takes. Real OS keys are covered
-// by scripts/real-keys/run.mjs.
+// the test holds Control in the page and calls the hotkey's handler in the Service Worker;
+// everything after that (keys, rows, release) is the path a real hotkey takes. Real OS keys are
+// covered by scripts/real-keys/run.mjs.
 
 const EMACS = {
   right: ['KeyQ', 'KeyF', 'ArrowRight', 'Tab'],
@@ -18,7 +18,7 @@ test.describe('Tab Switcher across Spaces', () => {
   test('moves between Space rows with the bound keys and switches Space on release', async ({
     arcline,
   }) => {
-    await arcline.setSettings({ ctrlTabSwitcher: true, switcherKeys: EMACS });
+    await arcline.setSettings({ switcherKeys: EMACS });
     const panel = await arcline.openPanel();
     const cmd = (c: Record<string, unknown>) =>
       panel.evaluate((c) => chrome.runtime.sendMessage({ arclineCommand: c }), c);
@@ -65,7 +65,7 @@ test.describe('Tab Switcher across Spaces', () => {
       .toBe(true);
 
     await play.keyboard.down('Control');
-    await play.keyboard.press('Tab');
+    await arcline.pressSwitcherHotkey();
     const switcherFrame = () => play.frames().find((f) => f.url().includes('/tab-switcher.html'));
     await expect.poll(() => Boolean(switcherFrame()), { timeout: 5_000 }).toBe(true);
     const switcher = switcherFrame();

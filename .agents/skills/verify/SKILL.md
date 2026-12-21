@@ -10,7 +10,7 @@ Run checks through `scripts/verify.sh`. CI (`.github/workflows/ci.yml`) runs the
 | Layer | Command | Catches | Cannot see |
 | --- | --- | --- | --- |
 | quick | `scripts/verify.sh` | format, lint, types, Vitest (pure logic, engine with a Chrome mock), CLI tests | anything that needs a browser |
-| e2e | `scripts/verify.sh e2e [spec]` | Playwright in Chromium: sidebar, overlay, Command Bar, import, MRU, restarts | browser shortcuts, `brave://` pages, real focus |
+| e2e | `scripts/verify.sh e2e [spec]` | Playwright in Chromium: sidebar, overlay, Command Bar, import, MRU, restarts. The Tab Switcher opens through `arcline.pressSwitcherHotkey()` (the hotkey's handler, exposed in the Service Worker) while the test holds Control in the page | browser shortcuts, `brave://` pages, real focus |
 | browser | `scripts/verify.sh browser` | the built extension loads in Brave with zero errors and survives two reloads | behaviour |
 | keys | `scripts/verify.sh keys [--only a,b] [--repeat n] [--tabs layout] [--hotkey q\|tab] [--input-source id] [--no-build] [--keep]` | real OS key events in a throwaway Brave: extension commands, the Tab Switcher hotkey (default ⌃Q), its move keys, Space rows, `brave://` pages, the address bar, focus | needs macOS, Brave, and Accessibility permission for the terminal |
 
@@ -35,7 +35,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Tab Switcher rows per Space, bound move keys, Space switch on release, unbound keys kept from the page | e2e: `tab-switcher`; keys: `letters-back`, `space-rows`, `space-arrows` |
 | Tab Switcher key settings (sanitizing, defaults per platform) | quick: `tab-switcher`, `settings`; the editor in Settings › Shortcuts: manual |
 | Fresh install: switcher on ⌃Q, Pin/Unpin without a key | e2e: `tab-switcher`; keys: setup fails otherwise |
-| Tab Switcher on web pages (in-page frame, no window, focus kept) | keys: `page-*`; e2e: `edge-hover` (experimental Ctrl+Tab path, page cannot read the list), `resilience` (MRU after restart, Esc) |
+| Tab Switcher on web pages (in-page frame, no window, focus kept) | keys: `page-*`; e2e: `edge-hover` (page cannot read the list), `resilience` (MRU after restart, Esc) |
 | Tab Switcher on `brave://` pages and the address bar (window) | keys: `internal-*`, `omnibox-hold` |
 | Native bridge / CLI | quick: `native-bridge`; `packages/arcline-cli` tests |
 | Next/Previous Space shortcuts | manual: needs a second Space in the test profile |

@@ -37,7 +37,6 @@ describe('completeSettings', () => {
       customSiteSearches: [],
       disabledSiteSearchIds: [],
       favoriteShortcuts: {},
-      ctrlTabSwitcher: false,
       customShortcuts: {},
       switcherKeys: null,
     });
@@ -52,6 +51,12 @@ describe('completeSettings', () => {
       up: ['KeyK'],
     });
     expect(completeSettings({ switcherKeys: 'nonsense' as never }).switcherKeys).toBeNull();
+  });
+
+  it('drops the removed in-page Ctrl+Tab setting from older saves', () => {
+    expect(completeSettings({ ctrlTabSwitcher: true } as never)).not.toHaveProperty(
+      'ctrlTabSwitcher',
+    );
   });
 
   it('keeps valid language, search engine, command bar mode, and custom shortcuts', () => {

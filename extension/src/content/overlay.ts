@@ -1241,23 +1241,6 @@ import type { Settings } from '../core/types';
         return;
       }
     }
-    // Experimental: Ctrl+Tab caught in the page, for browsers where it was not given to Arcline.
-    if (
-      settings.ctrlTabSwitcher &&
-      e.isTrusted &&
-      e.ctrlKey &&
-      !e.metaKey &&
-      !e.altKey &&
-      e.key === 'Tab' &&
-      chrome.runtime?.id
-    ) {
-      e.preventDefault();
-      e.stopPropagation();
-      chrome.runtime
-        .sendMessage({ arclineSwitcherCommand: e.shiftKey ? -1 : 1 })
-        .catch(debugWarn('overlay: switcher command'));
-      return;
-    }
     if (commandBarOpen && e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
