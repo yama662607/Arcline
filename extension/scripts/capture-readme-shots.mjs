@@ -29,6 +29,7 @@ const FAVORITES = [
 const FAVICON_WARMUP = [
   ...FAVORITES.map(([, url]) => url),
   'https://developer.chrome.com/',
+  'https://developer.chrome.com/docs/extensions/reference/api/sidePanel',
   'https://oklch.com/',
   'https://are.na/',
 ];
@@ -257,18 +258,23 @@ async function iconData(domain) {
   return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
-function smallPromoPoster(lang, iconSrc, overlaySrc, cmdSrc) {
-  const ja = lang === 'ja';
-  const copy = ja
-    ? { line1: '隠すか、固定するか。', line2: '⌘T で検索。' }
-    : { line1: 'Float or dock.', line2: 'Search with ⌘T.' };
-  return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
+/**
+ * The store takes one small promo tile for every language, so it is written in English.
+ * Each crop is [x, y, width, height] of a 2560x1600 capture. The sidebar crop starts at the
+ * Space name: the favorites above it are placeholder icons.
+ */
+function smallPromoPoster(overlaySrc, cmdSrc, switcherSrc) {
+  const shot = (src, [x, y, cropW, cropH], left, top, width, height) => {
+    const scale = width / cropW;
+    return `<div class="shot" style="left:${left}px;top:${top}px;width:${width}px;height:${height ?? cropH * scale}px">
+      <img src="${src}" alt="" style="transform:translate(${-x * scale}px,${-y * scale}px) scale(${scale})"></div>`;
+  };
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
     body {
       position: relative;
-      font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
-      font-feature-settings: "palt" 1;
+      font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
       background:
         radial-gradient(circle at 10% 12%, rgba(255, 224, 102, 0.84), transparent 52%),
         radial-gradient(circle at 92% 18%, rgba(58, 198, 240, 0.68), transparent 54%),
@@ -276,82 +282,29 @@ function smallPromoPoster(lang, iconSrc, overlaySrc, cmdSrc) {
         linear-gradient(150deg, #fae9a6 0%, #d4f3ff 48%, #e6d7ff 100%);
       color: #141316;
     }
-    .copy {
-      position: absolute;
-      left: 24px;
-      top: 24px;
-      z-index: 4;
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      max-width: 248px;
-    }
-    .brand {
-      display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
-      padding: 4px 11px 4px 5px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.86);
-      border: 0.5px solid rgba(255, 255, 255, 0.96);
-      box-shadow: 0 6px 18px rgba(24, 20, 40, 0.1);
-      font-size: 13px; font-weight: 800; letter-spacing: -.02em;
-    }
-    .brand img { width: 19px; height: 19px; border-radius: 5px; display: block; }
     h1 {
-      margin: 0;
-      font-size: ${ja ? '25px' : '34px'};
-      font-weight: 900;
-      letter-spacing: -.045em;
-      line-height: 1.18;
-      white-space: nowrap;
-      text-shadow: 0 1px 18px rgba(255, 255, 255, 0.55);
+      position: absolute; left: 16px; top: 13px; margin: 0;
+      font-size: 27px; font-weight: 900; letter-spacing: -.035em; white-space: nowrap;
     }
-    /* Real floating sidebar preview anchored on the right */
-    .sidebar-shot {
-      position: absolute;
-      right: 16px;
-      top: 16px;
-      width: 146px;
-      height: 248px;
-      border-radius: 14px;
-      overflow: hidden;
-      border: 1px solid rgba(255, 255, 255, 0.82);
-      box-shadow: 0 16px 36px rgba(20, 18, 42, 0.28), 0 3px 10px rgba(20, 18, 42, 0.14);
-      z-index: 2;
+    .shot {
+      position: absolute; overflow: hidden; border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, .75);
+      box-shadow: 0 10px 24px rgba(20, 18, 42, .3), 0 2px 8px rgba(20, 18, 42, .14);
     }
-    .sidebar-shot img {
-      width: 1280px;
-      height: 800px;
-      transform: scale(0.47);
-      transform-origin: left top;
-      display: block;
-    }
-    /* Real dark Command Bar card layered cleanly in front at bottom-left/center */
-    .cmd-shot {
-      position: absolute;
-      left: 24px;
-      bottom: 14px;
-      width: 242px;
-      height: 108px;
-      border-radius: 12px;
-      overflow: hidden;
-      border: 0.5px solid rgba(255, 255, 255, 0.34);
-      box-shadow: 0 18px 38px rgba(10, 10, 20, 0.42), 0 4px 12px rgba(10, 10, 20, 0.22);
-      z-index: 3;
-      background: #18191c;
-    }
-    .cmd-shot img {
-      width: 1280px;
-      height: 800px;
-      transform: translate(-106px, -74px) scale(0.365);
-      transform-origin: left top;
-      display: block;
+    .shot img { display: block; width: 2560px; height: 1600px; transform-origin: left top; }
+    .label {
+      position: absolute; z-index: 1; padding: 4px 10px 5px; border-radius: 999px; background: #fff;
+      font-size: 15px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(20, 18, 42, .32);
     }
   </style></head><body>
-    <div class="copy">
-      <div class="brand"><img src="${iconSrc}" alt=""><span>Arcline</span></div>
-      <h1>${copy.line1}<br>${copy.line2}</h1>
-    </div>
-    <div class="sidebar-shot"><img src="${overlaySrc}" alt=""></div>
-    <div class="cmd-shot"><img src="${cmdSrc}" alt=""></div>
+    <h1>Miss Arc? Us too.</h1>
+    ${shot(overlaySrc, [16, 318, 580, 900], 16, 56, 128, 208)}
+    ${shot(cmdSrc, [580, 384, 1398, 548], 158, 56, 266)}
+    ${shot(switcherSrc, [334, 100, 1412, 442], 158, 180.7, 266)}
+    <span class="label" style="left:24px;top:242px">Floating Tabs</span>
+    <span class="label" style="right:16px;top:143px">Command Bar</span>
+    <span class="label" style="right:16px;top:242px">Tab Switcher</span>
   </body></html>`;
 }
 
@@ -1106,28 +1059,34 @@ async function captureLocale(lang, outDir, cwsDir) {
     await host.keyboard.press('Escape');
     await host.keyboard.up('Control');
 
-    // CWS Small Promo Tile (440x280 opaque PNG) combining real floating sidebar + dark Command Bar UI.
-    const rawOverlaySrc = `data:image/png;base64,${readFileSync(join(outDir, 'arcline-overlay.png')).toString('base64')}`;
-    const rawCmdSrc = `data:image/png;base64,${readFileSync(join(outDir, 'arcline-command-bar.png')).toString('base64')}`;
-    const appIconSrc = `data:image/png;base64,${readFileSync(join(EXT_ROOT, 'public/icons/icon-128.png')).toString('base64')}`;
-    const promoPage = await context.newPage();
-    await promoPage.setViewportSize({ width: 440, height: 280 });
-    await promoPage.setContent(smallPromoPoster(lang, appIconSrc, rawOverlaySrc, rawCmdSrc), {
-      waitUntil: 'load',
-    });
-    await promoPage.waitForFunction(() =>
-      [...document.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0),
-    );
-    await promoPage.screenshot({ path: join(outDir, 'arcline-promo-small.png') });
-    await promoPage.close();
-    execFileSync('sips', [
-      '-z',
-      '280',
-      '440',
-      join(outDir, 'arcline-promo-small.png'),
-      '--out',
-      join(cwsDir, 'arcline-promo-small.png'),
-    ]);
+    // CWS Small Promo Tile (440x280 opaque PNG), from the captures above before callouts go on.
+    if (lang === 'en') {
+      const dataUrl = (name) =>
+        `data:image/png;base64,${readFileSync(join(outDir, name)).toString('base64')}`;
+      const promoPage = await context.newPage();
+      await promoPage.setViewportSize({ width: 440, height: 280 });
+      await promoPage.setContent(
+        smallPromoPoster(
+          dataUrl('arcline-overlay.png'),
+          dataUrl('arcline-command-bar.png'),
+          dataUrl('arcline-tab-switcher.png'),
+        ),
+        { waitUntil: 'load' },
+      );
+      await promoPage.waitForFunction(() =>
+        [...document.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0),
+      );
+      await promoPage.screenshot({ path: join(outDir, 'arcline-promo-small.png') });
+      await promoPage.close();
+      execFileSync('sips', [
+        '-z',
+        '280',
+        '440',
+        join(outDir, 'arcline-promo-small.png'),
+        '--out',
+        join(cwsDir, 'arcline-promo-small.png'),
+      ]);
+    }
 
     // Slide 5: Dedicated store poster ("Additional features"), not a crop of the in-app guide.
     const poster = await context.newPage();

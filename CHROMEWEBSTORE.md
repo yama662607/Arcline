@@ -20,6 +20,8 @@ Vertical sidebar for Chrome and Brave. Floats until you dock it. Search tabs, pi
 **Detailed Description** [REQUIRED]
 Arcline is a vertical sidebar for Chrome and Brave. It stays off the left edge until you hover, or sits in the browser side panel. Press `⌃G` to switch.
 
+It is open source, and feature requests are very welcome (details at the end).
+
 Key Features
 
 1. Sidebar (`⌃G`)
@@ -48,9 +50,14 @@ Permissions
 - "Read and change your bookmarks": Saves your Favorites, Spaces, and pinned folders under Other Bookmarks / Arcline.
 - "Read your browsing history": Searches past visited pages inside the Command Bar new tab alongside your open tabs and bookmarks.
 
-Privacy & Support
-Arcline does not make network requests, and it has no analytics. Issues and feedback: https://github.com/yama662607/Arcline/issues
-Feedback form (no login): https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform
+Open source: tell us what you want
+Arcline is open source (GPL-3.0). Feature requests, bug reports, and pull requests are all welcome. Is there something from Arc you still miss? Tell us.
+Requests and bug reports: https://github.com/yama662607/Arcline/issues
+No GitHub account? Use the form: https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform
+Source code: https://github.com/yama662607/Arcline
+
+Privacy
+Arcline does not make network requests, and it has no analytics.
 
 ---
 
@@ -63,7 +70,11 @@ Feedback form (no login): https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUe
 Chrome と Brave の縦サイドバー。左端に隠すか、固定するか。タブ、ピン、履歴をまとめて検索。
 
 **詳細な説明**
+Arcの機能をあなたのブラウザで。
+
 Arcline は、Chrome と Brave の縦サイドバーです。普段は左端に隠れていて、ホバーで出てきます。`⌃G` で、ブラウザのサイドパネルに固定できます。
+
+オープンソースです。機能のリクエストや追加を、どんどん送ってください（詳しくは一番下）。
 
 主な機能
 
@@ -93,10 +104,14 @@ Space ごとに、1〜3 色、調和（手動、類似色、補色、トライ�
 - 「ブックマークの読み取りと変更」: お気に入り、Space、ピン留めフォルダを「その他のブックマーク / Arcline」に保存します。
 - 「閲覧履歴の読み取り」: コマンドバーから過去に開いたページを検索するために使います。
 
-プライバシーとサポート
+オープンソースです。ご要望をお待ちしています
+Arcline はオープンソース（GPL-3.0）です。「こんな機能がほしい」「ここが使いにくい」を、どんどん送ってください。プルリクエストでの機能追加も歓迎します。Arc にあって足りない機能があれば教えてください。
+要望・不具合: https://github.com/yama662607/Arcline/issues
+GitHub アカウントがない方はフォームから: https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform
+ソースコード: https://github.com/yama662607/Arcline
+
+プライバシー
 アカウントはありません。通信も、利用統計もありません。
-不具合・ご要望: https://github.com/yama662607/Arcline/issues
-フィードバックフォーム（ログイン不要）: https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform
 
 ---
 
@@ -111,7 +126,7 @@ Space ごとに、1〜3 色、調和（手動、類似色、補色、トライ�
 | Asset | Dimensions | Status | EN / Universal Path | JA Path |
 | --- | --- | --- | --- | --- |
 | Store Icon [REQUIRED] | 128×128 PNG | ✅ Ready | `extension/public/icons/icon-128.png` | `extension/public/icons/icon-128.png` |
-| Small Promo Tile | 440×280 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-promo-small.png` | `release/cws-screenshots/ja/arcline-promo-small.png` |
+| Small Promo Tile | 440×280 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-promo-small.png` | — (the store has one tile for all languages) |
 | Screenshot 1 — Floating & docked sidebar + folder peek | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-overlay.png` | `release/cws-screenshots/ja/arcline-overlay.png` |
 | Screenshot 2 — Tab Switcher (⌃Q held) with page pictures and Space rows | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-tab-switcher.png` | `release/cws-screenshots/ja/arcline-tab-switcher.png` |
 | Screenshot 3 — Arc-style unified Command Bar (⌘T) | 1280×800 PNG | ✅ Ready | `release/cws-screenshots/en/arcline-command-bar.png` | `release/cws-screenshots/ja/arcline-command-bar.png` |
