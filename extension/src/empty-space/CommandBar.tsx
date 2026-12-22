@@ -690,11 +690,11 @@ export function CommandBar({
               !item.title.toLowerCase().includes(host.toLowerCase());
             const showRightAction =
               item.kind === 'tab' || item.kind === 'pin' || item.kind === 'archived';
+            // As in Arc, every open tab says "Switch to Tab", selected or not: what Enter does
+            // there is the same on every such row.
             const rightLabel =
               item.kind === 'tab'
-                ? selected
-                  ? badgeText
-                  : item.spaceName || badgeText
+                ? badgeText
                 : showRightAction
                   ? item.spaceName || badgeText
                   : null;

@@ -19,7 +19,7 @@ export const commandBarEn = {
   'commandBar.pinnedTitle': 'Pinned in {name}',
   'commandBar.spacesTitle': 'Spaces',
   'commandBar.newTabButton': 'New tab',
-  'commandBar.badge.switchTab': 'Switch to tab',
+  'commandBar.badge.switchTab': 'Switch to Tab',
   'commandBar.badge.favorite': 'Favorites',
   'commandBar.badge.pinned': 'Pinned',
   'commandBar.badge.history': 'History',

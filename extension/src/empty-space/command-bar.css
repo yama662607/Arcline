@@ -93,6 +93,11 @@
   color: var(--cmd-muted);
 }
 
+/* A faint box round the arrow on every row, as in Arc; the selected row fills it white. */
+.arcline-cmd-row .arcline-cmd-arrow {
+  background-color: var(--cmd-kbd-bg);
+}
+
 .arcline-cmd-row[aria-selected="true"] .arcline-cmd-host {
   color: var(--cmd-selected-muted);
 }

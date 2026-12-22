@@ -115,6 +115,36 @@ describe('CommandBar keyboard', () => {
     expect(onExecute.mock.calls.length + onNavigate.mock.calls.length).toBe(1);
   });
 
+  it('says "Switch to Tab" on every open-tab row, selected or not, as Arc does', async () => {
+    // The tabs belong to a Space: its name used to stand in for "Switch to Tab" when unselected.
+    await act(async () => {
+      root.render(
+        <CommandBar
+          windowId={1}
+          state={{
+            ...EMPTY_STATE,
+            spaces: [{ id: 's1', name: 'Work', hue: 235, pinned: [], tabIds: [1, 2] }],
+          }}
+          space={undefined}
+          settings={DEFAULT_SETTINGS}
+          openTabs={TABS}
+          archived={[]}
+          cardRef={createRef<HTMLElement>()}
+          onCancel={onCancel}
+          onExecute={onExecute}
+          onNavigate={onNavigate}
+        />,
+      );
+    });
+    await type('o');
+    const tabRows = [...container.querySelectorAll('[data-command-item-kind="tab"]')];
+    expect(tabRows.length).toBeGreaterThan(0);
+    expect(tabRows.some((r) => r.getAttribute('aria-selected') !== 'true')).toBe(true);
+    for (const row of tabRows) {
+      expect(row.querySelector('.arcline-cmd-label')?.textContent).toBe('Switch to Tab');
+    }
+  });
+
   it('leaves keys to the IME while Japanese is being converted', async () => {
     await type('けんさく');
     // The Enter that confirms the conversion: Chrome marks it isComposing (and keyCode 229).
