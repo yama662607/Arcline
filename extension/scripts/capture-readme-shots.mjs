@@ -810,6 +810,8 @@ function sceneHtml(scene, copy) {
     </body></html>`;
 }
 
+const SCALE = Number(process.env.SHOT_SCALE ?? 2);
+
 async function captureLocale(lang, outDir, cwsDir) {
   mkdirSync(outDir, { recursive: true });
   mkdirSync(cwsDir, { recursive: true });
@@ -825,12 +827,14 @@ async function captureLocale(lang, outDir, cwsDir) {
     channel: useBrave ? undefined : 'chromium',
     headless: false,
     ignoreDefaultArgs: ['--disable-extensions'],
+    // Drawn at 2x, then halved to the store's 1280x800: sharper text and page pictures than a 1x
+    // capture. The browser needs the scale too: with Playwright's alone, Arcline's out-of-process
+    // frames were drawn at 1x inside a 2x page, a quarter of their box.
     viewport: { width: 1280, height: 800 },
-    // 2 (Retina) used to work; Brave now draws Arcline's out-of-process frames at 1x inside an
-    // emulated 2x page, so they fill a quarter of their box. SHOT_SCALE=2 to try again.
-    deviceScaleFactor: Number(process.env.SHOT_SCALE ?? 1),
+    deviceScaleFactor: SCALE,
     args: [
       '--headless=new',
+      `--force-device-scale-factor=${SCALE}`,
       `--disable-extensions-except=${DIST_DIR}`,
       `--load-extension=${DIST_DIR}`,
       '--no-first-run',
