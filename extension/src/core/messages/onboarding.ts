@@ -100,7 +100,7 @@ export const onboardingEn = {
   'onboarding.shortcut.undo': 'To undo, add ⌘T back to “New tab” in Brave’s shortcuts.',
   'onboarding.command.title': '{keys} opens the Command Bar',
   'onboarding.command.subtitle': 'Search tabs, history and the web in one place.',
-  'onboarding.command.placeholder': 'Try typing “gh react”',
+  'onboarding.command.placeholder': 'Try typing “gh”, then press Tab',
   'onboarding.command.try': 'Open the Command Bar',
   'onboarding.command.flicker': 'Make ⌘T open it instantly, without the flash',
 
@@ -255,7 +255,7 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
     '元に戻すときは、Brave のショートカット設定で「新しいタブ」に ⌘T を登録し直します。',
   'onboarding.command.title': '{keys} でコマンドバーを開く',
   'onboarding.command.subtitle': 'タブ・履歴・Web をまとめて検索できます。',
-  'onboarding.command.placeholder': '「gh react」と入力してみてください',
+  'onboarding.command.placeholder': '「gh」と入力して Tab を押してみてください',
   'onboarding.command.try': 'コマンドバーを開く',
   'onboarding.command.flicker': '⌘T でちらつかずに開く設定',
 

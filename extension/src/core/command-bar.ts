@@ -43,7 +43,7 @@ export type SiteSearchId = string;
 
 export interface SiteSearch {
   id: SiteSearchId;
-  /** Typed followed by a space (or Tab) to activate the chip. */
+  /** Typed, then Tab, to activate the chip. */
   prefix: string;
   /** Brand name, not localized. */
   label: string;
@@ -181,7 +181,7 @@ export interface CommandBarInput {
 
 export interface CommandBarResult {
   items: CommandBarItem[];
-  /** Chip that is (now) active, either passed in or detected from `prefix + space`. */
+  /** The active chip, as passed in: typed text never selects a site search by itself. */
   activeSiteSearch?: SiteSearch;
   /** Partially typed prefix the UI may complete with Tab (e.g. input `gh` or `y`). */
   siteSearchSuggestion?: SiteSearch;
@@ -741,26 +741,6 @@ export function getSiteSearchById(
   return found;
 }
 
-export interface SiteSearchMatch {
-  siteSearch: SiteSearch;
-  /** Text after the prefix, leading whitespace removed. */
-  term: string;
-}
-
-/** Detects `<prefix><whitespace>...` (case-insensitive). `gh ` activates GitHub with an empty term. */
-export function matchSiteSearchPrefix(
-  input: string,
-  custom?: readonly CustomSiteSearch[],
-  disabledIds?: readonly string[],
-): SiteSearchMatch | undefined {
-  const m = /^\s*(\S+)\s(.*)$/s.exec(input);
-  if (!m) return undefined;
-  const typed = (m[1] ?? '').toLowerCase();
-  const siteSearch = getAllSiteSearches(custom, disabledIds).find((s) => s.prefix === typed);
-  if (!siteSearch) return undefined;
-  return { siteSearch, term: (m[2] ?? '').replace(/^\s+/, '') };
-}
-
 /**
  * Partially typed prefix or site name (`g`, `gh`, `y`, `amaz`, `github`, ...) that Tab may
  * complete into a site-search chip. Exact prefix wins, then prefix start, then label start.
@@ -1189,23 +1169,16 @@ function buildSiteSearchItem(siteSearch: SiteSearch, term: string): SiteSearchIt
 }
 
 function resolveSiteSearch(input: CommandBarInput): { siteSearch?: SiteSearch; term: string } {
-  if (input.activeSiteSearchId) {
-    try {
-      return {
-        siteSearch: getSiteSearchById(input.activeSiteSearchId, input.customSiteSearches),
-        term: input.query.trim(),
-      };
-    } catch {
-      return { term: input.query.trim() };
-    }
+  const term = input.query.trim();
+  if (!input.activeSiteSearchId) return { term };
+  try {
+    return {
+      siteSearch: getSiteSearchById(input.activeSiteSearchId, input.customSiteSearches),
+      term,
+    };
+  } catch {
+    return { term };
   }
-  const match = matchSiteSearchPrefix(
-    input.query,
-    input.customSiteSearches,
-    input.disabledSiteSearchIds,
-  );
-  if (match) return { siteSearch: match.siteSearch, term: match.term.trim() };
-  return { term: input.query.trim() };
 }
 
 /** Fuses and ranks every source for the given query. Pure; pass `now` for determinism. */

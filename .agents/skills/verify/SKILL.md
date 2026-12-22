@@ -28,6 +28,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Folder peek, favorite reorder, pin hover actions | e2e: `folder-peek*`, `favorites-reorder`, `pin-hover-action` |
 | Space swipe | quick: `space-swipe`; e2e: `edge-hover`, `folder-peek-overlay` |
 | Command Bar, ⌘T, start page modes | quick: `command-bar`, `new-tab-routing`, `mode`; e2e: `sidebar-workflows` |
+| Site search starts with Tab only (a prefix and a space stay ordinary text), in the Command Bar and the Start Guide demo | quick: `command-bar`, `CommandBar`; e2e: `sidebar-workflows`; Raycast keeps prefix + space: manual |
 | Service Worker restart, native Side Panel fallback | e2e: `resilience` |
 | Toggle Sidebar shortcut (docks the side panel) | keys: `sidebar-toggle` |
 | Pin/Unpin shortcut | keys: `pin-toggle` |

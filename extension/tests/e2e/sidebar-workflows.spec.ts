@@ -237,8 +237,16 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
       await onb.getByTestId('onboarding-next').click();
     }
     await expect(onb.getByTestId('onboarding-step-command')).toBeVisible();
-    await onb.getByTestId('onboarding-command-input').fill('gh react');
+    const demo = onb.getByTestId('onboarding-command-input');
+    await demo.fill('gh');
+    await demo.press('Tab');
+    await demo.pressSequentially('react');
+    await expect(demo).toHaveValue('react');
     await expect(onb.locator('[data-demo-kind="siteSearch"]').first()).toBeVisible();
+    // Backspace on the empty field leaves the site search, as in the real Command Bar.
+    await demo.fill('');
+    await demo.press('Backspace');
+    await expect(onb.getByTestId('onboarding-command-site')).toHaveCount(0);
     // Walk to the last step (Brave adds an optional tidy-up step) and check the real binding is shown
     while (!(await onb.getByTestId('onboarding-essentials').isVisible())) {
       await onb.getByTestId('onboarding-next').click();
@@ -418,7 +426,12 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     await expect(topResult).toContainText('Notion');
     await expect(topResult).toContainText('@docs');
 
-    await pageInput.fill('gh react');
+    await pageInput.fill('gh ');
+    await expect(pageInput).toHaveValue('gh ');
+    await expect(newTabPage!.getByRole('button', { name: /GitHub フィルターを解除/ })).toHaveCount(0);
+    await pageInput.fill('gh');
+    await pageInput.press('Tab');
+    await pageInput.pressSequentially('react');
     await expect(newTabPage!.getByRole('button', { name: /GitHub フィルターを解除/ })).toBeVisible();
     await expect(
       newTabPage!.locator('[data-command-item-kind="siteSearch"]').first(),

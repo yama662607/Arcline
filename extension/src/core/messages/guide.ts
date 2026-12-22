@@ -56,7 +56,7 @@ export const guideEn = {
     'Opens with {keys}. As you type, it suggests open tabs, favorites, pins, history and archived tabs.',
   'guide.command.site.label': 'Site search',
   'guide.command.site.body':
-    'Type a short name, then Space or Tab, to search inside that site—like “gh react”. Add your own in [settings].',
+    'Type a short name and press Tab to search inside that site—“gh”, Tab, “react”. Add your own in [settings].',
   'guide.command.web.label': 'Web search',
   'guide.command.web.body': '⌘↵ / Ctrl+↵ searches the web for exactly what you typed.',
   'guide.command.move.label': 'Move',
@@ -158,7 +158,7 @@ export const guideJa: Record<keyof typeof guideEn, string> = {
     '{keys} で開きます。入力すると、開いているタブ・お気に入り・ピン・履歴・アーカイブから候補が出ます。',
   'guide.command.site.label': 'サイト内検索',
   'guide.command.site.body':
-    '「gh react」のように、略称のあとにスペースか Tab を入れると、そのサイトの中を検索します。[settings] の設定で自分用のものも追加できます。',
+    '略称を入力して Tab を押すと、そのサイトの中を検索します（「gh」→ Tab →「react」）。[settings] の設定で自分用のものも追加できます。',
   'guide.command.web.label': 'そのまま Web 検索',
   'guide.command.web.body': '⌘↵ / Ctrl+↵ で、入力した言葉をそのまま Web 検索します。',
   'guide.command.move.label': '候補を選ぶ',

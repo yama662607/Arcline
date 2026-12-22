@@ -5,7 +5,9 @@ import {
   type CommandBarHistoryEntry,
   type CommandBarItem,
   type CommandBarTab,
+  type SiteSearchId,
 } from '../../core/command-bar';
+import { isImeComposing } from '../../core/ime';
 import type { Favorite } from '../../core/types';
 import { useT } from '../../sidepanel/i18n';
 import { guideUrl, isMacPlatform, newTabKeys, openRealCommandBar } from '../platform';
@@ -57,6 +59,7 @@ export function CommandStep({
 }: StepProps & { showFlickerLink: boolean }) {
   const t = useT();
   const [query, setQuery] = useState('');
+  const [siteSearchId, setSiteSearchId] = useState<SiteSearchId | undefined>(undefined);
   const keys = newTabKeys(isMacPlatform()).join(isMacPlatform() ? '' : '+');
 
   const result = useMemo(
@@ -69,10 +72,16 @@ export function CommandStep({
         history: DEMO_HISTORY,
         archived: [],
         searchEngine: 'google',
+        activeSiteSearchId: siteSearchId,
         limit: 4,
       }),
-    [query],
+    [query, siteSearchId],
   );
+
+  // With a site picked, ask for the words, as the real Command Bar does.
+  const hint = result.activeSiteSearch
+    ? t('commandBar.sitePlaceholder', { site: result.activeSiteSearch.label })
+    : t('onboarding.command.placeholder');
 
   return (
     <StepLayout
@@ -87,6 +96,7 @@ export function CommandStep({
             {result.activeSiteSearch && (
               <span
                 className="onb-cmd-site"
+                data-testid="onboarding-command-site"
                 style={{ backgroundColor: result.activeSiteSearch.accent }}
               >
                 {result.activeSiteSearch.label}
@@ -96,8 +106,19 @@ export function CommandStep({
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('onboarding.command.placeholder')}
-              aria-label={t('onboarding.command.placeholder')}
+              onKeyDown={(e) => {
+                if (isImeComposing(e)) return;
+                // Tab picks the suggested site, as in the Command Bar; else it moves focus.
+                if (e.key === 'Tab' && !e.shiftKey && result.siteSearchSuggestion) {
+                  e.preventDefault();
+                  setSiteSearchId(result.siteSearchSuggestion.id);
+                  setQuery('');
+                } else if (e.key === 'Backspace' && !query) {
+                  setSiteSearchId(undefined);
+                }
+              }}
+              placeholder={hint}
+              aria-label={hint}
               data-testid="onboarding-command-input"
             />
           </div>

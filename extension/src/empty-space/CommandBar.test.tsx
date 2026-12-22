@@ -115,6 +115,21 @@ describe('CommandBar keyboard', () => {
     expect(onExecute.mock.calls.length + onNavigate.mock.calls.length).toBe(1);
   });
 
+  it('leaves a site prefix and a space as typed; only Tab switches to site search', async () => {
+    const chip = () => container.querySelector('button[aria-label*="GitHub"]');
+    await type('gh ');
+    expect(input().value).toBe('gh ');
+    expect(chip()).toBeNull();
+    await type('gh react');
+    expect(input().value).toBe('gh react');
+    expect(chip()).toBeNull();
+
+    await type('gh');
+    await press('Tab');
+    expect(input().value).toBe('');
+    expect(chip()).not.toBeNull();
+  });
+
   it('keeps the history answer when a space is typed while it is on the way', async () => {
     const answers = new Map<string, (items: unknown[]) => void>();
     Object.assign(chrome.history, {

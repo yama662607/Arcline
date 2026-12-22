@@ -10,7 +10,6 @@ import {
   foldText,
   isCommandBarPageUrl,
   looksLikeUrl,
-  matchSiteSearchPrefix,
   normalizeDestinationUrl,
   normalizeUrlKey,
   QUICK_ACTIONS,
@@ -183,47 +182,35 @@ describe('site searches', () => {
   });
 
   it.each([
-    ['g cats', 'google', 'https://www.google.com/search?q=cats'],
-    ['gh react hooks', 'github', 'https://github.com/search?q=react%20hooks'],
-    ['yt lofi beats', 'youtube', 'https://www.youtube.com/results?search_query=lofi%20beats'],
-    ['wiki tokyo', 'wikipedia', 'https://en.wikipedia.org/w/index.php?search=tokyo'],
-    ['gpt explain monads', 'chatgpt', 'https://chatgpt.com/?q=explain%20monads'],
-    ['pplx best ramen', 'perplexity', 'https://www.perplexity.ai/search?q=best%20ramen'],
-  ])('%j activates %s as the top result', (query, id, url) => {
-    const result = buildCommandBarResults(base({ query }));
+    ['google', 'cats', 'https://www.google.com/search?q=cats'],
+    ['github', 'react hooks', 'https://github.com/search?q=react%20hooks'],
+    ['youtube', 'lofi beats', 'https://www.youtube.com/results?search_query=lofi%20beats'],
+    ['wikipedia', 'tokyo', 'https://en.wikipedia.org/w/index.php?search=tokyo'],
+    ['chatgpt', 'explain monads', 'https://chatgpt.com/?q=explain%20monads'],
+    ['perplexity', 'best ramen', 'https://www.perplexity.ai/search?q=best%20ramen'],
+  ])('with the %s chip, %j is searched on that site', (id, term, url) => {
+    const result = buildCommandBarResults(base({ query: term, activeSiteSearchId: id }));
     expect(result.activeSiteSearch?.id).toBe(id);
     const top = result.items[0];
     expect(top?.kind).toBe('siteSearch');
     expect(top?.action).toEqual({ type: 'openUrl', url });
   });
 
-  it('matchSiteSearchPrefix needs prefix + whitespace and is case-insensitive', () => {
-    expect(matchSiteSearchPrefix('gh react hooks ')).toEqual({
-      siteSearch: SITE_SEARCHES[1],
-      term: 'react hooks ',
-    });
-    expect(matchSiteSearchPrefix('GH  react')?.term).toBe('react');
-    expect(matchSiteSearchPrefix('gh ')?.term).toBe('');
-    expect(matchSiteSearchPrefix('gh')).toBeUndefined();
-    expect(matchSiteSearchPrefix('ghx react')).toBeUndefined();
-    expect(matchSiteSearchPrefix('react gh x')).toBeUndefined();
-  });
-
-  it("'gh react hooks ' (trailing space) yields Search GitHub for 'react hooks'", () => {
-    const result = buildCommandBarResults(base({ query: 'gh react hooks ' }));
-    const top = result.items[0];
-    expect(top?.kind).toBe('siteSearch');
-    if (top?.kind === 'siteSearch') {
-      expect(top.term).toBe('react hooks');
-      expect(top.siteSearchId).toBe('github');
-    }
+  it('offers the site to Tab whatever the case, and searches without the outer spaces', () => {
+    expect(suggestSiteSearch('GH')?.id).toBe('github');
+    const result = buildCommandBarResults(
+      base({ query: ' react hooks ', activeSiteSearchId: 'github' }),
+    );
     expect(result.term).toBe('react hooks');
+    expect(result.items[0]?.url).toBe('https://github.com/search?q=react%20hooks');
   });
 
-  it('prefix + space with no term activates the chip with no results', () => {
-    const result = buildCommandBarResults(base({ query: 'yt ' }));
-    expect(result.activeSiteSearch?.id).toBe('youtube');
-    expect(result.items).toEqual([]);
+  // A space used to switch to site search and did so by accident; only Tab does now.
+  it.each(['gh react hooks', 'yt ', 'x ray', 'g '])('%j stays ordinary text', (query) => {
+    const result = buildCommandBarResults(base({ query }));
+    expect(result.activeSiteSearch).toBeUndefined();
+    expect(result.items.some((item) => item.kind === 'siteSearch')).toBe(false);
+    expect(result.term).toBe(query.trim());
   });
 
   it('honors an activeSiteSearchId chip (query is only the term)', () => {
@@ -833,26 +820,27 @@ describe('robustness', () => {
   });
 
   it('supports expanded AI & developer built-in site searches and custom site searches', () => {
-    const claude = buildCommandBarResults(base({ query: 'cl summarize paper' }));
-    expect(claude.activeSiteSearch?.id).toBe('claude');
-    expect(claude.items[0]?.kind).toBe('siteSearch');
-    expect(claude.items[0]?.url).toBe('https://claude.ai/new?q=summarize%20paper');
-
-    const custom = buildCommandBarResults(
-      base({
-        query: 'docs hooks',
-        customSiteSearches: [
-          {
-            id: 'custom:docs',
-            prefix: 'docs',
-            label: 'Internal Docs',
-            urlTemplate: 'https://docs.example.com/search?q=%s',
-          },
-        ],
-      }),
-    );
-    expect(custom.activeSiteSearch?.id).toBe('custom:docs');
-    expect(custom.items[0]?.url).toBe('https://docs.example.com/search?q=hooks');
+    const customSiteSearches = [
+      {
+        id: 'custom:docs',
+        prefix: 'docs',
+        label: 'Internal Docs',
+        urlTemplate: 'https://docs.example.com/search?q=%s',
+      },
+    ];
+    // What Tab picks after the prefix, then what the chip searches.
+    for (const [prefix, id, term, url] of [
+      ['cl', 'claude', 'summarize paper', 'https://claude.ai/new?q=summarize%20paper'],
+      ['docs', 'custom:docs', 'hooks', 'https://docs.example.com/search?q=hooks'],
+    ] as const) {
+      const typed = buildCommandBarResults(base({ query: prefix, customSiteSearches }));
+      expect(typed.siteSearchSuggestion?.id).toBe(id);
+      const chosen = buildCommandBarResults(
+        base({ query: term, activeSiteSearchId: id, customSiteSearches }),
+      );
+      expect(chosen.items[0]?.kind).toBe('siteSearch');
+      expect(chosen.items[0]?.url).toBe(url);
+    }
   });
 
   it('ranks exact Favorite alias matches #1 and attaches alias & shortcut metadata', () => {
@@ -959,29 +947,16 @@ describe('robustness', () => {
         urlTemplate: 'https://docs.example.com/?q=%s',
       },
     ];
-    // Enabled by default
-    const enabledBuiltIn = buildCommandBarResults(
-      base({ query: 'gh react', customSiteSearches: custom }),
-    );
-    expect(enabledBuiltIn.activeSiteSearch?.id).toBe('github');
+    const offered = (query: string, disabledSiteSearchIds?: string[]) =>
+      buildCommandBarResults(base({ query, customSiteSearches: custom, disabledSiteSearchIds }))
+        .siteSearchSuggestion?.id;
 
-    // Disabled built-in ("github") and disabled custom ("custom:docs") must not trigger
-    const disabledBuiltIn = buildCommandBarResults(
-      base({
-        query: 'gh react',
-        customSiteSearches: custom,
-        disabledSiteSearchIds: ['github', 'custom:docs'],
-      }),
-    );
-    expect(disabledBuiltIn.activeSiteSearch).toBeUndefined();
+    // Offered to Tab by default
+    expect(offered('gh')).toBe('github');
+    expect(offered('docs')).toBe('custom:docs');
 
-    const disabledCustom = buildCommandBarResults(
-      base({
-        query: 'docs hooks',
-        customSiteSearches: custom,
-        disabledSiteSearchIds: ['github', 'custom:docs'],
-      }),
-    );
-    expect(disabledCustom.activeSiteSearch).toBeUndefined();
+    // Disabled built-in ("github") and disabled custom ("custom:docs") must not be offered
+    expect(offered('gh', ['github', 'custom:docs'])).toBeUndefined();
+    expect(offered('docs', ['github', 'custom:docs'])).toBeUndefined();
   });
 });

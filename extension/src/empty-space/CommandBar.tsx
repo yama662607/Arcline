@@ -21,7 +21,6 @@ import {
   type CommandBarItem,
   type CommandBarTab,
   getSiteSearchById,
-  matchSiteSearchPrefix,
   SEARCH_ENGINE_URLS,
   type SiteSearchId,
 } from '../core/command-bar';
@@ -264,21 +263,6 @@ export function CommandBar({
       document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [ready]);
-
-  // Auto-detect prefix + space (e.g. "gh " or "yt ") and promote to a colored chip immediately
-  useEffect(() => {
-    if (activeSiteSearchId) return;
-    const match = matchSiteSearchPrefix(
-      query,
-      settings.customSiteSearches,
-      settings.disabledSiteSearchIds,
-    );
-    if (match) {
-      setActiveSiteSearchId(match.siteSearch.id);
-      setQuery(match.term);
-      setSelectedIdx(0);
-    }
-  }, [query, activeSiteSearchId, settings.customSiteSearches, settings.disabledSiteSearchIds]);
 
   const actionLabels = useMemo(
     () => ({

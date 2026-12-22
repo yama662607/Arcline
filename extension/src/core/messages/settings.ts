@@ -200,7 +200,7 @@ export const settingsEn = {
   // Custom site searches
   'settings.siteSearch.title': 'Site-Search Shortcuts (Tab-to-Search)',
   'settings.siteSearch.hint':
-    'Type a prefix + Tab (or Space) in New Tab or Raycast to search any site. Use %s where the query goes.',
+    'In New Tab, type a prefix and press Tab to search that site (in Raycast, prefix, space, then the words). Use %s where the query goes.',
   'settings.siteSearch.prefixPlaceholder': 'prefix',
   'settings.siteSearch.labelPlaceholder': 'Site name (e.g. Docs)',
   'settings.siteSearch.urlPlaceholder': 'URL template with %s',
@@ -414,7 +414,7 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   // Custom site searches
   'settings.siteSearch.title': 'サイト内検索ショートカット（Tab-to-Search）',
   'settings.siteSearch.hint':
-    '新規タブや Raycast で「接頭辞 + Tab（またはスペース）」と打つと特定サイトを直接検索できます。URL 内の検索語の位置に %s を入れてください。',
+    '新規タブでは接頭辞を入力して Tab を押すと、そのサイトを直接検索できます（Raycast では「接頭辞 スペース 検索語」）。URL 内の検索語の位置に %s を入れてください。',
   'settings.siteSearch.prefixPlaceholder': '接頭辞',
   'settings.siteSearch.labelPlaceholder': 'サイト名（例: 社内Wiki）',
   'settings.siteSearch.urlPlaceholder': '%s を含む検索 URL',
