@@ -933,6 +933,20 @@ async function captureLocale(lang, outDir, cwsDir) {
           })
           .catch(() => undefined);
       }
+      // Apple's "choose your country" bar is in Japanese on the English slide.
+      if (url.includes('apple.com')) {
+        await tab.addStyleTag({ content: '#ac-localeswitcher{display:none!important}' });
+      }
+      // The repository's topic list reads as a keyword list, which the store has rejected before.
+      // Hidden element by element: GitHub's content policy refuses an added style sheet.
+      if (url.startsWith('https://github.com/')) {
+        const hidden = await tab.evaluate(() => {
+          const tags = document.querySelectorAll('a[href^="/topics/"]');
+          for (const tag of tags) tag.style.display = 'none';
+          return tags.length;
+        });
+        if (hidden === 0) throw new Error('the topic tags were not found on the repository page');
+      }
       pages[name] = tab;
     }
 
@@ -949,8 +963,14 @@ async function captureLocale(lang, outDir, cwsDir) {
 
     // Slide 1: Floating & docked sidebar + folder hover preview over the Arcline repository.
     const repoFrame = await openSidebar(pages.repo);
-    await repoFrame.getByRole('button', { name: copy.folder }).hover();
-    await repoFrame.locator('[data-folder-peek]').waitFor({ state: 'visible', timeout: 5000 }).catch(() => undefined);
+    // An open folder shows no preview, and the seeding left this one open: close it first.
+    const folder = repoFrame.getByRole('button', { name: copy.folder });
+    await folder.click();
+    await pages.repo.mouse.move(200, 600, { steps: 4 });
+    await pages.repo.waitForTimeout(300);
+    await folder.hover();
+    // Not caught: a slide without the preview must not pass unnoticed.
+    await repoFrame.locator('[data-folder-peek]').waitFor({ state: 'visible', timeout: 5000 });
     await pages.repo.waitForTimeout(260);
     await pages.repo.screenshot({ path: join(outDir, 'arcline-overlay.png') });
     await pages.repo.keyboard.press('Escape');
