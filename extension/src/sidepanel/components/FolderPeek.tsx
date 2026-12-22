@@ -7,6 +7,7 @@ import type { LiveTab, PinnedFolder, PinnedNode } from '../../core/types';
 import { useT } from '../i18n';
 import { peekAge, type PeekAge } from './folder-peek';
 import { Favicon } from './Favicon';
+import { isImeComposing } from '../../core/ime';
 
 /** Width of the preview card; callers use it to check the preview fits beside the sidebar. */
 export const FOLDER_PEEK_WIDTH = 280;
@@ -139,6 +140,7 @@ export function FolderPeek({
         role="dialog"
         aria-label={folder.title}
         onKeyDown={(event) => {
+          if (isImeComposing(event)) return;
           if (event.key === 'Escape') {
             event.stopPropagation();
             onClose();

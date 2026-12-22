@@ -8,6 +8,7 @@ import { Favicon } from './Favicon';
 import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
 import { FolderPeek } from './FolderPeek';
 import { SpaceGlyph } from './SpaceGlyph';
+import { isImeComposing } from '../../core/ime';
 
 const FolderHoverContext = createContext<FolderHoverApi | null>(null);
 
@@ -45,6 +46,7 @@ function InlineRenameInput({
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => onCommit(draft)}
       onKeyDown={(e) => {
+        if (isImeComposing(e)) return;
         if (e.key === 'Enter') onCommit(draft);
         if (e.key === 'Escape') onCommit(null);
       }}

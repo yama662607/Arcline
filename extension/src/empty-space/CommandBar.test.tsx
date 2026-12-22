@@ -63,9 +63,13 @@ describe('CommandBar keyboard', () => {
     if (!el) throw new Error('Command Bar input not rendered');
     return el;
   };
-  const press = async (key: string) => {
+  const press = async (key: string, init: KeyboardEventInit & { keyCode?: number } = {}) => {
     await act(async () => {
-      input().dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }));
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+      // jsdom ignores keyCode in the init dict; Chrome sends 229 for keys an IME is holding.
+      if (init.keyCode !== undefined)
+        Object.defineProperty(event, 'keyCode', { value: init.keyCode });
+      input().dispatchEvent(event);
     });
   };
   const type = async (text: string) => {
@@ -107,6 +111,24 @@ describe('CommandBar keyboard', () => {
     const second = input().getAttribute('aria-activedescendant');
     expect(second).not.toBe(first);
 
+    await press('Enter');
+    expect(onExecute.mock.calls.length + onNavigate.mock.calls.length).toBe(1);
+  });
+
+  it('leaves keys to the IME while Japanese is being converted', async () => {
+    await type('けんさく');
+    // The Enter that confirms the conversion: Chrome marks it isComposing (and keyCode 229).
+    await press('Enter', { isComposing: true });
+    await press('Enter', { keyCode: 229 });
+    // Escape cancels the conversion, arrows pick a candidate: neither belongs to the bar.
+    await press('Escape', { isComposing: true });
+    await press('ArrowDown', { isComposing: true });
+    expect(onExecute).not.toHaveBeenCalled();
+    expect(onNavigate).not.toHaveBeenCalled();
+    expect(onCancel).not.toHaveBeenCalled();
+    expect(input().value).toBe('けんさく');
+
+    // Once confirmed, Enter searches as usual.
     await press('Enter');
     expect(onExecute.mock.calls.length + onNavigate.mock.calls.length).toBe(1);
   });

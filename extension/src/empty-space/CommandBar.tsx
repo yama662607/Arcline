@@ -33,6 +33,7 @@ import { spaceHueOf } from '../shared/appearance';
 import { Favicon } from '../sidepanel/components/Favicon';
 import { useT } from '../sidepanel/i18n';
 import './command-bar.css';
+import { isImeComposing } from '../core/ime';
 
 const BADGE_KEY: Record<CommandBarBadge, `commandBar.badge.${CommandBarBadge}`> = {
   switchTab: 'commandBar.badge.switchTab',
@@ -395,6 +396,7 @@ export function CommandBar({
   }, [listenForHostEscape, applyEscape]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (isImeComposing(e)) return;
     const isCtrlOnly = e.ctrlKey && !e.metaKey && !e.altKey;
     if (e.key === 'ArrowDown' || (isCtrlOnly && (e.key === 'n' || e.key === 'N'))) {
       e.preventDefault();

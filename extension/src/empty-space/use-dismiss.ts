@@ -1,4 +1,5 @@
 import { type RefObject, useEffect, useRef } from 'react';
+import { isImeComposing } from '../core/ime';
 
 export interface DismissLayer {
   /** Whether this layer is currently open. */
@@ -42,7 +43,7 @@ export function useDismissLayers(layers: readonly DismissLayer[]): void {
       layer.onDismiss();
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || isImeComposing(e)) return;
       const layer = top();
       if (!layer?.escape) return;
       if (layer.escapeYieldsToInputs && e.target instanceof HTMLInputElement) return;

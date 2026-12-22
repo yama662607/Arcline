@@ -31,6 +31,7 @@ import { POINTER_LEFT_SIDEBAR_EVENT } from './hooks/use-folder-peek';
 import { useSpaceSwipe } from './hooks/use-space-swipe';
 import { useT } from './i18n';
 import { buildSidebarMenus } from './sidebar-menus';
+import { isImeComposing } from '../core/ime';
 
 interface QuickSearchHit {
   key: string;
@@ -576,6 +577,7 @@ export function App() {
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (isImeComposing(e)) return;
       if (!settingsOpen && windowId !== null) {
         const matchedUrl = matchFavoriteShortcut(e, settings.favoriteShortcuts);
         if (matchedUrl) {
@@ -737,7 +739,7 @@ export function App() {
                 setSelectedHitIdx(0);
               }}
               onKeyDown={(e) => {
-                if (!searchResults.length) return;
+                if (!searchResults.length || isImeComposing(e)) return;
                 if (e.key === 'ArrowDown') {
                   e.preventDefault();
                   setSelectedHitIdx((i) => (i + 1) % searchResults.length);
