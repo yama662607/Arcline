@@ -14,15 +14,17 @@ const CWS_EN_DIR = resolve(REPO_ROOT, 'release/cws-screenshots/en');
 const CWS_JA_DIR = resolve(REPO_ROOT, 'release/cws-screenshots/ja');
 const MAC_BRAVE = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 
+// Public pages that serve their icon without signing in; others show a grey globe in the tiles.
+// Each URL is the one the site redirects to, so the icon cache has it.
 const FAVORITES = [
   ['Arcline', 'https://github.com/yama662607/Arcline'],
   ['Amazon', 'https://www.amazon.co.jp/'],
-  ['ChatGPT', 'https://chatgpt.com/'],
-  ['YouTube', 'https://www.youtube.com/'],
+  ['Wikipedia', 'https://en.wikipedia.org/wiki/Main_Page'],
+  ['MDN', 'https://developer.mozilla.org/en-US/'],
   ['Notion', 'https://www.notion.so/'],
-  ['Gmail', 'https://mail.google.com/'],
-  ['Calendar', 'https://calendar.google.com/'],
-  ['GitHub', 'https://github.com/'],
+  ['Figma', 'https://www.figma.com/'],
+  ['Apple', 'https://www.apple.com/'],
+  ['Node.js', 'https://nodejs.org/en'],
 ];
 
 /** Homepages visited once so Chrome's favicon cache can paint real marks. */
@@ -258,23 +260,42 @@ async function iconData(domain) {
   return `data:image/png;base64,${buf.toString('base64')}`;
 }
 
+const PROMO_COPY = {
+  en: {
+    headline: 'Miss Arc? Us too.',
+    headlineSize: 27,
+    sidebar: 'Floating Tabs',
+    command: 'Command Bar',
+    switcher: 'Tab Switcher',
+  },
+  ja: {
+    headline: 'Arcの機能をあなたのブラウザで',
+    headlineSize: 20,
+    sidebar: 'サイドバー',
+    command: 'コマンドバー',
+    switcher: 'タブスイッチャー',
+  },
+};
+
 /**
- * The store takes one small promo tile for every language, so it is written in English.
- * Each crop is [x, y, width, height] of a 2560x1600 capture. The sidebar crop starts at the
- * Space name: the favorites above it are placeholder icons.
+ * The small promo tile. The store takes one for every language, so the English one is uploaded;
+ * the Japanese one is for use elsewhere. Each crop is [x, y, width, height] of a 2560x1600
+ * capture. The sidebar crop is the whole sidebar, so it keeps its real proportions.
  */
-function smallPromoPoster(overlaySrc, cmdSrc, switcherSrc) {
-  const shot = (src, [x, y, cropW, cropH], left, top, width, height) => {
+function smallPromoPoster(lang, overlaySrc, cmdSrc, switcherSrc) {
+  const copy = PROMO_COPY[lang];
+  const shot = (name, src, [x, y, cropW, cropH], left, top, width) => {
     const scale = width / cropW;
-    return `<div class="shot" style="left:${left}px;top:${top}px;width:${width}px;height:${height ?? cropH * scale}px">
+    return `<div class="shot ${name}" style="left:${left}px;top:${top}px;width:${width}px;height:${cropH * scale}px">
       <img src="${src}" alt="" style="transform:translate(${-x * scale}px,${-y * scale}px) scale(${scale})"></div>`;
   };
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><style>
     * { box-sizing: border-box; }
     html, body { margin: 0; width: 440px; height: 280px; overflow: hidden; }
     body {
       position: relative;
-      font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, sans-serif;
+      font-family: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+      font-feature-settings: "palt" 1;
       background:
         radial-gradient(circle at 10% 12%, rgba(255, 224, 102, 0.84), transparent 52%),
         radial-gradient(circle at 92% 18%, rgba(58, 198, 240, 0.68), transparent 54%),
@@ -283,28 +304,30 @@ function smallPromoPoster(overlaySrc, cmdSrc, switcherSrc) {
       color: #141316;
     }
     h1 {
-      position: absolute; left: 16px; top: 13px; margin: 0;
-      font-size: 27px; font-weight: 900; letter-spacing: -.035em; white-space: nowrap;
+      position: absolute; left: 12px; top: 12px; height: 34px; margin: 0;
+      font-size: ${copy.headlineSize}px; line-height: 34px; font-weight: 900;
+      letter-spacing: -.03em; white-space: nowrap;
     }
     .shot {
-      position: absolute; overflow: hidden; border-radius: 12px;
+      position: absolute; overflow: hidden; border-radius: 10px;
       border: 1px solid rgba(255, 255, 255, .75);
       box-shadow: 0 10px 24px rgba(20, 18, 42, .3), 0 2px 8px rgba(20, 18, 42, .14);
     }
+    .shot.sidebar { border-radius: 6px; }
     .shot img { display: block; width: 2560px; height: 1600px; transform-origin: left top; }
     .label {
       position: absolute; z-index: 1; padding: 4px 10px 5px; border-radius: 999px; background: #fff;
-      font-size: 15px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap;
+      font-size: 14px; line-height: 17px; font-weight: 800; white-space: nowrap;
       box-shadow: 0 4px 12px rgba(20, 18, 42, .32);
     }
   </style></head><body>
-    <h1>Miss Arc? Us too.</h1>
-    ${shot(overlaySrc, [16, 318, 580, 900], 16, 56, 128, 208)}
-    ${shot(cmdSrc, [580, 384, 1398, 548], 158, 56, 266)}
-    ${shot(switcherSrc, [334, 100, 1412, 442], 158, 180.7, 266)}
-    <span class="label" style="left:24px;top:242px">Floating Tabs</span>
-    <span class="label" style="right:16px;top:143px">Command Bar</span>
-    <span class="label" style="right:16px;top:242px">Tab Switcher</span>
+    <h1>${copy.headline}</h1>
+    ${shot('command', cmdSrc, [580, 384, 1398, 470], 12, 52, 309)}
+    ${shot('switcher', switcherSrc, [334, 100, 1412, 442], 12, 171, 309)}
+    ${shot('sidebar', overlaySrc, [12, 12, 583, 1575], 333, 12, 95)}
+    <span class="label" style="right:125px;top:141px">${copy.command}</span>
+    <span class="label" style="right:125px;top:244px">${copy.switcher}</span>
+    <span class="label" style="right:6px;top:244px">${copy.sidebar}</span>
   </body></html>`;
 }
 
@@ -830,7 +853,7 @@ async function captureLocale(lang, outDir, cwsDir) {
     const warmup = await context.newPage();
     for (const url of FAVICON_WARMUP) {
       await warmup.goto(url, { waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => undefined);
-      await warmup.waitForTimeout(700);
+      await warmup.waitForTimeout(2500);
     }
     await warmup.close();
 
@@ -1060,33 +1083,32 @@ async function captureLocale(lang, outDir, cwsDir) {
     await host.keyboard.up('Control');
 
     // CWS Small Promo Tile (440x280 opaque PNG), from the captures above before callouts go on.
-    if (lang === 'en') {
-      const dataUrl = (name) =>
-        `data:image/png;base64,${readFileSync(join(outDir, name)).toString('base64')}`;
-      const promoPage = await context.newPage();
-      await promoPage.setViewportSize({ width: 440, height: 280 });
-      await promoPage.setContent(
-        smallPromoPoster(
-          dataUrl('arcline-overlay.png'),
-          dataUrl('arcline-command-bar.png'),
-          dataUrl('arcline-tab-switcher.png'),
-        ),
-        { waitUntil: 'load' },
-      );
-      await promoPage.waitForFunction(() =>
-        [...document.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0),
-      );
-      await promoPage.screenshot({ path: join(outDir, 'arcline-promo-small.png') });
-      await promoPage.close();
-      execFileSync('sips', [
-        '-z',
-        '280',
-        '440',
-        join(outDir, 'arcline-promo-small.png'),
-        '--out',
-        join(cwsDir, 'arcline-promo-small.png'),
-      ]);
-    }
+    const dataUrl = (name) =>
+      `data:image/png;base64,${readFileSync(join(outDir, name)).toString('base64')}`;
+    const promoPage = await context.newPage();
+    await promoPage.setViewportSize({ width: 440, height: 280 });
+    await promoPage.setContent(
+      smallPromoPoster(
+        lang,
+        dataUrl('arcline-overlay.png'),
+        dataUrl('arcline-command-bar.png'),
+        dataUrl('arcline-tab-switcher.png'),
+      ),
+      { waitUntil: 'load' },
+    );
+    await promoPage.waitForFunction(() =>
+      [...document.querySelectorAll('img')].every((img) => img.complete && img.naturalWidth > 0),
+    );
+    await promoPage.screenshot({ path: join(outDir, 'arcline-promo-small.png') });
+    await promoPage.close();
+    execFileSync('sips', [
+      '-z',
+      '280',
+      '440',
+      join(outDir, 'arcline-promo-small.png'),
+      '--out',
+      join(cwsDir, 'arcline-promo-small.png'),
+    ]);
 
     // Slide 5: Dedicated store poster ("Additional features"), not a crop of the in-app guide.
     const poster = await context.newPage();
