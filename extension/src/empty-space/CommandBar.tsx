@@ -129,6 +129,9 @@ function toHistoryEntries(items: chrome.history.HistoryItem[]): CommandBarHistor
   return out;
 }
 
+/** How long the list waits for history before showing the typed text without it. */
+const HISTORY_WAIT_MS = 150;
+
 async function searchHistory(text: string): Promise<CommandBarHistoryEntry[]> {
   if (typeof chrome === 'undefined' || !chrome.history?.search) return [];
   const entries = await chrome.history
@@ -184,7 +187,14 @@ export function CommandBar({
   const [activeSiteSearchId, setActiveSiteSearchId] = useState<SiteSearchId | undefined>(undefined);
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [helpOpen, setHelpOpen] = useState(false);
-  const [history, setHistory] = useState<CommandBarHistoryEntry[] | null>(null);
+  /** The latest history answer, with the query it answers: the list is built from the pair. */
+  const [historyFor, setHistoryFor] = useState<{
+    query: string;
+    entries: CommandBarHistoryEntry[];
+  } | null>(null);
+  const history = historyFor?.entries ?? null;
+  /** The text whose history answer is overdue (see HISTORY_WAIT_MS); null while none is. */
+  const [lateText, setLateText] = useState<string | null>(null);
 
   const inputRef = useRef<HTMLInputElement>(null);
   const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -199,28 +209,28 @@ export function CommandBar({
     lastPointerPosRef.current = null;
   }, []);
 
-  // Initial (empty-query) history is part of the first paint, so it is fetched immediately; later
-  // queries are debounced. The same text is never fetched twice in a row.
+  // History is fetched at once for every new text, and only the answer for the latest text is
+  // kept. The same text is never fetched twice in a row (the answer is reused for its new query).
   useEffect(() => {
     const text = query.trim();
-    if (lastHistoryTextRef.current === text) return;
-    let active = true;
-    const run = () => {
-      lastHistoryTextRef.current = text;
-      void searchHistory(text).then((entries) => {
-        if (active) setHistory(entries);
-      });
-    };
-    if (lastHistoryTextRef.current === null) {
-      run();
-      return () => {
-        active = false;
-      };
+    if (lastHistoryTextRef.current === text) {
+      setHistoryFor((prev) => (prev && prev.query !== query ? { ...prev, query } : prev));
+      return;
     }
-    const timer = window.setTimeout(run, 45);
+    lastHistoryTextRef.current = text;
+    let active = true;
+    // A slow answer must not freeze the list: after this, it shows the typed text without it.
+    const late = window.setTimeout(() => {
+      if (active) setLateText(text);
+    }, HISTORY_WAIT_MS);
+    void searchHistory(text).then((entries) => {
+      if (!active) return;
+      window.clearTimeout(late);
+      setHistoryFor({ query, entries });
+    });
     return () => {
       active = false;
-      window.clearTimeout(timer);
+      window.clearTimeout(late);
     };
   }, [query]);
 
@@ -285,7 +295,8 @@ export function CommandBar({
     [openTabs, windowId],
   );
 
-  const commandResult = useMemo(
+  // What the user typed, with whatever history there is: what Enter and Tab act on.
+  const liveResult = useMemo(
     () =>
       buildCommandBarResults({
         query,
@@ -320,6 +331,49 @@ export function CommandBar({
       actionLabels,
     ],
   );
+
+  /**
+   * What the list shows: the query that the history in hand answers, so the list changes once per
+   * answer. Built from the typed text with the previous answer instead, the last top row would
+   * drop below the new one for a frame and then vanish when the answer came: a flicker.
+   */
+  const shownQuery = historyFor && lateText !== query.trim() ? historyFor.query : query;
+  const shownResult = useMemo(
+    () =>
+      buildCommandBarResults({
+        query: shownQuery,
+        openTabs: [...openTabs],
+        favorites: state.favorites,
+        spaces: state.spaces,
+        history: history ?? [],
+        archived: [...archived],
+        searchEngine: settings.searchEngine,
+        activeSpaceId: space?.id,
+        activeSiteSearchId,
+        activeTabId,
+        actionLabels,
+        customSiteSearches: settings.customSiteSearches,
+        disabledSiteSearchIds: settings.disabledSiteSearchIds,
+        favoriteShortcuts: settings.favoriteShortcuts,
+      }),
+    [
+      shownQuery,
+      openTabs,
+      state.favorites,
+      state.spaces,
+      history,
+      archived,
+      settings.searchEngine,
+      settings.customSiteSearches,
+      settings.disabledSiteSearchIds,
+      settings.favoriteShortcuts,
+      space?.id,
+      activeSiteSearchId,
+      activeTabId,
+      actionLabels,
+    ],
+  );
+  const commandResult = shownResult;
 
   useEffect(() => {
     if (selectedIdx >= commandResult.items.length) {
@@ -359,8 +413,9 @@ export function CommandBar({
     return item.title;
   };
 
-  const activeChip = commandResult.activeSiteSearch;
-  const suggestion = !activeChip ? commandResult.siteSearchSuggestion : undefined;
+  // The chip and the Tab suggestion follow the typed text at once, not the list.
+  const activeChip = liveResult.activeSiteSearch;
+  const suggestion = !activeChip ? liveResult.siteSearchSuggestion : undefined;
 
   const clearQuery = () => {
     setQuery('');
@@ -443,7 +498,10 @@ export function CommandBar({
         void onNavigate(directUrl);
         return;
       }
-      const chosen = commandResult.items[selectedIdx] ?? commandResult.items[0];
+      // The list may still show the previous text for a moment; Enter acts on what was typed.
+      const shownCurrent = shownQuery === query;
+      const items = shownCurrent ? commandResult.items : liveResult.items;
+      const chosen = (shownCurrent ? items[selectedIdx] : undefined) ?? items[0];
       if (chosen) void executeItem(chosen);
     }
   };
