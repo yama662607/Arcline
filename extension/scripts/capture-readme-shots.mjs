@@ -539,16 +539,16 @@ function calloutsFor(lang) {
       },
       'arcline-command-bar.png': {
         kicker: '⌘T COMMAND BAR',
-        label: 'Web、タブ、ピン、履歴を検索。',
+        label: '開いているタブには、そのまま移動。',
         accent: '#ffd479',
-        labelX: 742,
-        labelY: 58,
-        fromX: 842,
-        fromY: 132,
-        ctrlX: 816,
-        ctrlY: 168,
-        toX: 780,
-        toY: 204,
+        labelX: 830,
+        labelY: 74,
+        fromX: 960,
+        fromY: 144,
+        ctrlX: 930,
+        ctrlY: 200,
+        toX: 906,
+        toY: 268,
       },
       'arcline-theme-studio.png': {
         kicker: 'SPACE THEME STUDIO',
@@ -607,16 +607,16 @@ function calloutsFor(lang) {
     },
     'arcline-command-bar.png': {
       kicker: '⌘T COMMAND BAR',
-      label: 'Search web, tabs, pins & history.',
+      label: 'Open tabs? Just switch to them.',
       accent: '#ffd479',
-      labelX: 764,
-      labelY: 58,
-      fromX: 842,
-      fromY: 132,
-      ctrlX: 816,
-      ctrlY: 168,
-      toX: 780,
-      toY: 204,
+      labelX: 830,
+      labelY: 74,
+      fromX: 960,
+      fromY: 144,
+      ctrlX: 930,
+      ctrlY: 200,
+      toX: 906,
+      toY: 268,
     },
     'arcline-theme-studio.png': {
       kicker: 'SPACE THEME STUDIO',
@@ -903,6 +903,15 @@ async function captureLocale(lang, outDir, cwsDir) {
           : 'https://en.wikipedia.org/wiki/P_versus_NP_problem',
       apple: 'https://www.apple.com/',
       docs: 'https://nodejs.org/',
+      // Only for the Command Bar slide: more open tabs that answer "JavaScript".
+      mdn:
+        lang === 'ja'
+          ? 'https://developer.mozilla.org/ja/docs/Web/JavaScript'
+          : 'https://developer.mozilla.org/en-US/docs/Web/JavaScript',
+      wikijs:
+        lang === 'ja'
+          ? 'https://ja.wikipedia.org/wiki/JavaScript'
+          : 'https://en.wikipedia.org/wiki/JavaScript',
     };
     const pages = {};
     for (const [name, url] of Object.entries(sites)) {
@@ -910,6 +919,16 @@ async function captureLocale(lang, outDir, cwsDir) {
       await tab.setViewportSize({ width: 1280, height: 800 });
       await tab.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 }).catch(() => undefined);
       await dismissBanners(tab);
+      // Wikipedia's year-end donation banner, closed as a reader would: it covers half the page
+      // and would sit in every preview of it.
+      if (url.includes('wikipedia.org')) {
+        await tab
+          .addStyleTag({
+            content:
+              '#siteNotice,#centralNotice,[id^="frb"],[class*="frb-"],.cn-fundraising{display:none!important}',
+          })
+          .catch(() => undefined);
+      }
       pages[name] = tab;
     }
 
@@ -987,28 +1006,52 @@ async function captureLocale(lang, outDir, cwsDir) {
     await pages.apple.keyboard.press('Escape');
     await pages.apple.waitForTimeout(200);
 
-    // Command Bar window, over Wikipedia. ChatGPT's logged-out page is a blank white screen.
-    await pages.wiki.bringToFront();
-    await pages.wiki.mouse.move(900, 240);
-    await pages.wiki.waitForTimeout(500);
-    const wikiTabId = await worker.evaluate(async () => {
+    // Command Bar window over GitHub, with a query that several open tabs answer: each says
+    // "Switch to Tab", as in Arc.
+    const cmdHost = pages.repo;
+    await cmdHost.bringToFront();
+    await cmdHost.mouse.move(900, 240);
+    await cmdHost.waitForTimeout(500);
+    const cmdTabId = await worker.evaluate(async () => {
       const tabs = await chrome.tabs.query({});
-      return tabs.find((tab) => tab.url?.includes('wikipedia.org/wiki/'))?.id;
+      return tabs.find((tab) => tab.url?.startsWith('https://github.com/'))?.id;
     });
     await worker.evaluate(async (tabId) => {
       if (tabId !== undefined) await chrome.tabs.sendMessage(tabId, { arclineCommandBar: 'open' });
-    }, wikiTabId);
-    await pages.wiki.locator('#arcline-overlay-host iframe[title="Arcline Command Bar"]').waitFor({
+    }, cmdTabId);
+    await cmdHost.locator('#arcline-overlay-host iframe[title="Arcline Command Bar"]').waitFor({
       state: 'visible',
       timeout: 15_000,
     });
-    await pages.wiki.waitForTimeout(500);
-    await pages.wiki.screenshot({ path: join(outDir, 'arcline-command-bar.png') });
-    await pages.wiki.keyboard.press('Escape');
-    await pages.wiki.waitForTimeout(300);
+    const cmdFrame = cmdHost.frameLocator('#arcline-overlay-host iframe[title="Arcline Command Bar"]');
+    await cmdFrame.locator('input[role="combobox"]').pressSequentially('JavaScript', { delay: 60 });
+    await cmdHost.waitForTimeout(900);
+    await cmdHost.screenshot({ path: join(outDir, 'arcline-command-bar.png') });
+    await cmdHost.keyboard.press('Escape');
+    await cmdHost.keyboard.press('Escape');
+    await cmdHost.waitForTimeout(300);
+    for (const name of ['mdn', 'wikijs']) await pages[name].close();
 
     // Slide 2: the Tab Switcher (⌃Q held) with page pictures, over the Node.js site. Each page is
     // in front for a moment first, the way a person reads it, so its picture is taken.
+    // Wikipedia and Apple to the Reading Space, so the switcher has a row per Space, not the
+    // same four tabs twice. Sent from an extension page, as the sidebar sends it.
+    const mover = await context.newPage();
+    await mover.goto(`chrome-extension://${extensionId}/guide.html`);
+    await mover.evaluate(async (reading) => {
+      const root = (await chrome.storage.local.get('arcline:root'))['arcline:root'];
+      const target = (await chrome.bookmarks.getChildren(root.rootId)).find(
+        (s) => !s.url && s.title === reading,
+      );
+      if (!target) throw new Error(`no Space ${reading}`);
+      for (const t of await chrome.tabs.query({})) {
+        if (t.id === undefined || !/wikipedia\.org|apple\.com/.test(t.url ?? '')) continue;
+        await chrome.runtime.sendMessage({
+          arclineCommand: { type: 'moveTab', windowId: t.windowId, tabId: t.id, spaceId: target.id },
+        });
+      }
+    }, copy.reading);
+    await mover.close();
     for (const name of ['apple', 'wiki', 'repo', 'docs']) {
       await pages[name].bringToFront();
       await pages[name].mouse.move(900, 300);
