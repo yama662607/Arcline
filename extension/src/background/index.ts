@@ -22,6 +22,7 @@ import { syncShortcutsToBookmarks } from './shortcut-sync';
 import { SPACE_META_SYNC_PREFIX, STORAGE_KEYS, stampTabActivity, storage } from './storage';
 import { createTabSwitcherHost } from './tab-switcher-host';
 import { createTabPreviews } from './tab-previews';
+import { needsUpdateNotice, UPDATE_NOTICE_KEY } from '../core/update-notice';
 
 initDebugLogging();
 
@@ -121,7 +122,10 @@ const tabSwitcherHost = createTabSwitcherHost({
   closeTab: (windowId, tabId) =>
     engine.run({ type: 'closeTab', windowId, tabId }).then(() => undefined),
 });
-const tabPreviews = createTabPreviews({ isSwitcherOpen: tabSwitcherHost.isOpen });
+const tabPreviews = createTabPreviews({
+  isSwitcherOpen: tabSwitcherHost.isOpen,
+  isEnabled: () => storage.getSettings().then((s) => s.switcherPreviews),
+});
 
 function onSwitcherCommand(direction: 1 | -1, tab: chrome.tabs.Tab | undefined): void {
   tabSwitcherHost.onCommand(direction, tab);
@@ -253,10 +257,16 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !(STORAGE_KEYS.settings in changes)) return;
   const next = completeSettings(changes[STORAGE_KEYS.settings]?.newValue as Partial<Settings>);
   cachedCommandBarOpenMode = next.commandBarOpenMode;
+  if (!next.switcherPreviews) tabPreviews.clear();
   void syncShortcutsToBookmarks(next);
 });
 
 chrome.runtime.onInstalled.addListener(async (details) => {
+  if (needsUpdateNotice(details.reason, details.previousVersion)) {
+    await chrome.storage.local
+      .set({ [UPDATE_NOTICE_KEY]: true })
+      .catch(debugWarn('index: update notice'));
+  }
   await bootstrap(true);
   if (details.reason === 'install') {
     try {
@@ -570,7 +580,9 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
         setTimeout(() => notifyOverlayOpen(tabId), 40);
       });
     }
-    engine.onTabUpdated(tabId, changeInfo.url).catch(debugWarn('index: onTabUpdated'));
+    engine
+      .onTabUpdated(tabId, changeInfo.url, tab.incognito)
+      .catch(debugWarn('index: onTabUpdated'));
   }
   if (changeInfo.pinned !== undefined || changeInfo.groupId !== undefined) {
     engine.scheduleReconcile(tab.windowId);

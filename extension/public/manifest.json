@@ -76,20 +76,16 @@
       "description": "__MSG_cmdToggleSidebar__"
     },
     "next-space": {
-      "suggested_key": {
-        "default": "Alt+Shift+Right",
-        "mac": "MacCtrl+Shift+Right"
-      },
       "description": "__MSG_cmdNextSpace__"
     },
     "previous-space": {
-      "suggested_key": {
-        "default": "Alt+Shift+Left",
-        "mac": "MacCtrl+Shift+Left"
-      },
       "description": "__MSG_cmdPreviousSpace__"
     },
     "toggle-pin": {
+      "suggested_key": {
+        "default": "Alt+Shift+D",
+        "mac": "MacCtrl+Shift+D"
+      },
       "description": "__MSG_cmdTogglePin__"
     },
     "open-command-bar": {

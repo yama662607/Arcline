@@ -24,6 +24,17 @@ export const sidebarEn = {
   'sidebar.switcher.spaces': 'Spaces',
   'sidebar.switcher.spaceLabel': 'Space: {name}',
   'sidebar.switcher.settings': 'Settings, archive & Arc import',
+
+  // Said once after an update
+  'sidebar.updateNotice.title': 'New: the Tab Switcher',
+  'sidebar.updateNotice.body': '{keys} lines up your tabs.',
+  'sidebar.updateNotice.unbound': 'Give it a key in extension shortcuts to line up your tabs.',
+  'sidebar.updateNotice.pictures':
+    'Pages you have looked at get a picture. The pictures stay in this computer’s memory and are never sent.',
+  'sidebar.updateNotice.spaces':
+    'No longer set to switch Spaces by default: {keys}. You can assign them again in extension shortcuts.',
+  'sidebar.updateNotice.off': 'Turn pictures off',
+  'sidebar.updateNotice.ok': 'OK',
   'sidebar.switcher.create': 'Create new Space',
   'sidebar.contextMenu.label': 'Context menu',
   'sidebar.pinned.sectionLabel': '{name} Pinned',
@@ -153,6 +164,18 @@ export const sidebarJa: Record<keyof typeof sidebarEn, string> = {
   'sidebar.switcher.spaces': 'Spaces',
   'sidebar.switcher.spaceLabel': 'Space: {name}',
   'sidebar.switcher.settings': '設定・アーカイブ・Arcインポート',
+
+  // Said once after an update
+  'sidebar.updateNotice.title': 'タブスイッチャーが増えました',
+  'sidebar.updateNotice.body': '{keys} を押すと、タブが並びます。',
+  'sidebar.updateNotice.unbound':
+    'タブを並べて表示するキーは、拡張機能のショートカットで割り当ててください。',
+  'sidebar.updateNotice.pictures':
+    '一度表示したページには画像が付きます。画像はこのパソコンのメモリだけに置き、送信しません。',
+  'sidebar.updateNotice.spaces':
+    'Space 切替の {keys} は、初期設定から外れました。使う場合は拡張機能のショートカットで割り当ててください。',
+  'sidebar.updateNotice.off': '画像をオフにする',
+  'sidebar.updateNotice.ok': 'OK',
   'sidebar.switcher.create': '新しいSpaceを作成',
   'sidebar.contextMenu.label': 'コンテキストメニュー',
   'sidebar.pinned.sectionLabel': '{name} のピン留め',

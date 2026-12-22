@@ -306,15 +306,19 @@ export function GuideApp() {
                   {
                     label: t('guide.spaces.switch.label'),
                     body: t('guide.spaces.switch.body'),
-                    keys: (
-                      <>
-                        {shortcut('previous-space')}
-                        <span className="gd-key-sep" aria-hidden="true">
-                          /
-                        </span>
-                        {shortcut('next-space')}
-                      </>
-                    ),
+                    // No key by default: say so once, not on each side of a slash.
+                    keys:
+                      keys['previous-space']?.length || keys['next-space']?.length ? (
+                        <>
+                          {shortcut('previous-space')}
+                          <span className="gd-key-sep" aria-hidden="true">
+                            /
+                          </span>
+                          {shortcut('next-space')}
+                        </>
+                      ) : (
+                        shortcut('next-space')
+                      ),
                   },
                   {
                     label: t('guide.spaces.tabs.label'),

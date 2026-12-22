@@ -43,9 +43,12 @@ export async function reconcile(
   const loadedBindings = ctx.bindings;
   const loadedGroupSpaces = ctx.groupSpaces;
 
+  // Bookmarks are kept on disk: none is made of what an Incognito window shows.
+  const offDisk = win.incognito === true;
+
   try {
-    await mapGroupsToSpaces(ctx);
-    await syncFavorites(ctx, lastPages);
+    await mapGroupsToSpaces(ctx, offDisk);
+    await syncFavorites(ctx, lastPages, offDisk);
     if (options.recover) await recoverPins(ctx, lastPages);
   } finally {
     // Binding / group maps are updated in memory per tab and flushed once (instead of a full
@@ -79,11 +82,13 @@ export function withBinding(
   return { ...bindings, [tabId]: binding };
 }
 
-async function mapGroupsToSpaces(ctx: WindowContext): Promise<void> {
+async function mapGroupsToSpaces(ctx: WindowContext, offDisk: boolean): Promise<void> {
   for (const group of ctx.groups) {
     const mapped = groupSpaceOf(ctx, group.id);
     let space = mapped ? findSpace(ctx, mapped) : undefined;
     if (!space) {
+      // A group without a Space keeps its own name; its tabs show in the active Space.
+      if (offDisk) continue;
       const title = uniqueName(
         group.title || 'Space',
         ctx.spaces.map((s) => s.title),
@@ -105,7 +110,11 @@ async function mapGroupsToSpaces(ctx: WindowContext): Promise<void> {
   }
 }
 
-async function syncFavorites(ctx: WindowContext, lastPages: Record<string, string>): Promise<void> {
+async function syncFavorites(
+  ctx: WindowContext,
+  lastPages: Record<string, string>,
+  offDisk: boolean,
+): Promise<void> {
   const liveIds = bookmarkIds(ctx.root);
   const favorites = (favoritesFolder(ctx.root, ctx.ids.favoritesId)?.children ?? []).filter(
     isPinNode,
@@ -125,6 +134,7 @@ async function syncFavorites(ctx: WindowContext, lastPages: Record<string, strin
       const existing = ownerOf(favorites, url, lastPages, boundIdsInWindow(ctx));
       let favoriteId = existing?.id;
       if (!favoriteId) {
+        if (offDisk) continue;
         const created = await chrome.bookmarks.create({
           parentId: ctx.ids.favoritesId,
           title: tab.title || url,

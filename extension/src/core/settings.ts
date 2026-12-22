@@ -34,6 +34,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   favoriteShortcuts: {},
   customShortcuts: {},
   switcherKeys: null,
+  switcherPreviews: true,
 });
 
 const VALID_THEMES = new Set<ThemeMode>(['system', 'light', 'dark']);
@@ -193,5 +194,6 @@ export function completeSettings(partial?: Partial<Settings> | null): Settings {
     favoriteShortcuts: sanitizeFavoriteShortcuts(partial?.favoriteShortcuts),
     customShortcuts: sanitizeCustomShortcuts(partial?.customShortcuts),
     switcherKeys: sanitizeSwitcherKeys(partial?.switcherKeys, IS_MAC),
+    switcherPreviews: partial?.switcherPreviews !== false,
   };
 }

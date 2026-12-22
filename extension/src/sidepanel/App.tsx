@@ -26,6 +26,7 @@ import { SpaceModal, type SpaceModalTarget } from './components/SpaceModal';
 import { SpaceSwitcher } from './components/SpaceSwitcher';
 import { SpaceThemeModal } from './components/SpaceThemeModal';
 import { TemporaryTabs } from './components/TemporaryTabs';
+import { UpdateNotice } from './components/UpdateNotice';
 import { useScrollRestore } from './hooks/use-scroll-restore';
 import { POINTER_LEFT_SIDEBAR_EVENT } from './hooks/use-folder-peek';
 import { useSpaceSwipe } from './hooks/use-space-swipe';
@@ -1038,6 +1039,15 @@ export function App() {
           </div>
         )}
       </main>
+
+      <UpdateNotice
+        picturesOn={settings.switcherPreviews}
+        onTurnOffPictures={() => {
+          const next = { ...settings, switcherPreviews: false };
+          setSettings(next);
+          void saveSettings(next);
+        }}
+      />
 
       {/* Non-intrusive Action Confirmation Toast */}
       {toast && (

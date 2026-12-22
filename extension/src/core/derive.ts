@@ -111,7 +111,8 @@ export function deriveState(snapshot: Snapshot): SidebarState {
 
   for (const tab of snapshot.tabs) {
     if (tab.id === undefined || isBound(tab.id)) continue;
-    if (tab.pinned) continue;
+    // A pinned tab shows as its Favorite. In Incognito none is made, so it stays a tab.
+    if (tab.pinned && !tab.incognito) continue;
     const spaceId = groupSpace(tab.groupId) ?? activeSpaceId;
     spaces.find((s) => s.id === spaceId)?.tabIds.push(tab.id);
   }

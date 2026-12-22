@@ -64,6 +64,9 @@ export const settingsEn = {
   'settings.autoArchive.hours24': 'After 24 hours',
   'settings.autoArchive.days7': 'After 7 days',
   'settings.autoArchive.description': 'Unused temporary tabs are closed and archived.',
+  'settings.switcherPreviews.title': 'Page pictures in the Tab Switcher',
+  'settings.switcherPreviews.description':
+    'Takes a small picture of each page you look at, for its card. Kept in memory only, never sent. Turning this off stops taking them and deletes the ones held.',
   'settings.swipe.title': 'Switch Spaces with a two-finger horizontal swipe',
   'settings.swipe.descriptionGeneral':
     'Only on the sidebar. Browser back and forward stay unchanged.',
@@ -281,6 +284,9 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.autoArchive.hours24': '24時間後',
   'settings.autoArchive.days7': '7日後',
   'settings.autoArchive.description': '開いたままの一時タブを、アーカイブへ移します。',
+  'settings.switcherPreviews.title': 'タブスイッチャーにページの画像を表示',
+  'settings.switcherPreviews.description':
+    '表示したページの小さな画像を撮り、カードに表示します。画像はメモリだけに置き、送信しません。オフにすると撮影をやめ、保存中の画像も消します。',
   'settings.swipe.title': '二本指の横スワイプで Space を切替',
   'settings.swipe.descriptionGeneral':
     'サイドバーの上だけ反応します。ページの戻る・進むはそのままです。',

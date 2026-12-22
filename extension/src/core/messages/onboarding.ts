@@ -114,11 +114,11 @@ export const onboardingEn = {
   'onboarding.switcher.practiceTab': 'Open a tab to try',
   'onboarding.switcher.tried': 'Done. A quick tap always takes you back to the last tab.',
   'onboarding.switcher.more':
-    'While the list is open, each {key} goes to the next tab and {close} closes the selected one. Keys can be changed in Settings › Shortcuts.',
+    'While the list is open, each {key} goes to the next tab and {close} closes one. Settings can change the keys and turn page pictures off.',
   'onboarding.switcher.moreSpaces':
-    'While the list is open, each {key} goes to the next tab and {close} closes the selected one. The rows below show each Space’s tabs. Keys can be changed in Settings › Shortcuts.',
+    'While the list is open, each {key} goes to the next tab and {close} closes one. The rows below show each Space’s tabs. Settings can change the keys and turn page pictures off.',
   'onboarding.switcher.unbound':
-    'The Tab Switcher has no shortcut yet. In extension shortcuts, give one to “Open the Arcline Tab Switcher”.',
+    'The Tab Switcher has no shortcut yet. In extension shortcuts, give one to “Open the Arcline Tab Switcher”. Settings can turn its page pictures off.',
   'onboarding.switcher.noReaction':
     'Nothing happening? Another app may be using {keys}. You can pick another key in extension shortcuts.',
   'onboarding.switcher.openShortcuts': 'Extension shortcuts',
@@ -269,11 +269,11 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.switcher.practiceTab': '練習用のタブを開く',
   'onboarding.switcher.tried': 'できました。軽く押すと、いつでも直前のタブに戻れます。',
   'onboarding.switcher.more':
-    '一覧を出している間は、{key} を押すたびに次のタブへ進み、{close} で選んでいるタブを閉じます。キーは 設定 › ショートカット で変えられます。',
+    '一覧では {key} で次へ進み、{close} でタブを閉じます。キーとページ画像のオン/オフは、設定で変えられます。',
   'onboarding.switcher.moreSpaces':
-    '一覧を出している間は、{key} を押すたびに次のタブへ進み、{close} で選んでいるタブを閉じます。下の行には、Space ごとのタブが並びます。キーは 設定 › ショートカット で変えられます。',
+    '一覧では {key} で次へ進み、{close} でタブを閉じます。下の行は Space ごとのタブです。キーとページ画像のオン/オフは、設定で変えられます。',
   'onboarding.switcher.unbound':
-    'タブスイッチャーにキーが割り当てられていません。拡張機能のショートカットで「Arcline のタブスイッチャーを開く」にキーを割り当ててください。',
+    'タブスイッチャーにキーが割り当てられていません。拡張機能のショートカットで「Arcline のタブスイッチャーを開く」にキーを割り当ててください。ページ画像は設定でオフにできます。',
   'onboarding.switcher.noReaction':
     '反応しないときは、他のアプリが {keys} を使っているかもしれません。拡張機能のショートカットで別のキーにできます。',
   'onboarding.switcher.openShortcuts': '拡張機能のショートカット',

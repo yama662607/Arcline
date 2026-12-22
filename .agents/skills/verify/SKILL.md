@@ -34,7 +34,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Tab Switcher state (steps, rows, wrap, tap, digits, early input, clicks) | quick: `tab-switcher` |
 | Tab Switcher rows per Space, bound move keys, Space switch on release, unbound keys kept from the page | e2e: `tab-switcher`; keys: `letters-back`, `space-rows`, `space-arrows` |
 | Tab Switcher key settings (sanitizing, defaults per platform) | quick: `tab-switcher`, `settings`; the editor in Settings › Shortcuts: manual |
-| Fresh install: switcher on ⌃Q, Pin/Unpin without a key | e2e: `tab-switcher`; keys: setup fails otherwise |
+| Fresh install: switcher on ⌃Q, Pin/Unpin on ⌃⇧D, Space switching without a key | e2e: `tab-switcher`; keys: setup fails otherwise (⌃Q), `pin-toggle` (⌃⇧D) |
 | Tab Switcher next/back (hotkey, Q/A, Tab: past a row's end into the next Space) vs right/left (F/B, arrows: around the row), and ⌫/Delete closing the selected tab (the tab the list is drawn in closes the switcher too) | quick: `tab-switcher` (advance, closed); e2e: `tab-switcher` (across Spaces, ⌫ and Delete, drawn-in tab); keys: `space-rows`, `close-tab` |
 | Tab Switcher previews (captured once a tab settles and at the hotkey, kept in storage.session, dropped on close, stale page hidden, none while the sidebar covers the page) and the grid layout (one card size fitted across and down, names above rows) | quick: `tab-previews`, `tab-switcher` (grid/window size); e2e: `tab-switcher`; keys: screenshots of `space-rows`, `internal-hold` (look at them) |
 | Start Guide: Tab Switcher step (bound key in the title, practice checked off by a real open/leave/return, practice tab, unbound key) | e2e: `tab-switcher` (Start Guide); the no-reaction hint after 12 s and real ⌃Q on the guide page: manual |
@@ -47,7 +47,9 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Tab Switcher on web pages (in-page frame, no window, focus kept) | keys: `page-*`; e2e: `edge-hover` (page cannot read the list), `resilience` (MRU after restart, Esc) |
 | Tab Switcher on `brave://` pages and the address bar (window) | keys: `internal-*`, `omnibox-hold` |
 | Native bridge / CLI | quick: `native-bridge`; `packages/arcline-cli` tests |
-| Next/Previous Space shortcuts | manual: needs a second Space in the test profile |
+| Next/Previous Space shortcuts (no default key; the user assigns one) | manual: needs a second Space in the test profile |
+| Page pictures off in Settings (not captured, held ones deleted), the one-time notice after an update | e2e: `tab-switcher`, `update` (a real reload from 1.0.4: the notice and the keys); quick: `tab-previews`, `settings`, `update-notice`. A Chrome Web Store update itself: manual |
+| Incognito windows stay off disk (auto-archive, a pin's remembered page, browser Pin tab and group naming) | quick: `engine`, `derive`; in a real Incognito window: manual (allow Arcline in Incognito, pin and group there, check the bookmarks) |
 | Tab Switcher: digits while ⌃ is held | quick only; macOS takes ⌃1–9 when "Switch to Desktop n" is on |
 | Tab Switcher: click a card, click outside, another app takes focus (dismiss, focus returns to the page) | manual |
 | Tab Switcher: the page cannot read the list or the session id | e2e: `edge-hover` (closed shadow root, DOM, performance entries) |

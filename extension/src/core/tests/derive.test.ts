@@ -124,4 +124,24 @@ describe('deriveState', () => {
     );
     expect(ownerOf(pins, 'https://github.com/', lastPages, new Set(['p1']))).toBeUndefined();
   });
+
+  // No Favorite is made of a tab pinned in Incognito, so it must show as a tab instead.
+  it('lists a tab pinned in an Incognito window, which has no Favorite', () => {
+    const state = deriveState(
+      makeSnapshot({
+        tabs: [
+          {
+            id: 30,
+            url: 'https://secret.example.com/',
+            title: 'Secret',
+            pinned: true,
+            incognito: true,
+            groupId: NO_GROUP,
+          },
+        ],
+        bindings: {},
+      }),
+    );
+    expect(state.spaces.flatMap((s) => s.tabIds)).toEqual([30]);
+  });
 });

@@ -533,4 +533,89 @@ describe('Engine integration', () => {
     const createdTab = harness.tabs.find((t) => t.id === tabId);
     expect(createdTab?.url).not.toContain('javascript:');
   });
+
+  // The extension may be allowed in Incognito. Nothing of what is open there goes to disk.
+  it('leaves Incognito windows out of auto-archive: neither saved nor closed', async () => {
+    await engine.reconcile(1, { recover: true });
+    const tab = (id: number, windowId: number, url: string) => ({
+      id,
+      windowId,
+      index: id,
+      title: url,
+      url,
+      active: false,
+      pinned: false,
+      groupId: NO_GROUP,
+    });
+    harness.tabs.push(tab(50, 1, 'https://stale.example.com/'));
+    harness.tabs.push(tab(60, 2, 'https://secret.example.com/'));
+    chrome.windows.getAll = (async () => [
+      { id: 1, type: 'normal', incognito: false },
+      { id: 2, type: 'normal', incognito: true },
+    ]) as unknown as typeof chrome.windows.getAll;
+    await storage.setTabActivity({ 50: 0, 60: 0 });
+
+    await engine.run({ type: 'runAutoArchive' });
+
+    expect((await storage.getArchivedTabs()).map((t) => t.url)).toEqual([
+      'https://stale.example.com/',
+    ]);
+    expect(harness.tabs.some((t) => t.id === 60)).toBe(true);
+  });
+
+  it('does not remember where a pinned tab went in an Incognito window', async () => {
+    await engine.reconcile(1, { recover: true });
+    await storage.setBindings({ 1: { kind: 'pin', id: 'p1' }, 2: { kind: 'pin', id: 'p2' } });
+
+    await engine.onTabUpdated(1, 'https://open.example.com/', false);
+    await engine.onTabUpdated(2, 'https://secret.example.com/', true);
+
+    expect(await storage.getLastPages()).toMatchObject({ p1: 'https://open.example.com/' });
+    expect(Object.values(await storage.getLastPages())).not.toContain(
+      'https://secret.example.com/',
+    );
+  });
+
+  // Pinning a tab or naming a group makes bookmarks by itself, and those stay on disk.
+  it('makes no bookmark of what an Incognito window pins or groups', async () => {
+    await engine.reconcile(1, { recover: true });
+    harness.tabs.push({
+      id: 60,
+      windowId: 2,
+      index: 0,
+      title: 'Secret page',
+      url: 'https://secret.example.com/',
+      active: true,
+      pinned: true,
+      groupId: NO_GROUP,
+    });
+    harness.groups.push({
+      id: 77,
+      windowId: 2,
+      title: 'Private project',
+      color: 'grey',
+      collapsed: false,
+    });
+    chrome.windows.get = (async (id: number) => ({
+      id,
+      type: 'normal',
+      incognito: id === 2,
+    })) as unknown as typeof chrome.windows.get;
+    const saved = async () => JSON.stringify(await chrome.bookmarks.getTree());
+    const before = await saved();
+
+    await engine.reconcile(2);
+
+    expect(await saved()).toBe(before);
+
+    // The same in a normal window does make them: the check above can fail.
+    chrome.windows.get = (async (id: number) => ({
+      id,
+      type: 'normal',
+      incognito: false,
+    })) as unknown as typeof chrome.windows.get;
+    await engine.reconcile(2);
+    expect(await saved()).toContain('https://secret.example.com/');
+    expect(await saved()).toContain('Private project');
+  });
 });

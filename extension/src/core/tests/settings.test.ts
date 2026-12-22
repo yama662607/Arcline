@@ -41,6 +41,7 @@ describe('completeSettings', () => {
       favoriteShortcuts: {},
       customShortcuts: {},
       switcherKeys: null,
+      switcherPreviews: true,
     });
   });
 
@@ -80,5 +81,13 @@ describe('completeSettings', () => {
       disabledSiteSearchIds: ['reddit', 'custom:docs'],
       customShortcuts: { openCommandBar: 'alt+space', toggleSidebar: 'ctrl+b' },
     });
+  });
+});
+
+describe('Tab Switcher page pictures', () => {
+  it('are on unless the user turned them off', () => {
+    expect(completeSettings(undefined).switcherPreviews).toBe(true);
+    expect(completeSettings({ switcherPreviews: false }).switcherPreviews).toBe(false);
+    expect(completeSettings({ switcherPreviews: 'no' as never }).switcherPreviews).toBe(true);
   });
 });

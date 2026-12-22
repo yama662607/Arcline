@@ -20,6 +20,8 @@ const MIN_GAP_MS = 550;
 export interface TabPreviewsDeps {
   /** The switcher's list is on screen: a capture now would show it instead of the page. */
   isSwitcherOpen: () => boolean;
+  /** The user's choice: off, nothing is captured or kept. */
+  isEnabled: () => Promise<boolean>;
 }
 
 /**
@@ -85,7 +87,8 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
   function save(tabId: number, url: string, data: string): Promise<void> {
     return queue('save', async () => {
       // The tab may have closed while the picture was being made: its `forget` has run already.
-      if (!(await chrome.tabs.get(tabId).catch(() => null))) return;
+      // Pictures may have been turned off meanwhile too, and `clear` run.
+      if (!(await chrome.tabs.get(tabId).catch(() => null)) || !(await deps.isEnabled())) return;
       const at = Date.now();
       const index = await readIndex();
       index[tabId] = { at, bytes: data.length + url.length };
@@ -95,6 +98,14 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
       if (drop.length > 0) await chrome.storage.session.remove(drop.map(previewKey));
       const entry: PreviewEntry = { url, at, data };
       await chrome.storage.session.set({ [previewKey(tabId)]: entry, [PREVIEW_INDEX_KEY]: index });
+    });
+  }
+
+  function clear(): void {
+    void queue('clear', async () => {
+      const all = await chrome.storage.session.get(null);
+      const held = Object.keys(all).filter((key) => key.startsWith(PREVIEW_KEY_PREFIX));
+      await chrome.storage.session.remove([...held, PREVIEW_INDEX_KEY]);
     });
   }
 
@@ -167,11 +178,13 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     }
     // Taken now, before anything async, so two windows cannot both pass the gap.
     lastCaptureAt = Date.now();
-    const [[tab], win] = await Promise.all([
+    const [[tab], win, enabled] = await Promise.all([
       chrome.tabs.query({ active: true, windowId }),
       chrome.windows.get(windowId).catch(() => null),
+      deps.isEnabled(),
     ]);
     if (
+      !enabled ||
       tab?.id === undefined ||
       tab.incognito ||
       tab.discarded ||
@@ -212,6 +225,8 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
   reconcile();
 
   return {
+    /** Drops every picture held: the user turned them off. */
+    clear,
     /**
      * Called as the switcher hotkey opens a new session in `windowId`, before its list is shown.
      * Resolves once the picture is taken (or skipped); shrinking and saving go on after.

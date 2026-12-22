@@ -146,15 +146,97 @@ test.describe('Tab Switcher across Spaces', () => {
   });
 });
 
-test('a fresh install gets Control+Q for the Tab Switcher and no key for pinning', async ({
+const storedPreviews = (arcline: ArclineFixture) =>
+  arcline.worker.evaluate(async () =>
+    Object.keys(await chrome.storage.session.get(null)).filter((k) =>
+      k.startsWith('arcline:preview:'),
+    ),
+  );
+
+const openPage = async (arcline: ArclineFixture, name: string) => {
+  const page = await arcline.context.newPage();
+  await page.goto(`${arcline.serverUrl}/page/${name}`);
+  await page.bringToFront();
+  return page;
+};
+
+test('turning page pictures off deletes the ones held and takes no more', async ({ arcline }) => {
+  await openPage(arcline, 'alpha');
+  await expect.poll(() => storedPreviews(arcline), { timeout: 5_000 }).not.toEqual([]);
+
+  const panel = await arcline.openPanel();
+  await panel.getByRole('button', { name: /^(設定・アーカイブ|Settings, archive)/ }).click();
+  await panel.getByRole('button', { name: /操作|Controls/ }).click();
+  const toggle = panel.getByRole('switch', { name: /ページの画像|page pictures/i });
+  await expect(toggle).toHaveAttribute('aria-checked', 'true');
+  await toggle.click();
+  await expect.poll(() => storedPreviews(arcline)).toEqual([]);
+
+  // A page looked at long enough to be taken, were it on.
+  const beta = await openPage(arcline, 'beta');
+  await beta.waitForTimeout(1_800);
+  expect(await storedPreviews(arcline)).toEqual([]);
+
+  await toggle.click();
+  await openPage(arcline, 'gamma');
+  await expect.poll(() => storedPreviews(arcline), { timeout: 5_000 }).not.toEqual([]);
+});
+
+// What an update from 1.0.4 leaves behind (the rule is unit tested in update-notice).
+const leaveNotice = (arcline: ArclineFixture) =>
+  arcline.worker.evaluate(() => chrome.storage.local.set({ 'arcline:updateNotice': true }));
+
+test('after an update the sidebar says once that pictures are taken, and can stop it', async ({
+  arcline,
+}) => {
+  const panel = await arcline.openPanel();
+  const notice = panel.getByTestId('update-notice');
+  // A new install is not told about an update.
+  await expect(notice).toHaveCount(0);
+
+  await leaveNotice(arcline);
+  await expect(notice).toBeVisible();
+  await expect(notice).toContainText(/⌃Q|Ctrl\+Q/);
+  await expect(notice).toContainText(/⌃⇧←|Alt\+Shift\+←/);
+  await notice.getByRole('button', { name: /画像をオフ|Turn pictures off/ }).click();
+  await expect(notice).toHaveCount(0);
+  await expect.poll(() => arcline.getSettings()).toMatchObject({ switcherPreviews: false });
+
+  await panel.reload();
+  await panel.locator('[data-arcline-ready="true"]').waitFor();
+  await expect(notice).toHaveCount(0);
+});
+
+test('the update notice does not speak of pictures once they are off', async ({ arcline }) => {
+  await arcline.setSettings({ switcherPreviews: false });
+  await leaveNotice(arcline);
+  const notice = (await arcline.openPanel()).getByTestId('update-notice');
+  await expect(notice).toBeVisible();
+  await expect(notice).not.toContainText(/画像|picture/i);
+});
+
+test('OK closes the update notice and leaves the pictures on', async ({ arcline }) => {
+  await leaveNotice(arcline);
+  const panel = await arcline.openPanel();
+  const notice = panel.getByTestId('update-notice');
+  await notice.getByRole('button', { name: 'OK' }).click();
+  await expect(notice).toHaveCount(0);
+  await openPage(arcline, 'alpha');
+  await expect.poll(() => storedPreviews(arcline), { timeout: 5_000 }).not.toEqual([]);
+});
+
+test('a fresh install gets Control+Q for the Tab Switcher and keeps Pin/Unpin\u2019s key', async ({
   arcline,
 }) => {
   const commands = await arcline.worker.evaluate(async () =>
     Object.fromEntries((await chrome.commands.getAll()).map((c) => [c.name, c.shortcut ?? ''])),
   );
-  // Four suggested keys at most per extension: the switcher took the pin command's.
+  // Four suggested keys at most per extension. Pin/Unpin keeps the one 1.0.4 gave it; the Space
+  // commands, also reachable from the dots, a swipe and the switcher, are left unassigned.
   expect(commands['open-tab-switcher']).toMatch(/^(⌃Q|Ctrl\+Q)$/);
-  expect(commands['toggle-pin']).toBe('');
+  expect(commands['toggle-pin']).toMatch(/^(⌃⇧D|Alt\+Shift\+D)$/);
+  expect(commands['next-space']).toBe('');
+  expect(commands['previous-space']).toBe('');
 });
 
 test.describe('Start Guide: Tab Switcher step', () => {

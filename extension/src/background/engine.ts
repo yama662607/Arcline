@@ -390,13 +390,14 @@ export class Engine {
     });
   }
 
-  onTabUpdated(tabId: number, url: string | undefined): Promise<void> {
+  onTabUpdated(tabId: number, url: string | undefined, incognito: boolean): Promise<void> {
     if (!url) return Promise.resolve();
     return this.enqueue(async () => {
       await stampTabActivity([tabId]);
       const bindings = await storage.getBindings();
       const binding = bindings[tabId];
-      if (binding) {
+      // The last page is kept on disk, where nothing of an Incognito window goes.
+      if (binding && !incognito) {
         await setLastPage(binding.id, url);
       }
     });
@@ -1029,7 +1030,9 @@ export class Engine {
         const incoming: ArchivedTab[] = [];
 
         for (const win of windows) {
-          if (win.id === undefined) continue;
+          // The archive is kept on disk, so Incognito windows are left alone: closing their tabs
+          // without saving them would lose them.
+          if (win.id === undefined || win.incognito) continue;
           const ctx = await loadContext(win.id);
           const stale = selectTabsToArchive({
             tabs: ctx.tabs,

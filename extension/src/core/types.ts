@@ -68,6 +68,8 @@ export interface Settings {
   customShortcuts: Partial<Record<CustomCommandAction, string>>;
   /** Keys that move the Tab Switcher's selection; `null` uses the platform defaults. */
   switcherKeys: SwitcherKeyBindings | null;
+  /** Whether pages are pictured for the Tab Switcher's cards. */
+  switcherPreviews: boolean;
 }
 
 export interface ArchivedTab {
@@ -97,6 +99,7 @@ export interface TabInfo {
   favIconUrl?: string;
   active?: boolean;
   pinned?: boolean;
+  incognito?: boolean;
   groupId: number;
   status?: string;
   audible?: boolean;
