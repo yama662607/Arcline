@@ -261,7 +261,8 @@
   flex: 1;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  /* "safe": on a short window the content runs down (and scrolls), never up over the title. */
+  justify-content: safe center;
   gap: 20px;
   width: 100%;
   min-height: 0;

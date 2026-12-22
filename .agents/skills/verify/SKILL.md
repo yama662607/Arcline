@@ -39,6 +39,11 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Tab Switcher previews (captured once a tab settles and at the hotkey, kept in storage.session, dropped on close, stale page hidden, none while the sidebar covers the page) and the grid layout (one card size fitted across and down, names above rows) | quick: `tab-previews`, `tab-switcher` (grid/window size); e2e: `tab-switcher`; keys: screenshots of `space-rows`, `internal-hold` (look at them) |
 | Start Guide: Tab Switcher step (bound key in the title, practice checked off by a real open/leave/return, practice tab, unbound key) | e2e: `tab-switcher` (Start Guide); the no-reaction hint after 12 s and real ⌃Q on the guide page: manual |
 | Start Guide: Spaces step (one Space: make one then back to it; several: switch away and back; the guide tab stays in front; the switcher step names the Space rows only with more than one Space) | e2e: `onboarding-spaces`, plus the step order in `sidebar-workflows`; the real + dialog and dots on the overlay: manual or a headless walk |
+| Start Guide as a whole: reload and finish, the sidebar (and its dialog) never covering the text, the last step's title on a short window | e2e: `onboarding-flow` |
+| Command Bar while typing: one list change per key, no flicker; a space typed before the history answer | e2e: `command-bar-typing`; quick: `CommandBar` |
+| Keys a web page makes itself drive nothing (only real presses) | e2e: `page-keys` |
+| Tab Switcher over a page's modal dialog and `::backdrop`, ⌃+click on a card, its window when the browser is off screen | e2e: `tab-switcher`; full-screen video: manual |
+| Switcher key presets off macOS (no Ctrl+W/N/T) | quick: `SwitcherKeysEditor`; Ctrl+Tab on a real Windows/Linux: manual |
 | Tab Switcher on web pages (in-page frame, no window, focus kept) | keys: `page-*`; e2e: `edge-hover` (page cannot read the list), `resilience` (MRU after restart, Esc) |
 | Tab Switcher on `brave://` pages and the address bar (window) | keys: `internal-*`, `omnibox-hold` |
 | Native bridge / CLI | quick: `native-bridge`; `packages/arcline-cli` tests |

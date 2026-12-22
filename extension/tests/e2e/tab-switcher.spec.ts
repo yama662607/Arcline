@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test';
+import type { Frame, Page } from '@playwright/test';
 import { join } from 'node:path';
-import { expect, test, VISUAL_DIR } from './fixtures';
+import { type ArclineFixture, expect, test, VISUAL_DIR } from './fixtures';
 
 // The hotkey Tab Switcher across Spaces. Browser commands cannot be pressed from Playwright, so
 // the test holds Control in the page and calls the hotkey's handler in the Service Worker;
@@ -259,6 +259,124 @@ test.describe('Start Guide: Tab Switcher step', () => {
     await expect(onb.getByRole('heading', { level: 1 })).toHaveText('Switch tabs from the keyboard');
     await expect(onb.getByTestId('onboarding-switcher-practice')).toHaveCount(0);
   });
+});
+
+test('opens in its own window even when the browser window is off screen', async ({ arcline }) => {
+  // No content script on this page, so the switcher uses its own window.
+  const page = await arcline.context.newPage();
+  await page.goto('chrome://version');
+  await page.bringToFront();
+  const cdp = await arcline.context.newCDPSession(page);
+  const { windowId } = await cdp.send('Browser.getWindowForTarget');
+  await cdp.send('Browser.setWindowBounds', { windowId, bounds: { left: 3000, top: 22 } });
+  await arcline.pressSwitcherHotkey();
+  await expect
+    .poll(() => arcline.context.pages().some((p) => p.url().includes('/tab-switcher.html')), {
+      timeout: 5_000,
+    })
+    .toBe(true);
+});
+
+// What the person sees at one spot of the window: is it the page's red, or Arcline's own drawing?
+const isRedAt = async (page: Page, xPart: number, yPart: number) => {
+  const shot = (await page.screenshot()).toString('base64');
+  return page.evaluate(
+    async ([data, x, y]) => {
+      const img = new Image();
+      img.src = `data:image/png;base64,${data}`;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width;
+      canvas.height = img.height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return true;
+      ctx.drawImage(img, 0, 0);
+      const [r = 0, g = 0, b = 0] = ctx.getImageData(img.width * x, img.height * y, 1, 1).data;
+      return r > 200 && g < 60 && b < 60;
+    },
+    [shot, xPart, yPart] as const,
+  );
+};
+
+// Two pages, the switcher held open over the second one, which `prepare` has dressed up first.
+const openOver = async (
+  arcline: ArclineFixture,
+  prepare: (page: Page) => Promise<unknown>,
+  modifier: 'Alt' | 'Control' = 'Control',
+) => {
+  const open = async (name: string) => {
+    const p = await arcline.context.newPage();
+    await p.goto(`${arcline.serverUrl}/page/${name}`);
+    await p.bringToFront();
+    return p;
+  };
+  await open('under');
+  const page = await open('over');
+  await prepare(page);
+  await page.keyboard.down(modifier);
+  await arcline.pressSwitcherHotkey();
+  const frame = () => page.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
+  const switcher = frame() as Frame;
+  await expect(switcher.locator('.row.recent [role="option"]').first()).toBeVisible();
+  const underCard = switcher.locator('.row.recent [role="option"]').filter({ hasText: 'UNDER' });
+  return { page, switcher, underCard };
+};
+
+const activeTabUrl = (arcline: ArclineFixture) =>
+  arcline.worker.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    return tab?.url ?? '';
+  });
+
+// A dialog over the whole page, in the browser's top layer (as video players and sites do),
+// with one button filling it: what a stray click would press.
+const addModal = (page: Page) =>
+  page.evaluate(() => {
+    const dialog = document.createElement('dialog');
+    dialog.style.cssText =
+      'width:100vw;height:100vh;max-width:none;max-height:none;border:0;padding:0;margin:0';
+    const button = document.createElement('button');
+    button.style.cssText = 'width:100%;height:100%;border:0;background:rgb(255,0,0)';
+    button.textContent = 'Delete';
+    button.addEventListener('click', () => {
+      document.title = 'PRESSED';
+    });
+    dialog.append(button);
+    document.body.append(dialog);
+    dialog.showModal();
+  });
+
+test('shows above a page\u2019s modal dialog, not behind it', async ({ arcline }) => {
+  const { page } = await openOver(arcline, addModal);
+  // The middle of the window shows the switcher, not the dialog.
+  await expect.poll(() => isRedAt(page, 0.5, 0.5), { timeout: 5_000 }).toBe(false);
+  await page.keyboard.up('Control');
+});
+
+test('a click on a card over a modal dialog switches, and presses nothing under it', async ({
+  arcline,
+}) => {
+  // Alt, so this is a plain click (Control+click is a right click on a Mac: the next test).
+  const { page, underCard } = await openOver(arcline, addModal, 'Alt');
+  await underCard.click({ timeout: 5_000 });
+  await expect.poll(() => activeTabUrl(arcline)).toContain('/page/under');
+  expect(await page.title()).not.toBe('PRESSED');
+});
+
+test('a card can be clicked with Control still held', async ({ arcline }) => {
+  const { underCard } = await openOver(arcline, async () => undefined);
+  await underCard.click({ modifiers: ['Control'], timeout: 5_000 });
+  await expect.poll(() => activeTabUrl(arcline)).toContain('/page/under');
+});
+
+test('a page\u2019s own backdrop style does not paint behind the switcher', async ({ arcline }) => {
+  const { page } = await openOver(arcline, (p) =>
+    p.addStyleTag({ content: '::backdrop { background: rgb(255, 0, 0) }' }),
+  );
+  // A corner, outside the panel.
+  await expect.poll(() => isRedAt(page, 0.01, 0.98), { timeout: 5_000 }).toBe(false);
+  await page.keyboard.up('Control');
 });
 
 test('cards show a picture of each page seen, kept only in session memory', async ({ arcline }) => {

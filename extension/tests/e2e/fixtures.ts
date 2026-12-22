@@ -286,6 +286,24 @@ export const test = base.extend<{ arcline: ArclineFixture }>({
         }, patch);
       },
       pressSwitcherHotkey: async (direction = 1) => {
+        // The content script arrives at document_idle, after DOMContentLoaded. A press before
+        // that opens the switcher in its own window, not in the page the tests look at.
+        await expect
+          .poll(
+            () =>
+              worker.evaluate(async () => {
+                const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+                if (tab?.id === undefined || !/^https?:/.test(tab.url ?? '')) return true;
+                return chrome.tabs
+                  .sendMessage(tab.id, { arclinePreviewClear: true }, { frameId: 0 })
+                  .then(
+                    () => true,
+                    () => false,
+                  );
+              }),
+            { message: 'content script of the page under the hotkey' },
+          )
+          .toBe(true);
         await worker.evaluate((d) => {
           const press = (globalThis as { arclineTabSwitcherCommand?: (d: 1 | -1) => void })
             .arclineTabSwitcherCommand;

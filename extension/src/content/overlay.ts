@@ -936,6 +936,10 @@ import type { Settings } from '../core/types';
         z-index: 2147483647 !important;
         display: block !important;
       }
+      /* The page's own ::backdrop rules would paint behind the switcher. */
+      :host::backdrop {
+        display: none !important;
+      }
       iframe {
         position: fixed;
         inset: 0;
@@ -957,7 +961,17 @@ import type { Settings } from '../core/types';
     frame.setAttribute('title', 'Arcline Tab Switcher');
     frame.src = `${TAB_SWITCHER_URL}#${session}`;
     root.append(style, frame);
-    document.documentElement.append(host);
+    // In the browser's top layer, so a page's modal dialog or full-screen video cannot cover it.
+    // A modal dialog also makes everything outside it unclickable, so go inside it: else a click
+    // on a card would fall through to the page.
+    host.popover = 'manual';
+    (document.querySelector('dialog:modal') ?? document.documentElement).append(host);
+    try {
+      host.showPopover();
+    } catch (err) {
+      // It still shows as an ordinary fixed element.
+      debugWarn('overlay: switcher popover')(err);
+    }
     switcherHostEl = host;
     switcherFrameEl = frame;
     switcherSession = session;
@@ -1228,9 +1242,11 @@ import type { Settings } from '../core/types';
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (e.isTrusted && (e.ctrlKey || e.altKey || e.metaKey)) hotkeyModifiers = 'held';
+    // A page can make keyboard events of its own; only real presses may drive Arcline.
+    if (!e.isTrusted) return;
+    if (e.ctrlKey || e.altKey || e.metaKey) hotkeyModifiers = 'held';
     // Until the modifier goes up: after that the switch is under way and typing is the user's.
-    if (switcherSession && !switcherReleaseSent && e.isTrusted) {
+    if (switcherSession && !switcherReleaseSent) {
       const action = switcherKeyDown(e, resolveSwitcherKeys(settings.switcherKeys, IS_MAC));
       if (action) sendSwitcherInput(action);
       // Every other key is kept from the page too: with the modifier held, ⌃A or ⌃K would

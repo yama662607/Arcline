@@ -34,7 +34,7 @@ export const onboardingEn = {
   'onboarding.import.error.failed': 'Import failed. Please try again.',
   'onboarding.import.stat.spaces': 'Spaces',
   'onboarding.import.stat.favorites': 'Favorites',
-  'onboarding.import.spaceMeta': '{pins} pins · {folders} folders',
+  'onboarding.import.spaceMeta': 'Pins: {pins} · Folders: {folders}',
   'onboarding.import.emptySpace': 'No pinned tabs',
   'onboarding.import.destination':
     'Everything is added to your bookmarks under “Other bookmarks / Arcline”. Your existing bookmarks stay as they are.',
@@ -55,7 +55,7 @@ export const onboardingEn = {
   'onboarding.import.preview.selectAll': 'Select all',
   'onboarding.import.preview.deselectAll': 'Deselect all',
   'onboarding.import.preview.toggleSpace': 'Include Space {name}',
-  'onboarding.import.preview.spaceFolders': '{count} folders',
+  'onboarding.import.preview.spaceFolders': 'Folders: {count}',
   'onboarding.import.preview.emptySpace': 'No pinned items in this Space',
   'onboarding.import.preview.tidy':
     'Auto-cleaned: skipped {deduped} duplicates, {empty} empty folders, and {searches} search URLs.',

@@ -76,6 +76,22 @@ const PRESETS: ReadonlyArray<{ id: string; label: MessageKey; keys: SwitcherKeyB
   },
 ];
 
+/** Off macOS, Ctrl+W, Ctrl+N and Ctrl+T are the browser's own: a page cannot keep them. */
+const BROWSER_OWN_KEY = /(^|\+)Key[WNT]$/;
+
+/** Whether a key may be bound: not one the browser keeps to itself on this platform. */
+export function canBindSwitcherKey(token: string, isMac: boolean): boolean {
+  return isBindableSwitcherKey(token) && (isMac || !BROWSER_OWN_KEY.test(token));
+}
+
+/** The presets a platform can use without closing tabs or opening windows. */
+export function switcherPresets(isMac: boolean) {
+  if (isMac) return PRESETS;
+  return PRESETS.filter(
+    (p) => !Object.values(p.keys).some((keys) => keys.some((k) => BROWSER_OWN_KEY.test(k))),
+  );
+}
+
 interface Props {
   settings: Settings;
   onUpdateSettings: (next: Settings) => void;
@@ -113,7 +129,7 @@ export function SwitcherKeysEditor({ settings, onUpdateSettings }: Props) {
     if (!token) return;
     e.preventDefault();
     e.stopPropagation();
-    if (isBindableSwitcherKey(token)) add(nav, token);
+    if (canBindSwitcherKey(token, IS_MAC)) add(nav, token);
     setRecording(null);
   };
 
@@ -123,7 +139,7 @@ export function SwitcherKeysEditor({ settings, onUpdateSettings }: Props) {
         {t('settings.switcherKeys.hint')}
       </p>
       <div className="flex flex-wrap gap-1">
-        {PRESETS.map((p) => (
+        {switcherPresets(IS_MAC).map((p) => (
           <button
             key={p.id}
             type="button"

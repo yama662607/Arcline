@@ -58,6 +58,8 @@ function useSidebarInset(mainRef: React.RefObject<HTMLElement | null>): number {
         setInset(0);
         return;
       }
+      // A dialog in the sidebar widens its frame to the whole window: keep what we had.
+      if (right >= window.innerWidth - 1) return;
       // The main column's left edge without any inset: its padding is the inset itself.
       const left = main.getBoundingClientRect().left;
       setInset(Math.max(0, Math.round(right + 16 - left)));

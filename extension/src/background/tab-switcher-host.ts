@@ -222,11 +222,16 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
         { width: origin.width ?? 1280, height: origin.height ?? 800 },
       ),
     );
-    const win = await chrome.windows.create({
+    const view = {
       url: chrome.runtime.getURL(`${VIEW_PATH}?surface=window#${s.id}`),
-      type: 'popup',
+      type: 'popup' as const,
       focused: true,
-      ...bounds,
+    };
+    // The browser refuses a place that is mostly off screen (its own window dragged past the
+    // edge). Keep the size and let it choose the place, rather than show nothing.
+    const win = await chrome.windows.create({ ...view, ...bounds }).catch((err: unknown) => {
+      debugWarn('switcher: window bounds')(err);
+      return chrome.windows.create({ ...view, width: bounds.width, height: bounds.height });
     });
     s.hostWindowId = win?.id;
     if (s.ended && win?.id !== undefined) {

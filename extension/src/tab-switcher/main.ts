@@ -314,9 +314,15 @@ function render(rows: TabSwitcherRow[], selectedRow: number, selectedCol: number
       cards.className = 'cards';
       row.items.forEach((item, i) => {
         const el = card(item, i, row.kind === 'recent');
-        el.addEventListener('click', (e) => {
+        const pick = (e: Event) => {
           e.stopPropagation();
           sendInput({ type: 'pickAt', row: r, index: i });
+        };
+        el.addEventListener('click', pick);
+        // ⌃ is what holds the switcher open, and on a Mac ⌃+click arrives as a right click.
+        el.addEventListener('contextmenu', (e) => {
+          e.preventDefault();
+          if (e.ctrlKey) pick(e);
         });
         cards.append(el);
       });

@@ -56,7 +56,7 @@ export const settingsEn = {
   'settings.emptySpacePage.interactionAria': 'Empty Space shows its theme (Controls tab)',
   'settings.tabSwitcherHotkey.title': 'Tab Switcher shortcut',
   'settings.tabSwitcherHotkey.description':
-    'Assign a key to “Open the Arcline Tab Switcher” (next and previous tab), for example ⌃. — avoid keys another app already uses. Hold the modifier and press the key again to move; release to switch. On webpages the switcher appears in the page; on brave:// pages, PDFs and while typing in the address bar it opens in a small window.',
+    'Control+Q (Ctrl+Q) opens it unless you changed it. To change the key, edit “Open the Arcline Tab Switcher” on the browser’s shortcuts page. Hold the modifier and press the key again to move; release to switch. On webpages the switcher appears in the page; on brave:// pages, PDFs and while typing in the address bar it opens in a small window.',
   'settings.tabSwitcherHotkey.open': 'Open shortcuts',
   'settings.autoArchive.title': 'Auto-archive temporary tabs',
   'settings.autoArchive.off': 'Off',
@@ -161,7 +161,7 @@ export const settingsEn = {
   'settings.shortcuts.tabSwitcher': 'Tab Switcher (hold, press again to move, release to switch)',
   'settings.switcherKeys.title': 'Moving in the Tab Switcher',
   'settings.switcherKeys.hint':
-    'While you hold the switcher’s modifier, these keys move the selection. The first row is every tab by last use; each row below is one Space. Next and Back go on into the next Space at the end of a row, like the shortcut itself; Right and Left go around the same row. ⌫ or Delete closes the selected tab.',
+    'While you hold the switcher’s modifier, these keys move the selection. The first row is the tabs you used last; each row below is one Space. Next and Back go on into the next Space at the end of a row, like the shortcut itself; Right and Left go around the same row. ⌫ or Delete closes the selected tab.',
   'settings.switcherKeys.next': 'Next',
   'settings.switcherKeys.prev': 'Back',
   'settings.switcherKeys.right': 'Right (older)',
@@ -273,7 +273,7 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.emptySpacePage.interactionAria': '空の Space ではテーマを表示（操作タブ）',
   'settings.tabSwitcherHotkey.title': 'タブスイッチャーのショートカット',
   'settings.tabSwitcherHotkey.description':
-    '「Arcline のタブスイッチャーを開く」（次のタブ・前のタブ）にキーを割り当てます（例: ⌃.。ほかのアプリが使っているキーは避けてください）。修飾キーを押したまま同じキーで移動し、離すと切り替わります。ウェブページではページの中に、brave:// のページ・PDF・アドレスバーで入力中は小さなウィンドウに表示します。',
+    '変えていなければ Control+Q（Ctrl+Q）で開きます。キーを変えるには、ブラウザのショートカット設定で「Arcline のタブスイッチャーを開く」を編集します。修飾キーを押したまま同じキーで移動し、離すと切り替わります。ウェブページではページの中に、brave:// のページ・PDF・アドレスバーで入力中は小さなウィンドウに表示します。',
   'settings.tabSwitcherHotkey.open': 'ショートカットを開く',
   'settings.autoArchive.title': '一時タブを自動でアーカイブ',
   'settings.autoArchive.off': 'オフ',
@@ -372,7 +372,7 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.shortcuts.tabSwitcher': 'タブスイッチャー（押したまま連打で選び、離して切り替え）',
   'settings.switcherKeys.title': 'タブスイッチャーの中での移動',
   'settings.switcherKeys.hint':
-    'スイッチャーの修飾キーを押している間、これらのキーで選択が動きます。1行目は全タブの使った順、その下は Space ごとの行です。「次へ」「戻る」はショートカットと同じく、行の端から次の Space の行へ進みます。「右」「左」は同じ行の中を巡ります。⌫ か Delete で選んでいるタブを閉じます。',
+    'スイッチャーの修飾キーを押している間、これらのキーで選択が動きます。1行目は最近使ったタブ、その下は Space ごとの行です。「次へ」「戻る」はショートカットと同じく、行の端から次の Space の行へ進みます。「右」「左」は同じ行の中を巡ります。⌫ か Delete で選んでいるタブを閉じます。',
   'settings.switcherKeys.next': '次へ',
   'settings.switcherKeys.prev': '戻る',
   'settings.switcherKeys.right': '右（古い方へ）',

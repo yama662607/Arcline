@@ -106,4 +106,45 @@ test.describe('Start Guide flow', () => {
     await expect.poll(panelRight).toBeLessThanOrEqual(0);
     await expect.poll(padding).toBe('0px');
   });
+
+  test('the new-Space dialog over the guide leaves the guide where it is', async ({ arcline }) => {
+    const onb = await arcline.context.newPage();
+    await onb.setViewportSize({ width: 1280, height: 800 });
+    await open(onb, arcline.extensionId);
+    await toStep(onb, 'spaces');
+    const main = onb.getByTestId('onboarding-step-spaces');
+    const paddingPx = () => main.evaluate((m) => Number.parseFloat(getComputedStyle(m).paddingLeft));
+
+    await onb.mouse.move(640, 400);
+    await onb.mouse.move(1, 400, { steps: 8 });
+    const sidebar = onb.frameLocator('#arcline-overlay-host iframe');
+    const plus = sidebar.getByRole('button', { name: 'Create new Space' });
+    await expect(plus).toBeVisible();
+    // Into the sidebar itself: left on the very edge, it hides again.
+    await onb.mouse.move(150, 400, { steps: 4 });
+    await onb.waitForTimeout(500);
+    const before = await paddingPx();
+    await plus.click();
+    await expect(sidebar.getByRole('dialog')).toBeVisible();
+    // The dialog widens the sidebar's frame to the whole window; the guide must not flee from it.
+    await onb.waitForTimeout(800);
+    expect(await paddingPx()).toBeLessThanOrEqual(before + 1);
+  });
+
+  test('the last step keeps its title clear of the cards on a short window', async ({ arcline }) => {
+    const onb = await arcline.context.newPage();
+    await onb.setViewportSize({ width: 1280, height: 640 });
+    await open(onb, arcline.extensionId);
+    await toStep(onb, 'done');
+    const title = onb.getByRole('heading', { level: 1 });
+    const cards = onb.getByTestId('onboarding-essentials');
+    await expect(cards).toBeVisible();
+    await expect
+      .poll(async () => {
+        const t = await title.boundingBox();
+        const c = await cards.boundingBox();
+        return t && c && t.y >= 0 ? c.y - (t.y + t.height) : -1;
+      })
+      .toBeGreaterThanOrEqual(0);
+  });
 });
