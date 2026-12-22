@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Fills the Chrome Web Store Developer Dashboard from a submission folder (see cws-listing.mjs).
 //
-//   node scripts/cws-submit.mjs prepare     write release/cws-listing/ from CHROMEWEBSTORE.md
+//   node scripts/cws-submit.mjs prepare     write release/cws-listing/ from docs/store and
+//                                            CHROMEWEBSTORE.md (fill and submit do this first)
 //   node scripts/cws-submit.mjs check       validate the folder and read the dashboard, change nothing
 //   node scripts/cws-submit.mjs fill        upload the package, replace text and images, save the draft
 //   node scripts/cws-submit.mjs submit      fill, then send the draft for review
@@ -21,6 +22,7 @@ import { chromium } from '@playwright/test';
 import { loadListing, prepareFromDocs } from './cws-listing.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
+const DEFAULT_DIR = join(REPO_ROOT, 'release/cws-listing');
 const PROFILE_DIR = process.env.CWS_PROFILE ?? join(homedir(), '.local/share/cws-publisher/browser-profile');
 const BROWSERS = [
   process.env.CWS_BROWSER,
@@ -49,7 +51,7 @@ const log = (message) => console.log(`• ${message}`);
 
 function parseArgs(argv) {
   const [command = 'check', ...rest] = argv;
-  const options = { command, dir: join(REPO_ROOT, 'release/cws-listing'), port: 9333 };
+  const options = { command, dir: DEFAULT_DIR, port: 9333 };
   for (let i = 0; i < rest.length; i++) {
     const arg = rest[i];
     if (arg === '--dir') options.dir = resolve(rest[++i]);
@@ -263,9 +265,10 @@ async function submitBlockers(page) {
 
 async function main() {
   const options = parseArgs(process.argv.slice(2));
-  if (options.command === 'prepare') {
+  const writes = options.command !== 'check' && options.dir === DEFAULT_DIR;
+  if (options.command === 'prepare' || writes) {
     prepareFromDocs({ repoRoot: REPO_ROOT, dir: options.dir });
-    log(`Wrote ${options.dir} from CHROMEWEBSTORE.md`);
+    log(`Wrote ${options.dir} from docs/store and CHROMEWEBSTORE.md`);
   }
   const manifestVersion = JSON.parse(
     readFileSync(join(REPO_ROOT, 'extension/public/manifest.json'), 'utf8'),

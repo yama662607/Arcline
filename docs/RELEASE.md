@@ -33,7 +33,9 @@ global/promo-marquee.png     optional 1400x560 marquee tile
 
 The package is `release/arcline-<manifest version>-cws.zip`. The short description comes from `_locales` inside the package, so it is not in the folder.
 
-`just cws-prepare` writes the folder from [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md) (the two detailed descriptions) and the image paths in its assets table. Edit CHROMEWEBSTORE.md and run it again rather than editing the folder by hand, so the doc stays the source.
+`just cws-prepare` writes the folder from the two detailed descriptions in [store/](store/) (`description.en.txt`, `description.ja.txt`) and the image paths in the assets table of [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md). `just cws fill` and `just cws submit` run it first.
+
+To change the listing text, edit the file in `docs/store/`. Do not edit the descriptions or screenshots in the folder or the dashboard: the next `fill` overwrites them (a marquee tile or global screenshots you add to the folder are kept). The files are uploaded as they are, so no Markdown.
 
 ### Steps
 

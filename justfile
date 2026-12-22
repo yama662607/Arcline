@@ -117,7 +117,7 @@ package: build
     @echo "📦 Packaging Chrome Web Store ZIP..."
     {{pm}} --dir extension run package:cws
 
-# Chrome Web Store listing: write release/cws-listing/ from CHROMEWEBSTORE.md and the screenshot table
+# Chrome Web Store listing: write release/cws-listing/ from docs/store/ and the CHROMEWEBSTORE.md screenshot table
 cws-prepare:
     node extension/scripts/cws-submit.mjs prepare
 

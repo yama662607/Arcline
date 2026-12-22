@@ -1,0 +1,40 @@
+Arcline is a vertical sidebar for Chrome and Brave. It stays off the left edge until you hover, or sits in the browser side panel. Press ⌃G to switch.
+
+It is open source, and feature requests are very welcome (details at the end).
+
+Key Features
+
+1. Sidebar (⌃G)
+Hover the left edge and it slides out at 0px of layout width. ⌃G, or the dock button at the bottom left, pins it into the browser side panel. Page zoom does not resize it. On chrome:// and brave:// pages it uses the browser's own side panel.
+
+2. Command Bar (⌘T)
+⌘T on any page searches the web (Google, DuckDuckGo, or Brave), open tabs, Favorites, Space pins and folders, history, and archived tabs. Type a site's short name and press Tab to search inside that site.
+
+3. Tab Switcher (⌃Q)
+Hold ⌃Q to see the tabs you used last in this window, most recent first, and one row per Space below, up to nine tabs in a row. A tab you have viewed shows a picture of its page (you can turn pictures off in Settings). Press ⌃Q again to move on; past the end of a row it goes into the next Space. Let go to switch. ⌫ closes the selected tab. The move keys can be changed in Settings.
+
+4. Space colors
+Each Space can use one to three colors, a harmony (Manual, Analogous, Complementary, Triadic), its own intensity and film grain, and its own light or dark appearance. A two-finger horizontal swipe on the sidebar changes Spaces and does not trigger Back or Forward.
+
+5. Folders, favorites, pins
+Hover a folder to see and search its contents beside the sidebar. Arrow keys and Enter open a result. Drag Favorites to reorder them. − unloads an open pin. × removes a closed pin.
+
+6. Arc import
+Import StorableSidebar.json: Spaces (colors, grain, light or dark, icons), pinned tabs, nested folders, and Top Apps. Empty folders and duplicate URLs are removed.
+
+7. CLI, Raycast, bookmarks
+An optional skill and CLI, installed separately, let Claude Code, Codex, and other coding agents edit Spaces, Favorites, and pins. The Raycast extension has seven commands for tabs, Spaces, and Favorites. Install both from the Guide, under Tools (or at https://github.com/yama662607/Arcline/tree/main/integrations/raycast). Favorites and Space folders are saved in Other Bookmarks / Arcline. Idle temporary tabs are archived.
+
+Permissions
+- "Read and change all your data on all websites": Used to show the left-edge hover trigger and sidebar overlay on web pages, and to take a small picture of each tab you view for the Tab Switcher. The pictures stay in memory on your device, are deleted when the tab closes or the browser quits, and are never transmitted. You can turn them off in Settings. Arcline does not extract page text or form values, and does not read passwords or cookies; a picture shows whatever was visible on the page.
+- "Read and change your bookmarks": Saves your Favorites, Spaces, and pinned folders under Other Bookmarks / Arcline.
+- "Read your browsing history": Searches past visited pages inside the Command Bar new tab alongside your open tabs and bookmarks.
+
+Open source: tell us what you want
+Arcline is open source (GPL-3.0). Feature requests, bug reports, and pull requests are all welcome. Is there something from Arc you still miss? Tell us.
+Requests and bug reports: https://github.com/yama662607/Arcline/issues
+No GitHub account? Use the form: https://docs.google.com/forms/d/e/1FAIpQLSdXf5b7sSiMUez01iu137XaH0u2D9kvgQLBIUUF4D4MRR7yIg/viewform
+Source code: https://github.com/yama662607/Arcline
+
+Privacy
+Arcline does not make network requests, and it has no analytics.

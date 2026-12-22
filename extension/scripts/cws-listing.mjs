@@ -135,19 +135,6 @@ export function loadListing({ repoRoot, dir, manifestVersion }) {
   };
 }
 
-/** Text between a `**Label**` line and the next `---` or `## ` line, with Markdown code marks removed. */
-function sectionAfter(markdown, labelPattern) {
-  const lines = markdown.split('\n');
-  const start = lines.findIndex((line) => labelPattern.test(line));
-  if (start === -1) throw new Error(`CHROMEWEBSTORE.md: no line matching ${labelPattern}`);
-  const body = [];
-  for (const line of lines.slice(start + 1)) {
-    if (line.trim() === '---' || line.startsWith('## ')) break;
-    body.push(line);
-  }
-  return `${body.join('\n').replace(/`/g, '').trim()}\n`;
-}
-
 /** Repo-relative image paths from the CHROMEWEBSTORE.md assets table, per column (3 = EN, 4 = JA). */
 function tableImages(markdown, rowPattern, column) {
   return markdown
@@ -157,22 +144,22 @@ function tableImages(markdown, rowPattern, column) {
 }
 
 /**
- * Writes the submission folder from CHROMEWEBSTORE.md (descriptions) and the image paths in its
- * assets table. Global screenshots fall back to the default language, so none are written.
+ * Writes the submission folder from docs/store/description.<lang>.txt (copied as they are) and the
+ * image paths in the CHROMEWEBSTORE.md assets table. Global screenshots fall back to the default
+ * language, so none are written. Only what is written here is cleared first: listing.json and
+ * extras added by hand (a marquee tile, global screenshots) stay.
  */
 export function prepareFromDocs({ repoRoot, dir }) {
   const markdown = readFileSync(join(repoRoot, 'CHROMEWEBSTORE.md'), 'utf8');
-  const descriptions = {
-    en: sectionAfter(markdown, /^\*\*Detailed Description\*\*/),
-    ja: sectionAfter(markdown, /^\*\*詳細な説明\*\*/),
-  };
+  const description = (lang) =>
+    readFileSync(join(repoRoot, `docs/store/description.${lang}.txt`), 'utf8');
+  const descriptions = { en: description('en'), ja: description('ja') };
   const columns = { en: 3, ja: 4 };
-  const keep = existsSync(join(dir, 'listing.json')) ? readFileSync(join(dir, 'listing.json')) : null;
-  rmSync(dir, { recursive: true, force: true });
   mkdirSync(join(dir, 'global'), { recursive: true });
-  if (keep) writeFileSync(join(dir, 'listing.json'), keep);
+  rmSync(join(dir, 'global', 'promo-small.png'), { force: true });
 
   for (const [lang, description] of Object.entries(descriptions)) {
+    rmSync(join(dir, lang, 'screenshots'), { recursive: true, force: true });
     mkdirSync(join(dir, lang, 'screenshots'), { recursive: true });
     writeFileSync(join(dir, lang, 'description.txt'), description);
     tableImages(markdown, /^\| Screenshot \d/, columns[lang]).forEach((rel, index) => {
