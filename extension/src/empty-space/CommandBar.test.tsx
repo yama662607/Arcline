@@ -115,6 +115,29 @@ describe('CommandBar keyboard', () => {
     expect(onExecute.mock.calls.length + onNavigate.mock.calls.length).toBe(1);
   });
 
+  it('keeps the history answer when a space is typed while it is on the way', async () => {
+    const answers = new Map<string, (items: unknown[]) => void>();
+    Object.assign(chrome.history, {
+      search: ({ text }: { text: string }) =>
+        new Promise((resolve) => {
+          answers.set(text, resolve);
+        }),
+    });
+    const answer = async (text: string, title: string) => {
+      await act(async () => {
+        answers.get(text)?.([{ title, url: `https://${title}.example/`, lastVisitTime: 1 }]);
+      });
+    };
+    await type('gi');
+    await answer('gi', 'gizmo');
+    await type('git');
+    await type('git '); // the answer for "git" has not come yet
+    await answer('git', 'gitea');
+
+    expect(container.textContent).toContain('gitea');
+    expect(container.textContent).not.toContain('gizmo');
+  });
+
   it('says "Switch to Tab" on every open-tab row, selected or not, as Arc does', async () => {
     // The tabs belong to a Space: its name used to stand in for "Switch to Tab" when unselected.
     await act(async () => {

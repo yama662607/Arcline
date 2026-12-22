@@ -200,7 +200,6 @@ export function CommandBar({
   const rowRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const pointerHoverEnabledRef = useRef(false);
   const lastPointerPosRef = useRef<{ x: number; y: number } | null>(null);
-  const lastHistoryTextRef = useRef<string | null>(null);
   const listboxId = useId();
   const optionId = (idx: number) => `${listboxId}-opt-${idx}`;
 
@@ -209,30 +208,36 @@ export function CommandBar({
     lastPointerPosRef.current = null;
   }, []);
 
-  // History is fetched at once for every new text, and only the answer for the latest text is
-  // kept. The same text is never fetched twice in a row (the answer is reused for its new query).
+  const queryRef = useRef(query);
+  // Spaces typed around the same text change nothing about its history.
   useEffect(() => {
-    const text = query.trim();
-    if (lastHistoryTextRef.current === text) {
-      setHistoryFor((prev) => (prev && prev.query !== query ? { ...prev, query } : prev));
-      return;
-    }
-    lastHistoryTextRef.current = text;
+    queryRef.current = query;
+    setHistoryFor((prev) =>
+      prev && prev.query !== query && prev.query.trim() === query.trim()
+        ? { ...prev, query }
+        : prev,
+    );
+  }, [query]);
+
+  // History is fetched at once for every new text, and only the answer for the latest text is
+  // kept. It is keyed by the text, not the query, so a trailing space does not discard it.
+  const historyText = query.trim();
+  useEffect(() => {
     let active = true;
     // A slow answer must not freeze the list: after this, it shows the typed text without it.
     const late = window.setTimeout(() => {
-      if (active) setLateText(text);
+      if (active) setLateText(historyText);
     }, HISTORY_WAIT_MS);
-    void searchHistory(text).then((entries) => {
+    void searchHistory(historyText).then((entries) => {
       if (!active) return;
       window.clearTimeout(late);
-      setHistoryFor({ query, entries });
+      setHistoryFor({ query: queryRef.current, entries });
     });
     return () => {
       active = false;
       window.clearTimeout(late);
     };
-  }, [query]);
+  }, [historyText]);
 
   const ready = history !== null;
 
