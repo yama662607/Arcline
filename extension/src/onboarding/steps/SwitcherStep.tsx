@@ -11,6 +11,7 @@ import {
   SHORTCUTS_URL,
 } from '../platform';
 import { Keycaps, StepLayout } from '../ui';
+import { countSpaces } from './SpacesStep';
 import type { StepProps } from './types';
 
 /** How long the step waits for the list before suggesting the key may belong to another app. */
@@ -28,6 +29,15 @@ function useSwitcherKeys(): string[] | null {
     return () => window.removeEventListener('focus', check);
   }, []);
   return keys;
+}
+
+/** How many Spaces there are: the note mentions the Space rows only when there is more than one. */
+function useSpaceCount(): number | null {
+  const [count, setCount] = useState<number | null>(null);
+  useEffect(() => {
+    void countSpaces().then(setCount).catch(debugWarn('onboarding: count spaces'));
+  }, []);
+  return count;
 }
 
 /** Other tabs in this window, so there is somewhere to switch to. */
@@ -113,6 +123,7 @@ export function SwitcherStep({ headingRef, isBrave }: StepProps & { isBrave: boo
   const keys = useSwitcherKeys();
   const otherTabs = useOtherTabCount();
   const { opened, returned } = useSwitcherPractice();
+  const spaceCount = useSpaceCount();
   const [waitedLong, setWaitedLong] = useState(false);
 
   const bound = keys !== null && keys.length > 0;
@@ -201,10 +212,20 @@ export function SwitcherStep({ headingRef, isBrave }: StepProps & { isBrave: boo
                 <span>{t('onboarding.switcher.tried')}</span>
               </p>
             ) : (
-              <p className="onb-hint onb-hint-narrow" data-testid="onboarding-switcher-more">
-                {/* No Spaces here: a fresh install has only Main, and the rows name themselves. */}
-                {t('onboarding.switcher.more', { key, close: mac ? '⌫' : 'Backspace' })}
-              </p>
+              spaceCount !== null && (
+                <p className="onb-hint onb-hint-narrow" data-testid="onboarding-switcher-more">
+                  {/* The Space rows only once there is more than one Space: a fresh install has just Main. */}
+                  {t(
+                    (spaceCount ?? 0) > 1
+                      ? 'onboarding.switcher.moreSpaces'
+                      : 'onboarding.switcher.more',
+                    {
+                      key,
+                      close: mac ? '⌫' : 'Backspace',
+                    },
+                  )}
+                </p>
+              )
             )}
 
             {waitedLong && !opened && (

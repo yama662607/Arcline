@@ -9,6 +9,7 @@ export type StepId =
   | 'welcome'
   | 'import'
   | 'edge'
+  | 'spaces'
   | 'shortcut'
   | 'command'
   | 'switcher'
@@ -20,6 +21,7 @@ const STEP_HUES: Record<StepId, number> = {
   welcome: 235,
   import: 170,
   edge: 275,
+  spaces: 250,
   shortcut: 230,
   command: 255,
   switcher: 290,

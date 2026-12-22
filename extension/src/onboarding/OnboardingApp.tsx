@@ -9,6 +9,7 @@ import { DoneStep } from './steps/DoneStep';
 import { EdgeStep } from './steps/EdgeStep';
 import { ImportStep } from './steps/ImportStep';
 import { ShortcutStep } from './steps/ShortcutStep';
+import { SpacesStep } from './steps/SpacesStep';
 import { SwitcherStep } from './steps/SwitcherStep';
 import { WelcomeStep } from './steps/WelcomeStep';
 import { Segmented } from './ui';
@@ -33,6 +34,8 @@ export function OnboardingApp() {
     const list: StepId[] = ['welcome'];
     if (usedArc) list.push('import');
     list.push('edge');
+    // Right after the sidebar first shows: what the Space name and the dots at its bottom are for.
+    list.push('spaces');
     // Brave: bind ⌘T to Arcline before trying it, otherwise ⌘T flashes a new tab first.
     if (isBrave) list.push('shortcut');
     list.push('command');
@@ -146,6 +149,7 @@ export function OnboardingApp() {
             />
           )}
           {stepId === 'edge' && <EdgeStep {...stepProps} />}
+          {stepId === 'spaces' && <SpacesStep {...stepProps} />}
           {stepId === 'shortcut' && <ShortcutStep {...stepProps} />}
           {stepId === 'command' && <CommandStep {...stepProps} showFlickerLink={!isBrave} />}
           {stepId === 'switcher' && <SwitcherStep {...stepProps} isBrave={isBrave} />}

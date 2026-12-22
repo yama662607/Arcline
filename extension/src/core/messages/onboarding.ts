@@ -65,7 +65,24 @@ export const onboardingEn = {
   'onboarding.edge.title': 'Move to the left edge',
   'onboarding.edge.subtitle':
     'Try it right here—the sidebar slides in from the left edge of this screen.',
-  'onboarding.edge.tried': 'That’s it! Move away and it hides again.',
+  'onboarding.edge.tried': 'That’s the sidebar. Move away and it hides again.',
+  'onboarding.edge.triedDock':
+    'That’s the sidebar. Move away and it hides again; {keys} keeps it open.',
+
+  // Spaces
+  'onboarding.spaces.title': 'Sort tabs into Spaces',
+  'onboarding.spaces.subtitle':
+    'Each Space has its own tabs and pins, so work and the rest stay apart.',
+  'onboarding.spaces.subtitleMany': 'Your tabs and pins are split into Spaces.',
+  'onboarding.spaces.make':
+    'Open the sidebar from the left edge and press + at the bottom right to make a Space.',
+  'onboarding.spaces.leave':
+    'Open the sidebar from the left edge and click another dot at the bottom to switch Space.',
+  'onboarding.spaces.back':
+    'Go back to {name}: click its dot at the bottom, or swipe sideways with two fingers.',
+  'onboarding.spaces.tried': 'Done. You can switch Spaces the same way at any time.',
+  'onboarding.spaces.pins':
+    'To keep a page, drag its tab under the Space name in the sidebar. It stays there as a pin, in that Space.',
 
   // Command Bar
   'onboarding.shortcut.title': 'Give ⌘T to Arcline',
@@ -93,9 +110,11 @@ export const onboardingEn = {
   'onboarding.switcher.try1': 'Hold {mod} and press {key} here. The list opens.',
   'onboarding.switcher.try2': 'Let go of {mod} to go to another tab, then tap {keys} to come back.',
   'onboarding.switcher.practiceTab': 'Open a tab to try',
-  'onboarding.switcher.tried': 'That’s it. A quick tap always takes you back to the last tab.',
+  'onboarding.switcher.tried': 'Done. A quick tap always takes you back to the last tab.',
   'onboarding.switcher.more':
     'While the list is open, each {key} goes to the next tab and {close} closes the selected one. Keys can be changed in Settings › Shortcuts.',
+  'onboarding.switcher.moreSpaces':
+    'While the list is open, each {key} goes to the next tab and {close} closes the selected one. The rows below show each Space’s tabs. Keys can be changed in Settings › Shortcuts.',
   'onboarding.switcher.unbound':
     'The Tab Switcher has no shortcut yet. In extension shortcuts, give one to “Open the Arcline Tab Switcher”.',
   'onboarding.switcher.noReaction':
@@ -125,7 +144,7 @@ export const onboardingEn = {
   'onboarding.done.edgeLabel': 'Show the sidebar',
   'onboarding.done.commandLabel': 'Command Bar',
   'onboarding.done.toggleLabel': 'Toggle the sidebar',
-  'onboarding.done.switcherLabel': 'Hold for every tab, let go to jump',
+  'onboarding.done.switcherLabel': 'Switch tabs',
   'onboarding.done.ai.title': 'CLI and Agent Skill',
   'onboarding.done.ai.body':
     'With the CLI and Agent Skill, coding agents can read Spaces, pins, and history, and add pins.',
@@ -199,8 +218,21 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
 
   // Left edge
   'onboarding.edge.title': '左端にカーソルを寄せる',
-  'onboarding.edge.subtitle': 'この画面の左端に寄せると、サイドバーが現れます。',
-  'onboarding.edge.tried': 'それです。離すと隠れます。',
+  'onboarding.edge.subtitle': 'この画面の左端にカーソルを寄せると、サイドバーが出ます。',
+  'onboarding.edge.tried': 'サイドバーが出ました。カーソルを離すと隠れます。',
+  'onboarding.edge.triedDock':
+    'サイドバーが出ました。カーソルを離すと隠れます。{keys} を押すと、出したままにできます。',
+
+  // Spaces
+  'onboarding.spaces.title': 'Space でタブを分ける',
+  'onboarding.spaces.subtitle': '仕事用と私用のように、タブとピンを Space ごとに分けられます。',
+  'onboarding.spaces.subtitleMany': 'タブとピンは Space ごとに分かれています。',
+  'onboarding.spaces.make': '左端からサイドバーを出し、右下の ＋ で Space を作る',
+  'onboarding.spaces.leave': '左端からサイドバーを出し、下の点を押して別の Space に切り替える',
+  'onboarding.spaces.back': '下の点を押すか、2 本指で左右にスワイプして {name} に戻る',
+  'onboarding.spaces.tried': 'できました。Space はいつでも同じ方法で切り替えられます。',
+  'onboarding.spaces.pins':
+    'よく使うページは、タブをサイドバーの Space 名の下へドラッグすると、ピンとして残せます。ピンも Space ごとに分かれます。',
 
   // Command Bar
   'onboarding.shortcut.title': '⌘T を Arcline に割り当てる',
@@ -215,7 +247,7 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.shortcut.pending': 'まだ ⌘T は Arcline に割り当てられていません。',
   'onboarding.shortcut.undo':
     '元に戻すときは、Brave のショートカット設定で「新しいタブ」に ⌘T を登録し直します。',
-  'onboarding.command.title': '{keys} でコマンドバー',
+  'onboarding.command.title': '{keys} でコマンドバーを開く',
   'onboarding.command.subtitle': 'タブ・履歴・Web をまとめて検索できます。',
   'onboarding.command.placeholder': '「gh react」と入力してみてください',
   'onboarding.command.try': 'コマンドバーを開く',
@@ -229,9 +261,11 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.switcher.try1': 'この画面で {mod} を押したまま {key} を押し、一覧を出す',
   'onboarding.switcher.try2': '{mod} を離して別のタブへ移り、{keys} を軽く押してここへ戻る',
   'onboarding.switcher.practiceTab': '練習用のタブを開く',
-  'onboarding.switcher.tried': 'それです。軽く押すだけで、いつでも直前のタブへ戻れます。',
+  'onboarding.switcher.tried': 'できました。軽く押すと、いつでも直前のタブに戻れます。',
   'onboarding.switcher.more':
     '一覧を出している間は、{key} を押すたびに次のタブへ進み、{close} で選んでいるタブを閉じます。キーは 設定 › ショートカット で変えられます。',
+  'onboarding.switcher.moreSpaces':
+    '一覧を出している間は、{key} を押すたびに次のタブへ進み、{close} で選んでいるタブを閉じます。下の行には、Space ごとのタブが並びます。キーは 設定 › ショートカット で変えられます。',
   'onboarding.switcher.unbound':
     'タブスイッチャーにキーが割り当てられていません。拡張機能のショートカットで「Arcline のタブスイッチャーを開く」にキーを割り当ててください。',
   'onboarding.switcher.noReaction':
@@ -257,12 +291,12 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.brave.collapse': '縦タブバーを折りたたむ',
 
   // Done
-  'onboarding.done.title': '使えます',
+  'onboarding.done.title': '準備ができました',
   'onboarding.done.edge': '左端',
   'onboarding.done.edgeLabel': 'サイドバーを表示',
   'onboarding.done.commandLabel': 'コマンドバー',
   'onboarding.done.toggleLabel': 'サイドバーの開閉',
-  'onboarding.done.switcherLabel': '押したまま全タブを見て、離して移動',
+  'onboarding.done.switcherLabel': 'タブを切り替える',
   'onboarding.done.ai.title': 'CLI と Agent Skill',
   'onboarding.done.ai.body':
     'CLI と Agent Skill を使うと、Space、ピン、履歴を読み、ピンを追加できます。',

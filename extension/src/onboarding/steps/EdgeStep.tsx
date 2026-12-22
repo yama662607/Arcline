@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../sidepanel/i18n';
 import { EdgeMock } from '../EdgeMock';
+import { getCommandKeys, isMacPlatform } from '../platform';
 import { StepLayout } from '../ui';
 import type { StepProps } from './types';
 
@@ -28,6 +29,11 @@ function useRealSidebarOpened(): boolean {
 export function EdgeStep({ headingRef }: StepProps) {
   const t = useT();
   const opened = useRealSidebarOpened();
+  // The real binding (⌃G unless changed); nothing is said about docking when there is none.
+  const [dockKeys, setDockKeys] = useState<string[]>([]);
+  useEffect(() => {
+    void getCommandKeys('toggle-sidebar').then(setDockKeys);
+  }, []);
 
   return (
     <StepLayout
@@ -42,7 +48,13 @@ export function EdgeStep({ headingRef }: StepProps) {
         {opened && (
           <p className="onb-edge-done" data-testid="onboarding-edge-tried" aria-live="polite">
             <Check size={18} strokeWidth={2.8} aria-hidden="true" />
-            <span>{t('onboarding.edge.tried')}</span>
+            <span>
+              {dockKeys.length > 0
+                ? t('onboarding.edge.triedDock', {
+                    keys: dockKeys.join(isMacPlatform() ? '' : '+'),
+                  })
+                : t('onboarding.edge.tried')}
+            </span>
           </p>
         )}
       </div>

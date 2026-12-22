@@ -227,6 +227,10 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     await onb.getByTestId('onboarding-choice-fresh').click();
     await expect(onb.getByTestId('onboarding-step-edge')).toBeVisible();
     await onb.getByTestId('onboarding-next').click();
+    // Then Spaces. This test made Spaces above, so the step asks to switch, not to make one.
+    await expect(onb.getByTestId('onboarding-step-spaces')).toBeVisible();
+    await expect(onb.getByText('Your tabs and pins are split into Spaces.')).toBeVisible();
+    await onb.getByTestId('onboarding-next').click();
     // Brave first asks to give ⌘T to Arcline, so the Command Bar step doesn't flash a new tab
     if (arcline.browserLabel.startsWith('brave')) {
       await expect(onb.getByTestId('onboarding-step-shortcut')).toBeVisible();
