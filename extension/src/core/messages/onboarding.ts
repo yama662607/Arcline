@@ -79,7 +79,9 @@ export const onboardingEn = {
   'onboarding.spaces.leave':
     'Open the sidebar from the left edge and click another dot at the bottom to switch Space.',
   'onboarding.spaces.back':
-    'Go back to {name}: click its dot at the bottom, or swipe sideways with two fingers.',
+    'Go back to {name}: click its dot at the bottom, or swipe sideways with two fingers over the sidebar.',
+  'onboarding.spaces.away':
+    'If another page comes to the front, that is fine: click the dot of {name} and you are back here.',
   'onboarding.spaces.tried': 'Done. You can switch Spaces the same way at any time.',
   'onboarding.spaces.pins':
     'To keep a page, drag its tab under the Space name in the sidebar. It stays there as a pin, in that Space.',
@@ -151,7 +153,8 @@ export const onboardingEn = {
   'onboarding.done.raycast.title': 'Raycast extension',
   'onboarding.done.raycast.body': 'Search Arcline and open new tabs from any app.',
   'onboarding.done.guide.title': 'Guide',
-  'onboarding.done.guide.body': 'Everything Arcline can do. Open it anytime from Settings.',
+  'onboarding.done.guide.body':
+    'Everything Arcline can do. This Start Guide opens again from Settings or the Command Bar.',
 } as const;
 
 export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
@@ -229,7 +232,10 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.spaces.subtitleMany': 'タブとピンは Space ごとに分かれています。',
   'onboarding.spaces.make': '左端からサイドバーを出し、右下の ＋ で Space を作る',
   'onboarding.spaces.leave': '左端からサイドバーを出し、下の点を押して別の Space に切り替える',
-  'onboarding.spaces.back': '下の点を押すか、2 本指で左右にスワイプして {name} に戻る',
+  'onboarding.spaces.back':
+    '下の点を押すか、サイドバーの上で 2 本指で左右にスワイプして {name} に戻る',
+  'onboarding.spaces.away':
+    '別のページが前に出ても大丈夫です。{name} の点を押すと、このページに戻ります。',
   'onboarding.spaces.tried': 'できました。Space はいつでも同じ方法で切り替えられます。',
   'onboarding.spaces.pins':
     'よく使うページは、タブをサイドバーの Space 名の下へドラッグすると、ピンとして残せます。ピンも Space ごとに分かれます。',
@@ -303,5 +309,6 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.done.raycast.title': 'Raycast 拡張',
   'onboarding.done.raycast.body': 'どのアプリからでも、Arcline の検索や新規タブを開けます。',
   'onboarding.done.guide.title': '使い方',
-  'onboarding.done.guide.body': 'できることの一覧です。設定画面からいつでも開けます。',
+  'onboarding.done.guide.body':
+    'できることの一覧です。このスタートガイドも、設定やコマンドバーからもう一度開けます。',
 };

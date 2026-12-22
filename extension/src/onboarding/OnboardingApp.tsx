@@ -2,7 +2,14 @@ import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LanguagePreference } from '../core/types';
 import { useI18n } from '../sidepanel/i18n';
-import { detectBrave, finishOnboarding } from './platform';
+import {
+  detectBrave,
+  finishOnboarding,
+  ONBOARDING_PROGRESS_KEY,
+  ONBOARDING_SPACES_KEY,
+  readProgress,
+  saveProgress,
+} from './platform';
 import { BraveStep } from './steps/BraveStep';
 import { CommandStep } from './steps/CommandStep';
 import { DoneStep } from './steps/DoneStep';
@@ -16,6 +23,50 @@ import { Segmented } from './ui';
 import { type StepId, useAppearance } from './useAppearance';
 import './onboarding.css';
 
+/** Only the steps this user needs: import only for Arc users, Brave tidy-up only on Brave. */
+function stepsFor(usedArc: boolean, isBrave: boolean): StepId[] {
+  const list: StepId[] = ['welcome'];
+  if (usedArc) list.push('import');
+  list.push('edge');
+  // Right after the sidebar first shows: what the Space name and the dots at its bottom are for.
+  list.push('spaces');
+  // Brave: bind ⌘T to Arcline before trying it, otherwise ⌘T flashes a new tab first.
+  if (isBrave) list.push('shortcut');
+  list.push('command');
+  // Right after the Command Bar: the other everyday key, tried on this page.
+  list.push('switcher');
+  if (isBrave) list.push('brave');
+  list.push('done');
+  return list;
+}
+
+/**
+ * How far the step content must move right so the real sidebar (the overlay on this page) does
+ * not cover it: on a narrow window an open sidebar would hide the instructions the user is
+ * following. 0 while the sidebar is hidden or there is room.
+ */
+function useSidebarInset(mainRef: React.RefObject<HTMLElement | null>): number {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const panel = document
+        .getElementById('arcline-overlay-host')
+        ?.shadowRoot?.querySelector('[data-arcline-panel]');
+      const right = panel?.getBoundingClientRect().right ?? 0;
+      const main = mainRef.current;
+      if (!main || right <= 0) {
+        setInset(0);
+        return;
+      }
+      // The main column's left edge without any inset: its padding is the inset itself.
+      const left = main.getBoundingClientRect().left;
+      setInset(Math.max(0, Math.round(right + 16 - left)));
+    }, 200);
+    return () => window.clearInterval(timer);
+  }, [mainRef]);
+  return inset;
+}
+
 export function OnboardingApp() {
   const { t, preference, setPreference } = useI18n();
   /** null until the user answers "Have you been using Arc?". */
@@ -28,23 +79,17 @@ export function OnboardingApp() {
   const headingRef = useRef<HTMLHeadingElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const firstRender = useRef(true);
+  const mainRef = useRef<HTMLElement>(null);
+  const sidebarInset = useSidebarInset(mainRef);
+  // Nothing is saved until Brave detection and the saved position are both known.
+  const [restored, setRestored] = useState(false);
+  const [braveKnown, setBraveKnown] = useState(false);
+  /** The user moved before the saved position was read: their choice wins over the restore. */
+  const movedRef = useRef(false);
+  /** Another guide tab finished: this one must not write its position back. */
+  const [savingStopped, setSavingStopped] = useState(false);
 
-  // Only the steps this user needs: import only for Arc users, Brave tidy-up only on Brave.
-  const steps = useMemo<StepId[]>(() => {
-    const list: StepId[] = ['welcome'];
-    if (usedArc) list.push('import');
-    list.push('edge');
-    // Right after the sidebar first shows: what the Space name and the dots at its bottom are for.
-    list.push('spaces');
-    // Brave: bind ⌘T to Arcline before trying it, otherwise ⌘T flashes a new tab first.
-    if (isBrave) list.push('shortcut');
-    list.push('command');
-    // Right after the Command Bar: the other everyday key, tried on this page.
-    list.push('switcher');
-    if (isBrave) list.push('brave');
-    list.push('done');
-    return list;
-  }, [usedArc, isBrave]);
+  const steps = useMemo(() => stepsFor(usedArc === true, isBrave), [usedArc, isBrave]);
   const lastIndex = steps.length - 1;
   const stepId = steps[Math.min(index, lastIndex)] ?? 'welcome';
   useAppearance(stepId);
@@ -52,11 +97,50 @@ export function OnboardingApp() {
   useEffect(() => {
     let active = true;
     void detectBrave().then((brave) => {
-      if (active) setIsBrave(brave);
+      if (!active) return;
+      setIsBrave(brave);
+      setBraveKnown(true);
     });
     return () => {
       active = false;
     };
+  }, []);
+
+  // Carry on where the guide was left (a reload, a closed tab, a browser restart), by step id: the
+  // list differs between users, and a step that no longer exists falls back to the start.
+  useEffect(() => {
+    if (!braveKnown || restored) return;
+    let active = true;
+    void readProgress().then((saved) => {
+      if (!active) return;
+      if (saved && saved.step !== 'welcome' && !movedRef.current) {
+        const list = stepsFor(saved.usedArc === true, isBrave);
+        const at = list.indexOf(saved.step as StepId);
+        if (at > 0) {
+          setUsedArc(saved.usedArc);
+          setIndex(at);
+        }
+      }
+      setRestored(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, [braveKnown, restored, isBrave]);
+
+  useEffect(() => {
+    if (restored && !savingStopped) saveProgress({ step: stepId, usedArc });
+  }, [restored, savingStopped, stepId, usedArc]);
+
+  // Finishing (here or in another guide tab) removes the saved position; from then on this tab
+  // keeps quiet, or the next guide would resume a finished one.
+  useEffect(() => {
+    const onChanged = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
+      const change = changes[ONBOARDING_PROGRESS_KEY];
+      if (area === 'local' && change && change.newValue === undefined) setSavingStopped(true);
+    };
+    chrome.storage.onChanged.addListener(onChanged);
+    return () => chrome.storage.onChanged.removeListener(onChanged);
   }, []);
 
   const goTo = useCallback(
@@ -69,6 +153,9 @@ export function OnboardingApp() {
   );
 
   const choose = (arc: boolean) => {
+    movedRef.current = true;
+    // A guide started from Welcome starts its Spaces practice afresh too.
+    chrome.storage.session.remove(ONBOARDING_SPACES_KEY).catch(() => undefined);
     setUsedArc(arc);
     setDirection('forward');
     setIndex(1);
@@ -134,6 +221,8 @@ export function OnboardingApp() {
 
         <main
           key={stepId}
+          ref={mainRef}
+          style={sidebarInset > 0 ? { paddingLeft: sidebarInset } : undefined}
           className={`onb-main ${direction === 'forward' ? 'onb-enter-forward' : 'onb-enter-backward'}`}
           data-testid={`onboarding-step-${stepId}`}
         >

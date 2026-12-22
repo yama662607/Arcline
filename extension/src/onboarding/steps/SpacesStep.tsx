@@ -4,8 +4,33 @@ import { STORAGE_KEYS, storage } from '../../background/storage';
 import { debugWarn } from '../../core/debug-log';
 import { spaceFolders } from '../../core/snapshot';
 import { useT } from '../../sidepanel/i18n';
+import { ONBOARDING_SPACES_KEY } from '../platform';
 import { StepLayout } from '../ui';
 import type { StepProps } from './types';
+
+/** What was done, kept for this window across Back/Next and reloads (session storage). */
+interface SavedPractice {
+  windowId: number;
+  count: number;
+  active: string;
+  left: boolean;
+  made: boolean;
+}
+
+/** The saved practice for this window, unless the Space it started in has gone since. */
+async function readSaved(windowId: number, view: SpacesView): Promise<SavedPractice | null> {
+  const res = await chrome.storage.session.get(ONBOARDING_SPACES_KEY);
+  const saved = res[ONBOARDING_SPACES_KEY] as Partial<SavedPractice> | undefined;
+  if (
+    saved?.windowId !== windowId ||
+    typeof saved.count !== 'number' ||
+    typeof saved.active !== 'string' ||
+    !view.spaces.some((s) => s.id === saved.active)
+  ) {
+    return null;
+  }
+  return { ...(saved as SavedPractice), left: saved.left === true, made: saved.made === true };
+}
 
 interface SpacesView {
   spaces: { id: string; title: string }[];
@@ -42,6 +67,17 @@ function useSpacesPractice() {
   const [left, setLeft] = useState(false);
   // Sticky: deleting the new Space again does not undo having made one.
   const [made, setMade] = useState(false);
+  const [ownWindow, setOwnWindow] = useState<number | null>(null);
+
+  // Remember the practice for this window, so Back/Next or a reload does not start it over.
+  useEffect(() => {
+    const first = start.current;
+    if (ownWindow === null || !first || view === null) return;
+    const saved: SavedPractice = { windowId: ownWindow, ...first, left, made };
+    chrome.storage.session
+      .set({ [ONBOARDING_SPACES_KEY]: saved })
+      .catch(debugWarn('onboarding: save spaces practice'));
+  }, [ownWindow, view, left, made]);
 
   useEffect(() => {
     let windowId: number | undefined;
@@ -64,8 +100,18 @@ function useSpacesPractice() {
     };
     chrome.tabs
       .getCurrent()
-      .then((tab) => {
+      .then(async (tab) => {
         windowId = tab?.windowId;
+        if (windowId === undefined) return;
+        const now = await readSpaces(windowId).catch(() => null);
+        const saved = now ? await readSaved(windowId, now).catch(() => null) : null;
+        if (!alive) return;
+        if (saved) {
+          start.current = { count: saved.count, active: saved.active };
+          setLeft(saved.left);
+          setMade(saved.made);
+        }
+        setOwnWindow(windowId);
         refresh();
       })
       .catch(debugWarn('onboarding: own tab'));
@@ -147,7 +193,18 @@ export function SpacesStep({ headingRef }: StepProps) {
             <span>{t('onboarding.spaces.tried')}</span>
           </p>
         ) : (
-          <p className="onb-hint onb-hint-narrow">{t('onboarding.spaces.pins')}</p>
+          p.ready && (
+            <p className="onb-hint onb-hint-narrow" data-testid="onboarding-spaces-hint">
+              {/* Switching to a Space with no tabs shows that Space's page in front of this one. */}
+              {!p.makeOne && (
+                <>
+                  {t('onboarding.spaces.away', { name: p.home })}
+                  <br />
+                </>
+              )}
+              {t('onboarding.spaces.pins')}
+            </p>
+          )
         )}
       </div>
     </StepLayout>

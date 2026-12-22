@@ -1,0 +1,109 @@
+import type { Page } from '@playwright/test';
+import { expect, test } from './fixtures';
+
+// The Start Guide as a whole: people reload it, leave and come back, finish it with nothing else
+// open, and open the real sidebar over it on a narrow window.
+
+const open = async (page: Page, extensionId: string) => {
+  await page.goto(`chrome-extension://${extensionId}/onboarding.html`);
+  await expect(page.getByTestId('onboarding-root')).toBeVisible();
+};
+
+const toStep = async (onb: Page, id: string) => {
+  await expect(onb.getByTestId('onboarding-step-welcome')).toBeVisible();
+  await onb.getByTestId('onboarding-language-toggle').locator('[data-value="en"]').click();
+  await onb.getByTestId('onboarding-choice-fresh').click();
+  while (!(await onb.getByTestId(`onboarding-step-${id}`).isVisible())) {
+    await onb.getByTestId('onboarding-next').click();
+  }
+};
+
+test.describe('Start Guide flow', () => {
+  test('a reload carries on at the same step, with the Spaces practice kept', async ({
+    arcline,
+  }) => {
+    const onb = await arcline.context.newPage();
+    await open(onb, arcline.extensionId);
+    await toStep(onb, 'spaces');
+    const windowId = await onb.evaluate(async () => (await chrome.tabs.getCurrent())?.windowId);
+    await onb.evaluate(
+      (w) =>
+        chrome.runtime.sendMessage({
+          arclineCommand: { type: 'createSpace', windowId: w, name: 'Work' },
+        }),
+      windowId,
+    );
+    const rows = onb.getByTestId('onboarding-spaces-practice').locator('li');
+    await expect(rows.nth(0)).toHaveAttribute('data-done', 'true');
+
+    // Back and Next: the practice is not asked again from the start.
+    await onb.getByTestId('onboarding-back').click();
+    await onb.getByTestId('onboarding-next').click();
+    await expect(rows.nth(0)).toHaveAttribute('data-done', 'true');
+    await expect(rows.nth(0)).toContainText('to make a Space');
+    await expect(rows.nth(1)).toContainText('Go back to Main');
+
+    // A reload lands on the same step, practice and all.
+    await onb.reload();
+    await expect(onb.getByTestId('onboarding-step-spaces')).toBeVisible();
+    await expect(rows.nth(0)).toHaveAttribute('data-done', 'true');
+    await expect(rows.nth(1)).not.toHaveAttribute('data-done');
+  });
+
+  test('finishing with no other tab keeps the window, and the next guide starts over', async ({
+    arcline,
+  }) => {
+    const onb = await arcline.context.newPage();
+    await open(onb, arcline.extensionId);
+    const windowId = await onb.evaluate(async () => (await chrome.tabs.getCurrent())?.windowId);
+    for (const p of arcline.context.pages()) if (p !== onb) await p.close();
+    await toStep(onb, 'done');
+    await onb.getByTestId('onboarding-next').click();
+    // The guide tab goes, its window stays with a fresh tab in it.
+    await expect
+      .poll(() =>
+        arcline.worker.evaluate(async (w) => {
+          const tabs = await chrome.tabs.query({ windowId: w as number });
+          return tabs.map((t) => t.pendingUrl ?? t.url ?? '');
+        }, windowId),
+      )
+      .toEqual([expect.not.stringContaining('onboarding.html')]);
+
+    const again = await arcline.context.newPage();
+    await open(again, arcline.extensionId);
+    await expect(again.getByTestId('onboarding-step-welcome')).toBeVisible();
+  });
+
+  test('the open sidebar does not cover the instructions on a narrow window', async ({
+    arcline,
+  }) => {
+    const onb = await arcline.context.newPage();
+    await onb.setViewportSize({ width: 900, height: 760 });
+    await open(onb, arcline.extensionId);
+    await toStep(onb, 'spaces');
+    const rows = onb.getByTestId('onboarding-spaces-practice');
+    await onb.mouse.move(450, 400);
+    await onb.mouse.move(1, 400, { steps: 8 });
+    const panelRight = () =>
+      onb.evaluate(
+        () =>
+          document
+            .getElementById('arcline-overlay-host')
+            ?.shadowRoot?.querySelector('[data-arcline-panel]')
+            ?.getBoundingClientRect().right ?? 0,
+      );
+    await expect.poll(panelRight).toBeGreaterThan(100);
+    const padding = () =>
+      onb.getByTestId('onboarding-step-spaces').evaluate((m) => getComputedStyle(m).paddingLeft);
+    // At this width the centred column would sit under the sidebar: it is padded aside.
+    await expect.poll(padding).not.toBe('0px');
+    // The steps' text moves clear of the sidebar while it is open ...
+    await expect
+      .poll(async () => ((await rows.boundingBox())?.x ?? 0) - (await panelRight()))
+      .toBeGreaterThanOrEqual(0);
+    // ... and back once it hides.
+    await onb.mouse.move(800, 400, { steps: 5 });
+    await expect.poll(panelRight).toBeLessThanOrEqual(0);
+    await expect.poll(padding).toBe('0px');
+  });
+});
