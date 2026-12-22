@@ -95,7 +95,7 @@ export const onboardingEn = {
   'onboarding.switcher.practiceTab': 'Open a tab to try',
   'onboarding.switcher.tried': 'That’s it. A quick tap always takes you back to the last tab.',
   'onboarding.switcher.more':
-    'In the list, arrow keys move between cards and to the rows below, one per Space. Keys can be changed in Settings › Shortcuts.',
+    'While the list is open, each {key} goes to the next tab and {close} closes the selected one. Keys can be changed in Settings › Shortcuts.',
   'onboarding.switcher.unbound':
     'The Tab Switcher has no shortcut yet. In extension shortcuts, give one to “Open the Arcline Tab Switcher”.',
   'onboarding.switcher.noReaction':
@@ -231,7 +231,7 @@ export const onboardingJa: Record<keyof typeof onboardingEn, string> = {
   'onboarding.switcher.practiceTab': '練習用のタブを開く',
   'onboarding.switcher.tried': 'それです。軽く押すだけで、いつでも直前のタブへ戻れます。',
   'onboarding.switcher.more':
-    '一覧の中は矢印キーで移動できます。下の行はスペースごとのタブです。キーは 設定 › ショートカット で変えられます。',
+    '一覧を出している間は、{key} を押すたびに次のタブへ進み、{close} で選んでいるタブを閉じます。キーは 設定 › ショートカット で変えられます。',
   'onboarding.switcher.unbound':
     'タブスイッチャーにキーが割り当てられていません。拡張機能のショートカットで「Arcline のタブスイッチャーを開く」にキーを割り当ててください。',
   'onboarding.switcher.noReaction':

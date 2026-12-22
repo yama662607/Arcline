@@ -177,6 +177,10 @@ test.describe('Start Guide: Tab Switcher step', () => {
     onb.on('pageerror', (e) => errors.push(e.message));
     await onb.goto(`chrome-extension://${arcline.extensionId}/onboarding.html`);
     await toSwitcherStep(onb);
+    // The note names the bound key and says nothing about Spaces: a fresh install has only Main.
+    const note = onb.getByTestId('onboarding-switcher-more');
+    await expect(note).toContainText(/each Q goes to the next tab and (⌫|Backspace) closes/);
+    await expect(note).not.toContainText('Space');
     const activeUrl = () =>
       arcline.worker.evaluate(async () => {
         const [t] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });

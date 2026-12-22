@@ -201,7 +201,10 @@ export function SwitcherStep({ headingRef, isBrave }: StepProps & { isBrave: boo
                 <span>{t('onboarding.switcher.tried')}</span>
               </p>
             ) : (
-              <p className="onb-hint onb-hint-narrow">{t('onboarding.switcher.more')}</p>
+              <p className="onb-hint onb-hint-narrow" data-testid="onboarding-switcher-more">
+                {/* No Spaces here: a fresh install has only Main, and the rows name themselves. */}
+                {t('onboarding.switcher.more', { key, close: mac ? '⌫' : 'Backspace' })}
+              </p>
             )}
 
             {waitedLong && !opened && (
