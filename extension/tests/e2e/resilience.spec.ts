@@ -100,12 +100,18 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
     await expect
       .poll(() =>
         arcline.worker
-          .evaluate(() => typeof (globalThis as { arclineTabSwitcherCommand?: unknown }).arclineTabSwitcherCommand)
+          .evaluate(
+            () =>
+              typeof (globalThis as { arclineTabSwitcherCommand?: unknown })
+                .arclineTabSwitcherCommand,
+          )
           .catch(() => 'not running'),
       )
       .toBe('function');
     // A worker that never stopped would still have the in-memory MRU and pass for the wrong reason.
-    expect(await arcline.worker.evaluate(() => (globalThis as Marked).arclineTestBeforeStop)).toBeUndefined();
+    expect(
+      await arcline.worker.evaluate(() => (globalThis as Marked).arclineTestBeforeStop),
+    ).toBeUndefined();
 
     await beta.keyboard.down('Control');
     await arcline.pressSwitcherHotkey();
@@ -144,7 +150,9 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
       // Session 1: Create Space
       const s1 = await launchExtensionContext(profileDir);
       try {
-        const winId = await s1.worker.evaluate(async () => (await chrome.windows.getLastFocused()).id ?? 1);
+        const winId = await s1.worker.evaluate(
+          async () => (await chrome.windows.getLastFocused()).id ?? 1,
+        );
         const tab = await s1.context.newPage();
         await tab.goto(`${server.url}/page/persist`);
         const panel = await s1.context.newPage();
@@ -155,7 +163,15 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
         await panel.getByLabel('Space 名').fill('Restarted');
         await panel.getByRole('button', { name: '作成', exact: true }).click();
         await expect(panel.getByRole('button', { name: 'Space: Restarted' })).toBeVisible();
-        await panel.waitForTimeout(200);
+        // The UI can update optimistically; check the actual bookmark before restarting.
+        await expect
+          .poll(() =>
+            s1.worker.evaluate(async () => {
+              const matches = await chrome.bookmarks.search({ title: 'Restarted' });
+              return matches.filter((n) => !n.url).length;
+            }),
+          )
+          .toBe(1);
       } finally {
         await s1.context.close();
       }
@@ -208,6 +224,7 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
     await tabA.mouse.move(2, 300);
     const frameA = tabA.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
     await expect(frameA.locator('[data-arcline-ready="true"]')).toBeVisible();
+    // Retain the original transition settling interval: visibility alone does not establish click readiness.
     await tabA.waitForTimeout(240);
     const versionRow = frameA.locator('button[title*="version" i]').first();
     await expect(versionRow).toBeVisible({ timeout: 5000 });

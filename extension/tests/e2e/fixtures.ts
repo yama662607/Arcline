@@ -42,6 +42,7 @@ export function resolveBrowserChoice(): LaunchChoice {
 export async function launchExtensionContext(
   userDataDir: string,
   extraArgs: string[] = [],
+  ownContext?: (context: BrowserContext) => void,
 ): Promise<{ context: BrowserContext; worker: Worker; extensionId: string; browserLabel: string }> {
   if (!existsSync(join(DIST_DIR, 'manifest.json'))) {
     throw new Error(`Extension dist not built at ${DIST_DIR}. Run 'just build' first.`);
@@ -72,31 +73,44 @@ export async function launchExtensionContext(
     args,
   });
 
-  let [worker] = context.serviceWorkers();
-  if (!worker) {
-    worker = await context.waitForEvent('serviceworker', { timeout: 15_000 });
-  }
-  const extensionId = new URL(worker.url()).host;
-
-  // E2E selectors target the Japanese UI copy; pin the language so results do not depend on
-  // the host browser locale ('auto' would resolve to English on en-US machines).
-  // Also suppress or close first-install onboarding tab so it never steals focus mid-test.
-  await worker.evaluate(async () => {
-    const cur = (await chrome.storage.local.get('arcline:settings'))['arcline:settings'] ?? {};
-    await chrome.storage.local.set({
-      'arcline:settings': { ...cur, language: 'ja' },
-      'arcline:onboardingSeen': true,
-    });
-    const tabs = await chrome.tabs.query({});
-    const onbIds = tabs
-      .filter((t) => t.id !== undefined && t.url?.includes('/onboarding.html'))
-      .map((t) => t.id as number);
-    if (onbIds.length > 0) {
-      await chrome.tabs.remove(onbIds).catch(() => undefined);
+  // Transfer ownership before worker discovery or any other fallible setup.
+  ownContext?.(context);
+  try {
+    let [worker] = context.serviceWorkers();
+    if (!worker) {
+      worker = await context.waitForEvent('serviceworker', { timeout: 15_000 });
     }
-  });
+    const extensionId = new URL(worker.url()).host;
 
-  return { context, worker, extensionId, browserLabel: choice.browserLabel };
+    // E2E selectors target the Japanese UI copy; pin the language so results do not depend on
+    // the host browser locale ('auto' would resolve to English on en-US machines).
+    // Also suppress or close first-install onboarding tab so it never steals focus mid-test.
+    await worker.evaluate(async () => {
+      const cur = (await chrome.storage.local.get('arcline:settings'))['arcline:settings'] ?? {};
+      await chrome.storage.local.set({
+        'arcline:settings': { ...cur, language: 'ja' },
+        'arcline:onboardingSeen': true,
+      });
+      const tabs = await chrome.tabs.query({});
+      const onbIds = tabs
+        .filter((t) => t.id !== undefined && t.url?.includes('/onboarding.html'))
+        .map((t) => t.id as number);
+      if (onbIds.length > 0) {
+        await chrome.tabs.remove(onbIds).catch(() => undefined);
+      }
+    });
+
+    return { context, worker, extensionId, browserLabel: choice.browserLabel };
+  } catch (error) {
+    if (!ownContext) {
+      try {
+        await context.close();
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], 'extension setup and context close failed');
+      }
+    }
+    throw error;
+  }
 }
 
 export interface TestServerHandle {
@@ -205,14 +219,24 @@ export async function startTestServer(): Promise<TestServerHandle> {
       </html>`);
   });
 
-  await new Promise<void>((resolveReady) => server.listen(0, '127.0.0.1', () => resolveReady()));
+  await new Promise<void>((resolveReady, reject) => {
+    server.once('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      server.removeListener('error', reject);
+      resolveReady();
+    });
+  });
   const addr = server.address();
   if (!addr || typeof addr === 'string') {
+    await new Promise<void>((res, reject) =>
+      server.close((error) => (error ? reject(error) : res())),
+    );
     throw new Error('Failed to bind local test server');
   }
   return {
     url: `http://127.0.0.1:${addr.port}`,
-    close: () => new Promise<void>((res) => server.close(() => res())),
+    close: () =>
+      new Promise<void>((res, reject) => server.close((error) => (error ? reject(error) : res()))),
   };
 }
 
@@ -237,95 +261,145 @@ export interface ArclineFixture {
   getSettings: () => Promise<Record<string, unknown>>;
 }
 
+/** A browser and server belong to one test. Scope setup as well as the test body. */
+export async function withTestResources<T>(
+  body: (
+    resources: Awaited<ReturnType<typeof launchExtensionContext>> & {
+      server: TestServerHandle;
+      userDataDir: string;
+    },
+  ) => Promise<T>,
+): Promise<T> {
+  const userDataDir = mkdtempSync(join(tmpdir(), 'arcline-e2e-'));
+  let server: TestServerHandle | undefined;
+  let context: BrowserContext | undefined;
+  let bodyFailed = false;
+  let bodyError: unknown;
+  try {
+    server = await startTestServer();
+    const launched = await launchExtensionContext(userDataDir, [], (owned) => {
+      context = owned;
+    });
+    return await body({ ...launched, server, userDataDir });
+  } catch (error) {
+    bodyFailed = true;
+    bodyError = error;
+    throw error;
+  } finally {
+    const cleanupErrors: unknown[] = [];
+    try {
+      await context?.close();
+      // If close fails, retain the profile rather than removing files from a live browser.
+      rmSync(userDataDir, { recursive: true, force: true });
+    } catch (error) {
+      cleanupErrors.push(error);
+    }
+    try {
+      await server?.close();
+    } catch (error) {
+      cleanupErrors.push(error);
+    }
+    if (cleanupErrors.length) {
+      throw new AggregateError(
+        bodyFailed ? [bodyError, ...cleanupErrors] : cleanupErrors,
+        `Arcline test cleanup failed (profile: ${userDataDir})`,
+      );
+    }
+  }
+}
+
 export const test = base.extend<{ arcline: ArclineFixture }>({
   arcline: async ({}, use) => {
-    const server = await startTestServer();
-    const userDataDir = mkdtempSync(join(tmpdir(), 'arcline-e2e-'));
-    const { context, worker, extensionId, browserLabel } = await launchExtensionContext(userDataDir);
-
-    const windowId = await worker.evaluate(async () => {
-      const win = await chrome.windows.getLastFocused();
-      return win.id ?? 1;
-    });
-
-    // Ensure the Arcline root + Favorites folder exist before any test seeds bookmarks into them.
-    // On a cold CI start onInstalled's bootstrap can still be running when the test body begins,
-    // and seeding code that silently skipped a missing root caused flaky failures.
-    const readRoot = () =>
-      worker.evaluate(async () => {
-        const res = await chrome.storage.local.get('arcline:root');
-        const root = res['arcline:root'] as { rootId?: string; favoritesId?: string } | undefined;
-        return root?.rootId && root.favoritesId
-          ? { rootId: root.rootId, favoritesId: root.favoritesId }
-          : null;
-      });
-    await expect.poll(readRoot, { timeout: 15_000 }).not.toBeNull();
-    const rootIds = (await readRoot()) as { rootId: string; favoritesId: string };
-
-    const fixture: ArclineFixture = {
-      context,
-      worker,
-      extensionId,
-      windowId,
-      rootId: rootIds.rootId,
-      favoritesId: rootIds.favoritesId,
-      browserLabel,
-      serverUrl: server.url,
-      userDataDir,
-      openPanel: async (viewport = { width: 300, height: 760 }) => {
-        const panel = await context.newPage();
-        await panel.setViewportSize(viewport);
-        await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?windowId=${windowId}`);
-        await panel.locator('[data-arcline-ready="true"]').waitFor({ state: 'visible' });
-        return panel;
-      },
-      setSettings: async (patch) => {
-        await worker.evaluate(async (p) => {
-          const cur = (await chrome.storage.local.get('arcline:settings'))['arcline:settings'] ?? {};
-          await chrome.storage.local.set({ 'arcline:settings': { ...cur, ...p } });
-        }, patch);
-      },
-      pressSwitcherHotkey: async (direction = 1) => {
-        // The content script arrives at document_idle, after DOMContentLoaded. A press before
-        // that opens the switcher in its own window, not in the page the tests look at.
-        await expect
-          .poll(
-            () =>
-              worker.evaluate(async () => {
-                const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-                if (tab?.id === undefined || !/^https?:/.test(tab.url ?? '')) return true;
-                return chrome.tabs
-                  .sendMessage(tab.id, { arclinePreviewClear: true }, { frameId: 0 })
-                  .then(
-                    () => true,
-                    () => false,
-                  );
-              }),
-            { message: 'content script of the page under the hotkey' },
-          )
-          .toBe(true);
-        await worker.evaluate((d) => {
-          const press = (globalThis as { arclineTabSwitcherCommand?: (d: 1 | -1) => void })
-            .arclineTabSwitcherCommand;
-          if (!press) throw new Error('arclineTabSwitcherCommand missing from the Service Worker');
-          press(d);
-        }, direction);
-      },
-      getSettings: async () => {
-        return worker.evaluate(async () => {
-          const res = await chrome.storage.local.get('arcline:settings');
-          return (res['arcline:settings'] as Record<string, unknown>) ?? {};
+    await withTestResources(
+      async ({ context, worker, extensionId, browserLabel, server, userDataDir }) => {
+        const windowId = await worker.evaluate(async () => {
+          const win = await chrome.windows.getLastFocused();
+          return win.id ?? 1;
         });
-      },
-    };
 
-    try {
-      await use(fixture);
-    } finally {
-      await context.close().catch(() => undefined);
-      await server.close().catch(() => undefined);
-      rmSync(userDataDir, { recursive: true, force: true });
-    }
+        // Ensure the Arcline root + Favorites folder exist before any test seeds bookmarks into them.
+        // On a cold CI start onInstalled's bootstrap can still be running when the test body begins,
+        // and seeding code that silently skipped a missing root caused flaky failures.
+        const readRoot = () =>
+          worker.evaluate(async () => {
+            const res = await chrome.storage.local.get('arcline:root');
+            const root = res['arcline:root'] as
+              | { rootId?: string; favoritesId?: string }
+              | undefined;
+            return root?.rootId && root.favoritesId
+              ? { rootId: root.rootId, favoritesId: root.favoritesId }
+              : null;
+          });
+        await expect.poll(readRoot, { timeout: 15_000 }).not.toBeNull();
+        const rootIds = (await readRoot()) as { rootId: string; favoritesId: string };
+
+        const fixture: ArclineFixture = {
+          context,
+          worker,
+          extensionId,
+          windowId,
+          rootId: rootIds.rootId,
+          favoritesId: rootIds.favoritesId,
+          browserLabel,
+          serverUrl: server.url,
+          userDataDir,
+          openPanel: async (viewport = { width: 300, height: 760 }) => {
+            const panel = await context.newPage();
+            await panel.setViewportSize(viewport);
+            await panel.goto(
+              `chrome-extension://${extensionId}/sidepanel.html?windowId=${windowId}`,
+            );
+            await panel.locator('[data-arcline-ready="true"]').waitFor({ state: 'visible' });
+            return panel;
+          },
+          setSettings: async (patch) => {
+            await worker.evaluate(async (p) => {
+              const cur =
+                (await chrome.storage.local.get('arcline:settings'))['arcline:settings'] ?? {};
+              await chrome.storage.local.set({ 'arcline:settings': { ...cur, ...p } });
+            }, patch);
+          },
+          pressSwitcherHotkey: async (direction = 1) => {
+            // The content script arrives at document_idle, after DOMContentLoaded. A press before
+            // that opens the switcher in its own window, not in the page the tests look at.
+            await expect
+              .poll(
+                () =>
+                  worker.evaluate(async () => {
+                    const [tab] = await chrome.tabs.query({
+                      active: true,
+                      lastFocusedWindow: true,
+                    });
+                    if (tab?.id === undefined || !/^https?:/.test(tab.url ?? '')) return true;
+                    return chrome.tabs
+                      .sendMessage(tab.id, { arclinePreviewClear: true }, { frameId: 0 })
+                      .then(
+                        () => true,
+                        () => false,
+                      );
+                  }),
+                { message: 'content script of the page under the hotkey' },
+              )
+              .toBe(true);
+            await worker.evaluate((d) => {
+              const press = (globalThis as { arclineTabSwitcherCommand?: (d: 1 | -1) => void })
+                .arclineTabSwitcherCommand;
+              if (!press)
+                throw new Error('arclineTabSwitcherCommand missing from the Service Worker');
+              press(d);
+            }, direction);
+          },
+          getSettings: async () => {
+            return worker.evaluate(async () => {
+              const res = await chrome.storage.local.get('arcline:settings');
+              return (res['arcline:settings'] as Record<string, unknown>) ?? {};
+            });
+          },
+        };
+
+        await use(fixture);
+      },
+    );
   },
 });
 

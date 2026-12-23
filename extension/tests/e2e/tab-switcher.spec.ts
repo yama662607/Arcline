@@ -529,7 +529,10 @@ test('cards show a picture of each page seen, kept only in session memory', asyn
       y: el.scrollHeight - el.clientHeight,
     })),
   ).toEqual({ x: 0, y: 0 });
-  await gamma.waitForTimeout(300);
+  // The screenshot is evidence of actual loaded page pictures, not a guessed delay.
+  await Promise.all(
+    [ids.alpha, ids.gamma].map((id) => shot(id).evaluate((img: HTMLImageElement) => img.decode())),
+  );
   await gamma.screenshot({ path: join(VISUAL_DIR, 'tab-switcher-previews.png') });
   await gamma.keyboard.press('Escape');
   await gamma.keyboard.up('Control');

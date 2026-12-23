@@ -16,6 +16,31 @@ Run checks through `scripts/verify.sh`. CI (`.github/workflows/ci.yml`) runs the
 
 Order: `quick` after every edit; the layer that covers the changed feature before reporting; `all` before a release.
 
+## Low-cost extension E2E workflow
+
+- In an isolated checkout, install with `pnpm install --offline --frozen-lockfile` if the
+  locked packages are already cached. Build once with `just build`; after test-only edits
+  reuse that checkout's unchanged `extension/dist`. Never reuse a mutable personal profile.
+- Fast headless Chromium regression (same bundled browser that CI uses):
+  `ARCLINE_BROWSER=chromium just e2e onboarding-flow page-keys tab-switcher --workers=1 --retries=0`.
+  For a test-only iteration after the build, use the same arguments with
+  `pnpm --dir extension exec playwright test`. For fixture changes also run
+  `fixture-lifecycle resilience`; run the wider suite once before integration. Capture JSON
+  with `PLAYWRIGHT_JSON_OUTPUT_FILE=/unique/run/report.json` and `--reporter=list,json`.
+  Choose a distinct checkout or output directory for concurrent runs. Do not run OS-key
+  tests as part of routine automated headless verification.
+- One test owns a fresh persistent Chromium context, random loopback port and temporary
+  profile. `withTestResources` covers initialization as well as body/teardown; on a failed
+  browser close it retains the profile and still attempts server shutdown. Both original
+  and cleanup errors are reported. Do not blindly delete leftover profiles or kill other
+  browsers. `fixture-lifecycle` causes real setup and close failures and checks disposal.
+- Keep waits that intentionally exercise hover delays, dwell, inactivity, security
+  (synthetic key must not act), preview suppression, or timing/jitter. Replace positive
+  readiness waits with assertions on the actual state. A failed fast trial is evidence:
+  native side-panel fallback needs the prior settling interval until a better click
+  readiness signal is validated. Do not shorten negative observation windows simply
+  because an initial snapshot is already negative.
+
 ## What covers each feature
 
 Update this table when a feature or a check changes. "Manual" rows are gaps: close them with a check when the feature is next touched.

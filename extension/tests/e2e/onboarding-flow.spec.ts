@@ -13,9 +13,12 @@ const toStep = async (onb: Page, id: string) => {
   await expect(onb.getByTestId('onboarding-step-welcome')).toBeVisible();
   await onb.getByTestId('onboarding-language-toggle').locator('[data-value="en"]').click();
   await onb.getByTestId('onboarding-choice-fresh').click();
-  while (!(await onb.getByTestId(`onboarding-step-${id}`).isVisible())) {
+  const target = onb.getByTestId(`onboarding-step-${id}`);
+  // The guide is finite. Fail at the missing target rather than cycling until test timeout.
+  for (let step = 0; step < 12 && !(await target.isVisible()); step++) {
     await onb.getByTestId('onboarding-next').click();
   }
+  await expect(target).toBeVisible();
 };
 
 test.describe('Start Guide flow', () => {
@@ -113,7 +116,8 @@ test.describe('Start Guide flow', () => {
     await open(onb, arcline.extensionId);
     await toStep(onb, 'spaces');
     const main = onb.getByTestId('onboarding-step-spaces');
-    const paddingPx = () => main.evaluate((m) => Number.parseFloat(getComputedStyle(m).paddingLeft));
+    const paddingPx = () =>
+      main.evaluate((m) => Number.parseFloat(getComputedStyle(m).paddingLeft));
 
     await onb.mouse.move(640, 400);
     await onb.mouse.move(1, 400, { steps: 8 });
@@ -122,16 +126,35 @@ test.describe('Start Guide flow', () => {
     await expect(plus).toBeVisible();
     // Into the sidebar itself: left on the very edge, it hides again.
     await onb.mouse.move(150, 400, { steps: 4 });
-    await onb.waitForTimeout(500);
+    // Wait for the real inset to be applied and its CSS transition to finish.
+    await expect
+      .poll(() =>
+        main.evaluate((m) => {
+          const panel = document
+            .getElementById('arcline-overlay-host')
+            ?.shadowRoot?.querySelector('[data-arcline-panel]');
+          const right = panel?.getBoundingClientRect().right ?? 0;
+          const expected = Math.max(0, Math.round(right + 16 - m.getBoundingClientRect().left));
+          return (
+            right > 100 &&
+            expected > 0 &&
+            Math.abs(Number.parseFloat(getComputedStyle(m).paddingLeft) - expected) <= 1
+          );
+        }),
+      )
+      .toBe(true);
     const before = await paddingPx();
     await plus.click();
     await expect(sidebar.getByRole('dialog')).toBeVisible();
     // The dialog widens the sidebar's frame to the whole window; the guide must not flee from it.
+    // Negative observation: the 200ms inset poll and 220ms CSS transition must have time to run.
     await onb.waitForTimeout(800);
     expect(await paddingPx()).toBeLessThanOrEqual(before + 1);
   });
 
-  test('the last step keeps its title clear of the cards on a short window', async ({ arcline }) => {
+  test('the last step keeps its title clear of the cards on a short window', async ({
+    arcline,
+  }) => {
     const onb = await arcline.context.newPage();
     await onb.setViewportSize({ width: 1280, height: 640 });
     await open(onb, arcline.extensionId);
