@@ -1,6 +1,7 @@
-Arcline is a vertical sidebar for Chrome and Brave. It stays off the left edge until you hover, or sits in the browser side panel. Press ⌃G to switch.
+For anyone who wants that Arc feeling back.
+Arcline brings Arc-like features and controls to the browser you already use.
 
-It is open source, and feature requests are very welcome (details at the end).
+It is completely free and open source. Requests and pull requests of all kinds are welcome.
 
 Key Features
 
