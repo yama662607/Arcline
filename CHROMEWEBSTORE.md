@@ -75,6 +75,10 @@ Chrome と Brave の縦サイドバー。左端に隠すか、固定するか。
 | `http://*/*`, `https://*/*` (`content_scripts` & `web_accessible_resources`) | host_permissions | Required to inject the lightweight left-edge hover detector (`overlay.js`) and mount the local sidebar overlay frame (`sidepanel.html`) on web pages. The script does not read, modify, or transmit page contents. |
 | `<all_urls>` | host_permissions | Required by `chrome.tabs.captureVisibleTab`, which accepts no narrower host permission. Once a tab has been in front for a moment, Arcline captures it and keeps a 480×300 WebP (a few KB to ~20 KB) in `chrome.storage.session` so the Tab Switcher can show the page on its card. Kept in memory only, at most 150 tabs and ~6 MB, deleted when the tab closes or the browser quits, never written to disk or transmitted. Incognito tabs, browser pages, and minimized windows are never captured; local `file:` pages only when the user allows file access. Nothing is taken while Arcline's own sidebar, Command Bar, or switcher covers the page. Adds no new permission warning (same "Read and change all your data on all websites"). The user can turn the pictures off in Settings, which also deletes the ones held; people updating from 1.0.4 are told once in the sidebar. |
 
+The dashboard has one field for all host permissions (「ホスト権限が必要な理由」, up to 1000 characters). It is filled by hand: `cws fill` does not touch the privacy tab. Text in the 1.0.5 draft since 2026-12-23:
+
+> Shows the left-edge hover sidebar, the Command Bar popup, and the user's Favorite keyboard shortcuts on web pages. It also takes a small picture of each tab the user has viewed (chrome.tabs.captureVisibleTab, which requires <all_urls>) so the Tab Switcher can show the page on its card. Pictures are kept only in memory on the device, deleted when the tab closes or the browser quits, never transmitted, and can be turned off in Settings.
+
 ---
 
 ## Privacy & Data Use
