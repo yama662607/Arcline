@@ -19,21 +19,21 @@ const MAC_BRAVE = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser'
 const FAVORITES = [
   ['Arcline', 'https://github.com/yama662607/Arcline'],
   ['Amazon', 'https://www.amazon.co.jp/'],
-  ['Wikipedia', 'https://en.wikipedia.org/wiki/Main_Page'],
-  ['MDN', 'https://developer.mozilla.org/en-US/'],
+  ['ChatGPT', 'https://chatgpt.com/'],
+  ['YouTube', 'https://www.youtube.com/'],
   ['Notion', 'https://www.notion.so/'],
-  ['Figma', 'https://www.figma.com/'],
-  ['Apple', 'https://www.apple.com/'],
-  ['Node.js', 'https://nodejs.org/en'],
+  ['Gmail', 'https://mail.google.com/'],
+  ['Calendar', 'https://calendar.google.com/'],
+  ['GitHub', 'https://github.com/'],
 ];
-
-/** Homepages visited once so Chrome's favicon cache can paint real marks. */
+// Every address the sidebar draws an icon for without a tab of its own: see warmFavicons.
 const FAVICON_WARMUP = [
   ...FAVORITES.map(([, url]) => url),
   'https://developer.chrome.com/',
   'https://developer.chrome.com/docs/extensions/reference/api/sidePanel',
   'https://oklch.com/',
   'https://are.na/',
+  'https://arxiv.org/',
 ];
 
 function copyFor(lang) {
@@ -254,10 +254,41 @@ async function dismissBanners(page) {
   }
 }
 
+// Google's icon service answers with its plain G for these.
+const ICON_URLS = {
+  'mail.google.com': 'https://ssl.gstatic.com/ui/v1/icons/mail/rfr/gmail.ico',
+  'calendar.google.com':
+    'https://calendar.google.com/googlecalendar/images/favicons_2020q4/calendar_31.ico',
+};
+
 async function iconData(domain) {
-  const res = await fetch(`https://www.google.com/s2/favicons?domain=${domain}&sz=128`);
+  const res = await fetch(
+    ICON_URLS[domain] ?? `https://www.google.com/s2/favicons?domain=${domain}&sz=128`,
+  );
   const buf = Buffer.from(await res.arrayBuffer());
-  return `data:image/png;base64,${buf.toString('base64')}`;
+  return `data:${res.headers.get('content-type')};base64,${buf.toString('base64')}`;
+}
+
+/**
+ * Puts each site's icon in the browser's icon cache by visiting its address. The visit is answered
+ * here with a blank page carrying the real icon: the live site often gives a headless, signed-out
+ * browser something else (a bot check, a sign-in page), and the sidebar then shows a gray globe.
+ */
+async function warmFavicons(context) {
+  const page = await context.newPage();
+  for (const url of FAVICON_WARMUP) {
+    const icon = await iconData(new URL(url).hostname);
+    await page.route(url, (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><link rel="icon" href="${icon}">`,
+      }),
+    );
+    await page.goto(url);
+    await page.waitForTimeout(500);
+    await page.unroute(url);
+  }
+  await page.close();
 }
 
 const PROMO_COPY = {
@@ -850,12 +881,7 @@ async function captureLocale(lang, outDir, cwsDir) {
       if (onb.length > 0) await chrome.tabs.remove(onb).catch(() => undefined);
     }, lang);
 
-    const warmup = await context.newPage();
-    for (const url of FAVICON_WARMUP) {
-      await warmup.goto(url, { waitUntil: 'domcontentloaded', timeout: 15_000 }).catch(() => undefined);
-      await warmup.waitForTimeout(2500);
-    }
-    await warmup.close();
+    await warmFavicons(context);
 
     // Seed a lived-in sidebar via the same Arc import a person would run.
     const winId = await worker.evaluate(async () => (await chrome.windows.getLastFocused()).id ?? 1);
