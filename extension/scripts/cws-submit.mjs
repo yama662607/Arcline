@@ -106,23 +106,45 @@ function dashboardUrl(settings, tab) {
   return `https://chrome.google.com/webstore/devconsole/${settings.publisherId}/${settings.itemId}/edit/${tab}?hl=ja`;
 }
 
+/** The dashboard does not always go network-idle: wait a while for it, then carry on. */
+async function settle(page) {
+  await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {});
+}
+
+async function goto(page, url) {
+  await page.goto(url, { waitUntil: 'load', timeout: 90_000 });
+  await settle(page);
+}
+
+/** Waits for text the tab draws after it loads; the readers below say what they could not find. */
+async function drawn(page, pattern) {
+  await page.getByText(pattern).first().waitFor({ timeout: 30_000 }).catch(() => {});
+}
+
 async function open(page, settings, tab) {
-  await page.goto(dashboardUrl(settings, tab), { waitUntil: 'networkidle' });
+  await goto(page, dashboardUrl(settings, tab));
   if (page.url().includes('accounts.google.com')) {
     log('Sign in to the publisher account in the opened browser window; waiting up to 5 minutes');
-    await page.waitForURL(/\/webstore\/devconsole\//, { timeout: 5 * 60_000 });
-    await page.goto(dashboardUrl(settings, tab), { waitUntil: 'networkidle' });
+    await page.bringToFront();
+    // Match the host, not the text: the sign-in page's address carries the dashboard's in its query.
+    await page.waitForURL(
+      (url) => url.host === 'chrome.google.com' && url.pathname.startsWith('/webstore/devconsole/'),
+      { timeout: 5 * 60_000 },
+    );
+    await goto(page, dashboardUrl(settings, tab));
   }
 }
 
 /** The status line under the item title, e.g. "公開済み - 一般公開", "審査待ち", "拒否". */
 async function itemStatus(page) {
+  await drawn(page, /ステータス:/);
   const text = await page.locator('body').innerText();
   return text.match(/ステータス:\s*(.+)/)?.[1].trim() ?? 'unknown';
 }
 
 /** Draft and published package versions as the Package tab shows them. */
 async function packageVersions(page) {
+  await drawn(page, /バージョン\s+\d/);
   const text = await page.locator('body').innerText();
   const versions = [...text.matchAll(/バージョン\s+(\d+(?:\.\d+)*)/g)].map((m) => m[1]);
   return { draft: versions[0] ?? null, published: versions[1] ?? null };
@@ -158,7 +180,7 @@ async function selectLanguage(page, lang) {
     (code) => [...document.querySelectorAll('[role=combobox]')].some((el) => el.textContent.includes(`– ${code}`)),
     lang,
   );
-  await page.waitForLoadState('networkidle');
+  await settle(page);
 }
 
 /** The smallest block whose text starts with the section label and that holds a file input. */
@@ -287,6 +309,9 @@ async function main() {
     const versions = await packageVersions(page);
     log(`Dashboard: status "${status}", draft ${versions.draft}, published ${versions.published}`);
     if (options.command === 'check') return;
+    if (status === 'unknown') {
+      throw new Error('Could not read the item status; nothing was changed. Run the command again');
+    }
     if (status.includes(UI.pending)) {
       throw new Error('The item is waiting for review; cancel that submission in the dashboard before editing');
     }
