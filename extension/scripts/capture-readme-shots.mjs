@@ -301,7 +301,7 @@ const PROMO_COPY = {
   },
   ja: {
     headline: 'Arcの機能をあなたのブラウザで',
-    headlineSize: 20,
+    headlineSize: 22,
     sidebar: 'サイドバー',
     command: 'コマンドバー',
     switcher: 'タブスイッチャー',
@@ -312,6 +312,7 @@ const PROMO_COPY = {
  * The small promo tile. The store takes one for every language, so the English one is uploaded;
  * the Japanese one is for use elsewhere. Each crop is [x, y, width, height] of a 2560x1600
  * capture. The sidebar crop is the whole sidebar, so it keeps its real proportions.
+ * Each name sits just above its own picture and covers none of it.
  */
 function smallPromoPoster(lang, overlaySrc, cmdSrc, switcherSrc) {
   const copy = PROMO_COPY[lang];
@@ -335,8 +336,8 @@ function smallPromoPoster(lang, overlaySrc, cmdSrc, switcherSrc) {
       color: #141316;
     }
     h1 {
-      position: absolute; left: 12px; top: 12px; height: 34px; margin: 0;
-      font-size: ${copy.headlineSize}px; line-height: 34px; font-weight: 900;
+      position: absolute; left: 12px; top: 8px; margin: 0;
+      font-size: ${copy.headlineSize}px; line-height: 30px; font-weight: 900;
       letter-spacing: -.03em; white-space: nowrap;
     }
     .shot {
@@ -346,19 +347,19 @@ function smallPromoPoster(lang, overlaySrc, cmdSrc, switcherSrc) {
     }
     .shot.sidebar { border-radius: 6px; }
     .shot img { display: block; width: 2560px; height: 1600px; transform-origin: left top; }
-    .label {
-      position: absolute; z-index: 1; padding: 4px 10px 5px; border-radius: 999px; background: #fff;
-      font-size: 14px; line-height: 17px; font-weight: 800; white-space: nowrap;
-      box-shadow: 0 4px 12px rgba(20, 18, 42, .32);
+    .name {
+      position: absolute; margin: 0; font-size: 13px; line-height: 16px; font-weight: 800;
+      white-space: nowrap;
     }
+    .name.sidebar { transform: translateX(-50%); }
   </style></head><body>
     <h1>${copy.headline}</h1>
-    ${shot('command', cmdSrc, [580, 384, 1398, 470], 12, 52, 309)}
-    ${shot('switcher', switcherSrc, [334, 100, 1412, 442], 12, 171, 309)}
-    ${shot('sidebar', overlaySrc, [12, 12, 583, 1575], 333, 12, 95)}
-    <span class="label" style="right:125px;top:141px">${copy.command}</span>
-    <span class="label" style="right:125px;top:244px">${copy.switcher}</span>
-    <span class="label" style="right:6px;top:244px">${copy.sidebar}</span>
+    <p class="name" style="left:13px;top:43px">${copy.command}</p>
+    ${shot('command', cmdSrc, [580, 384, 1398, 434], 12, 61, 316)}
+    <p class="name" style="left:13px;top:169px">${copy.switcher}</p>
+    ${shot('switcher', switcherSrc, [342, 160, 1406, 372], 12, 187, 316)}
+    <p class="name sidebar" style="left:390px;top:43px">${copy.sidebar}</p>
+    ${shot('sidebar', overlaySrc, [12, 12, 583, 1575], 351, 61, 77)}
   </body></html>`;
 }
 
