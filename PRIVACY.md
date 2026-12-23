@@ -1,6 +1,6 @@
 # Privacy Policy for Arcline
 
-**Last Updated**: 2026-12-22  
+**Last Updated**: 2026-12-23  
 *[日本語での概要は下部に記載しています / Japanese summary below](#privacy-ja)*
 
 Arcline is a local, open-source browser extension for Chrome and Brave. Tabs, bookmarks, and history stay in your browser profile.
@@ -11,7 +11,7 @@ Arcline is a local, open-source browser extension for Chrome and Brave. Tabs, bo
 
 - **No network requests**: Arcline does not call external servers (`fetch`, `XMLHttpRequest`, `WebSocket`, or beacons).
 - **No analytics**: Arcline does not include Google Analytics, Sentry, or third-party tracking SDKs.
-- **Left-edge script (`overlay.js`)**: On `http` and `https` pages, Arcline loads `overlay.js`. The script watches for the pointer near the left edge and shows the sidebar. It does not read the page, forms, passwords, or cookies. You can turn the hover off in Settings.
+- **Left-edge script (`overlay.js`)**: On `http` and `https` pages, Arcline loads `overlay.js`. The script watches for the pointer near the left edge and shows the sidebar. It also sees key presses, to run Arcline's own keys (the Tab Switcher, Escape for the Command Bar, shortcuts you set for Favorites). Nothing you type is recorded or sent. It does not read the page, forms, passwords, or cookies. You can turn the hover off in Settings.
 
 ## 2. How Data Is Stored Locally
 
@@ -35,6 +35,7 @@ All data remains inside your browser profile on your device:
 | `storage` | Stores preferences, themes, open folder states, archive history (`chrome.storage.local`), and session tab bindings (`chrome.storage.session`) locally. |
 | `alarms` | Runs periodic background checks every 30 minutes to auto-archive inactive temporary tabs without keeping a background page running. |
 | `favicon` | Displays cached site favicons locally via the browser's built-in `_favicon` endpoint without contacting third-party servers. |
+| `nativeMessaging` | Talks to the optional Arcline CLI if you install it on your computer, so it can read and organize your Spaces and bookmarks. Nothing leaves the device. |
 | `http://*/*`, `https://*/*` | Mounts the local left-edge hover trigger (`overlay.js`) and extension-origin sidebar overlay (`sidepanel.html`) when hovered. The script does not inspect page data. |
 | `<all_urls>` | Takes the Tab Switcher previews above (`chrome.tabs.captureVisibleTab` requires this permission). |
 
@@ -52,6 +53,8 @@ Questions or privacy inquiries: https://github.com/yama662607/Arcline/issues
 ## プライバシーポリシー概要（日本語）
 
 - **収集・外部送信なし**: 収集も外部送信もしません。アクセス解析やトラッキングも入れていません。
+- **キー入力**: ページ上では、Arcline のキー操作（タブスイッチャー、コマンドバーを閉じる Esc、お気に入りに設定したショートカット）に反応するためにキー入力を見ます。入力した内容は記録も送信もしません。
+- **CLI との連携（`nativeMessaging`）**: 任意で入れる Arcline CLI と、端末の中だけでやり取りします。
 - **履歴権限（`history`）の用途**: 新規タブの検索で、ブラウザ内の履歴を読み取り専用で参照します。外には送りません。
 - **タブスイッチャーの画像**: 見たタブの小さな画像（480×300）をタブスイッチャーのカードに表示するため、メモリ上にだけ保持します。ディスクには書かず、送信もせず、タブを閉じるかブラウザを終了すると消えます（最大 150 タブ）。シークレットウィンドウとブラウザのページは撮りません。設定（ホバー＆ジェスチャー）でオフにでき、その時点で保持中の画像も消します。
 - **ブックマーク・ローカル保存**: お気に入り、Space、ピン、テーマ設定、自動アーカイブは端末内の `chrome.bookmarks` と `chrome.storage.local` / `session` に保存します。
