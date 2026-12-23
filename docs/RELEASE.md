@@ -49,7 +49,7 @@ Privacy answers, permission justifications, category, homepage and support URLs 
 
 ## 3. GitHub Release
 
-GitHub tag `1.0.0` is `2cab6d5`. Tag `1.0.2` is `ec7c868`. Tag `1.0.3` is `c969373`. Tag `1.0.4` is the current source release. `1.0.1` was not tagged or uploaded. Do not move the `1.0.0`, `1.0.2`, or `1.0.3` tags.
+GitHub tag `1.0.0` is `2cab6d5`. Tag `1.0.2` is `ec7c868`. Tag `1.0.3` is `c969373`. Tag `1.0.4` is `f40bb94`. Tag `1.0.5` is the current source release. `1.0.1` was not tagged or uploaded. Do not move the `1.0.0`, `1.0.2`, or `1.0.3` tags.
 
 The `1.0.2` asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 bytes, sha256 `9a8b9e2e231ce808b46f6043d84efb8b7a0e09bda0df35d6df25149c2ead16c5`). That zip is older than the store submission: it does not include the context-menu fix. The Chrome Web Store review approved a later local zip from 2026-11-29. That 1.0.2 package stayed live until 1.0.4 was published on 2026-12-08.
 
@@ -57,7 +57,7 @@ The `1.0.2` asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 byt
 
 `1.0.4` is the GitHub Release of `main` on 2026-12-07, with the folder preview fixes. The asset is `arcline-1.0.4-cws.zip` (272563 bytes, sha256 `83034e1b4ee81d5765b4556783b725a940520e2a6b052d39b783609e79154618`). `overlay.js` in that build is 37.53 kB, gzip 10.60 kB. That zip was submitted to the Chrome Web Store on 2026-12-08, rejected the same day for a keyword list in the description (the site-search shortcuts), and resubmitted on 2026-12-08 with that sentence rewritten, using `just cws submit`. It was approved and published on 2026-12-08; the live listing is 1.0.4.
 
-`1.0.5` (2026-12-22) was submitted to the store on 2026-12-23, to publish on approval, and is waiting for review; it is not tagged yet: the Tab Switcher with page pictures, next/back across Spaces and ⌫ to close a tab, which adds the `<all_urls>` host permission. Its five screenshots and promo tile were captured again on 2026-12-23, with the Tab Switcher in the tools poster's slot.
+`1.0.5` is the GitHub Release of `main` on 2026-12-23. The asset is `arcline-1.0.5-cws.zip` (293100 bytes, sha256 `1609d04c9ca474cad00b1189e8e15a29e7c280f629848d1055ebfa3785eaaa79`). That zip was submitted to the Chrome Web Store on 2026-12-23, to publish on approval, and is waiting for review. It holds the Tab Switcher with page pictures, next/back across Spaces and ⌫ to close a tab, which adds the `<all_urls>` host permission. Its five screenshots and promo tile were captured again on 2026-12-23, with the Tab Switcher in the tools poster's slot.
 
 The steps below are how `1.0.2` was published. Do not run them again for the same tag.
 
