@@ -15,7 +15,7 @@ Arcline ships with `_locales/en` and `_locales/ja` inside the extension bundle (
 `__MSG_extName__` → **Arcline**
 
 **Short Description** [REQUIRED] (`<= 132` chars; `96` chars in `_locales/en/messages.json`)
-Vertical sidebar for Chrome and Brave. Floats until you dock it. Search tabs, pins, and history.
+A vertical sidebar, command bar and tab switcher for the browser you already use.
 
 **Detailed Description** [REQUIRED]
 Plain text, uploaded as it is: [docs/store/description.en.txt](docs/store/description.en.txt)
@@ -28,7 +28,7 @@ Plain text, uploaded as it is: [docs/store/description.en.txt](docs/store/descri
 **Arcline**
 
 **概要（短い説明）** (`48` 文字 / 上限 `132` 文字以内)
-Chrome と Brave の縦サイドバー。左端に隠すか、固定するか。タブ、ピン、履歴をまとめて検索。
+いつものブラウザに、縦のサイドバー、コマンドバー、タブスイッチャーを。
 
 （短い説明はパッケージから入ります。直すときは `extension/public/_locales/ja/messages.json` の `extDescription` を変えて `just package`。）
 
