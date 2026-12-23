@@ -175,11 +175,14 @@ async function selectLanguage(page, lang) {
   const combo = page.getByRole('combobox').filter({ hasText: UI.languageCombo });
   if ((await combo.innerText()).includes(`– ${lang}`)) return;
   await combo.click();
-  await page.locator(`[role=option][data-value="${lang}"]`).click();
+  const option = page.locator(`[role=option][data-value="${lang}"]`);
+  await option.click();
   await page.waitForFunction(
     (code) => [...document.querySelectorAll('[role=combobox]')].some((el) => el.textContent.includes(`– ${code}`)),
     lang,
   );
+  // A click on the combobox while the list is still closing does not open it again.
+  await option.waitFor({ state: 'hidden' });
   await settle(page);
 }
 
