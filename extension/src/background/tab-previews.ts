@@ -45,10 +45,10 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     );
   }
 
-  async function shrink(dataUrl: string): Promise<string> {
+  async function shrink(dataUrl: string, dockedShare: number): Promise<string> {
     const blob = await (await fetch(dataUrl)).blob();
     const full = await createImageBitmap(blob);
-    const crop = previewCrop(full.width, full.height);
+    const crop = previewCrop(full.width, full.height, dockedShare);
     full.close();
     const small = await createImageBitmap(blob, crop.sx, crop.sy, crop.sw, crop.sh, {
       resizeWidth: PREVIEW_WIDTH,
@@ -148,13 +148,16 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     });
   }
 
-  /** Whether nothing of Arcline (sidebar, Command Bar, drawn switcher list) covers the page. */
-  async function pageClear(tabId: number): Promise<boolean> {
+  /**
+   * How much of the window's width the docked sidebar takes, or null when something of Arcline
+   * (hover sidebar, Command Bar, drawn switcher list) covers the page.
+   */
+  async function pageClear(tabId: number): Promise<number | null> {
     // A page without the content script (a file, a page loaded before Arcline) has none of them.
     const page = (await chrome.tabs
       .sendMessage(tabId, { arclinePreviewClear: true }, { frameId: 0 })
-      .catch(() => undefined)) as { clear?: boolean } | undefined;
-    return page?.clear !== false;
+      .catch(() => undefined)) as { clear?: boolean; dockedShare?: number } | undefined;
+    return page?.clear === false ? null : (page?.dockedShare ?? 0);
   }
 
   /**
@@ -195,7 +198,7 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     ) {
       return;
     }
-    if (!(await pageClear(tab.id))) {
+    if ((await pageClear(tab.id)) === null) {
       if (!atHotkey) schedule(windowId, SETTLE_MS * 3);
       return;
     }
@@ -208,8 +211,9 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     const [after] = await chrome.tabs.query({ active: true, windowId });
     if (after?.id !== tab.id || after.url !== tab.url) return;
     if (!atHotkey && deps.isSwitcherOpen()) return;
-    if (!(await pageClear(tab.id))) return;
-    await save(tab.id, tab.url ?? '', await shrink(shot));
+    const dockedShare = await pageClear(tab.id);
+    if (dockedShare === null) return;
+    await save(tab.id, tab.url ?? '', await shrink(shot, dockedShare));
   }
 
   chrome.tabs.onActivated.addListener(({ windowId }) => schedule(windowId));

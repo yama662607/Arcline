@@ -50,6 +50,8 @@ export interface Settings {
   edgeOpenDelayMs: number;
   edgeCloseDelayMs: number;
   overlayWidthPx: number;
+  /** The sidebar stays beside every page, and pages lay out in the rest of the window. */
+  sidebarDocked: boolean;
   swipeToSwitchSpace: boolean;
   openEmptySpacePage: boolean;
   /** UI language: 'auto' follows navigator.language ('ja*' → ja, otherwise en). */

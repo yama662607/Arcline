@@ -947,6 +947,20 @@ export function SettingsModal({
 
                 <div className="arcline-settings-card flex items-center justify-between gap-3">
                   <div>
+                    <div className="font-medium">{t('settings.sidebarDocked.title')}</div>
+                    <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
+                      {t('settings.sidebarDocked.description')}
+                    </div>
+                  </div>
+                  <ToggleSwitch
+                    checked={settings.sidebarDocked}
+                    ariaLabel={t('settings.sidebarDocked.title')}
+                    onChange={(next) => onUpdateSettings({ ...settings, sidebarDocked: next })}
+                  />
+                </div>
+
+                <div className="arcline-settings-card flex items-center justify-between gap-3">
+                  <div>
                     <div className="font-medium">{t('settings.switcherPreviews.title')}</div>
                     <div className="mt-0.5 text-[11px]" style={{ color: 'var(--text-muted)' }}>
                       {t('settings.switcherPreviews.description')}

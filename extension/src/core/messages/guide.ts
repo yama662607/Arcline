@@ -14,7 +14,7 @@ export const guideEn = {
   'guide.basics.command.body': 'Search tabs, favorites, pins, history and the web in one place.',
   'guide.basics.toggle.title': 'Keep the sidebar open',
   'guide.basics.toggle.body':
-    'Docks the sidebar in the browser’s side panel; press again to close it. The [dock] button at the bottom left of the sidebar does the same.',
+    'Keeps the sidebar beside the page, which moves over to make room; press again to hide it. The [dock] button at the bottom left of the sidebar does the same.',
 
   'guide.spaces.title': 'Spaces',
   'guide.spaces.lead': 'Separate places for your tabs—work, hobbies, the rest.',
@@ -115,7 +115,7 @@ export const guideJa: Record<keyof typeof guideEn, string> = {
   'guide.basics.command.body': 'タブ・お気に入り・ピン・履歴・Web をまとめて検索できます。',
   'guide.basics.toggle.title': 'サイドバーを固定する',
   'guide.basics.toggle.body':
-    'ブラウザのサイドパネルにサイドバーを固定表示します。もう一度押すと閉じます。サイドバー左下の [dock] でも切り替えられます。',
+    'サイドバーをページの横に出したままにします。ページはその分だけ右に寄ります。もう一度押すと隠れます。サイドバー左下の [dock] でも切り替えられます。',
 
   'guide.spaces.title': 'Space',
   'guide.spaces.lead': '仕事用、趣味用、という置き場です。',

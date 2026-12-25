@@ -1,0 +1,513 @@
+import { type FitPlan, planWindowBox, shiftForScriptPlaced } from '../core/page-fit';
+import { createMediaFit } from './media-fit';
+
+/**
+ * Lays the page out in the part of the window the docked sidebar leaves free.
+ *
+ * Padding on the root moves everything in normal flow. Padding, not margin: the root box still
+ * starts at the window's edge, which is what menu-positioning scripts measure from. Three kinds of
+ * box do not follow it and are corrected one by one, with inline styles that `hide` takes back:
+ * - boxes positioned against the window (fixed, or absolute with no positioned ancestor);
+ * - boxes as wide as the window (`100vw`), which would stick out on the right;
+ * - of the first kind, those a script placed from what is on screen: already right, only kept clear.
+ * Media queries about the window's width are answered for the free area (`media-fit`).
+ */
+export interface PageFit {
+  /** Fits the page beside a sidebar `inset` CSS px wide. Call again to change the width. */
+  show(inset: number): void;
+  hide(): void;
+}
+
+type StyledElement = Element & ElementCSSInlineStyle;
+interface SavedStyle {
+  value: string;
+  priority: string;
+  ours: string;
+}
+
+/** Below this many elements a change is handled at once; more waits for the next frame. */
+const SMALL_CHANGE = 400;
+const FULL_SCAN_DELAY_MS = 120;
+/** A full scan may take at most about 1/20 of the time on a page that keeps changing. */
+const FULL_SCAN_COST_FACTOR = 20;
+/** Late stylesheets, custom elements and scripts leave no mutation to react to. */
+const SETTLE_SCANS_MS = [0, 400, 1500, 4000];
+const MOVES_SIDEWAYS = /\ball\b|left|right|width|margin|inset/;
+/** `transition-property: all` without the properties the fit writes. */
+const STILL_SIDEWAYS =
+  'transform, translate, rotate, scale, opacity, visibility, display, top, bottom, height, color, background-color, box-shadow, filter';
+
+const root = document.documentElement;
+
+function flatParent(el: Element): Element | null {
+  if (el.assignedSlot) return el.assignedSlot;
+  if (el.parentElement) return el.parentElement;
+  const node = el.getRootNode();
+  return node instanceof ShadowRoot ? node.host : null;
+}
+
+function shadowOf(el: Element): ShadowRoot | null {
+  if (el.shadowRoot) return el.shadowRoot;
+  if (!el.localName.includes('-') || !(el instanceof HTMLElement)) return null;
+  return chrome.dom?.openOrClosedShadowRoot?.(el) ?? null;
+}
+
+/** Whether fixed descendants are positioned against this box instead of the window. */
+function holdsFixed(s: CSSStyleDeclaration): boolean {
+  return (
+    s.transform !== 'none' ||
+    s.translate !== 'none' ||
+    s.scale !== 'none' ||
+    s.rotate !== 'none' ||
+    s.perspective !== 'none' ||
+    s.filter !== 'none' ||
+    s.backdropFilter !== 'none' ||
+    s.transformStyle === 'preserve-3d' ||
+    s.contentVisibility === 'auto' ||
+    /paint|layout|strict|content/.test(s.contain) ||
+    /transform|translate|scale|rotate|perspective|filter/.test(s.willChange)
+  );
+}
+
+function isAgainstWindow(el: Element, position: string): boolean {
+  if (el.matches(':modal, :popover-open')) return true;
+  for (let p = flatParent(el); p && p !== root; p = flatParent(p)) {
+    const s = getComputedStyle(p);
+    if (position === 'absolute' && s.position !== 'static') return false;
+    if (holdsFixed(s)) return false;
+  }
+  return true;
+}
+
+function isOwnElement(el: Element): boolean {
+  return el.hasAttribute('data-arcline-overlay') || el.hasAttribute('data-arcline-tab-switcher');
+}
+
+/** A script wrote this box's place on the element itself: menus, tooltips, dragged windows. */
+function isScriptPlaced(style: CSSStyleDeclaration, left: string): boolean {
+  // A share of the window is a place in the layout, whatever the transform adds to it.
+  if (left.includes('%')) return false;
+  if (/^-?[\d.]+px$/.test(style.left) || /translate|matrix/.test(style.transform)) return true;
+  if (style.translate) return true;
+  if (!left.endsWith('px')) return false;
+  // `left: var(--x)` with `--x` written on the element.
+  for (const name of style) {
+    if (name.startsWith('--') && style.getPropertyValue(name).trim() === left) return true;
+  }
+  return false;
+}
+
+export function createPageFit(): PageFit {
+  let inset = 0;
+  const sheet = new CSSStyleSheet();
+  const saved = new Map<StyledElement, Map<string, SavedStyle>>();
+  /** Every box found to be positioned against the window, corrected or not. */
+  const againstWindow = new Set<StyledElement>();
+  const roots = new Set<Document | ShadowRoot>();
+  const media = createMediaFit();
+  const added = new Set<Element>();
+  const touched = new Set<Element>();
+  let frame = 0;
+  let fullTimer: ReturnType<typeof setTimeout> | undefined;
+  let lastScanCost = 0;
+  let settleTimers: ReturnType<typeof setTimeout>[] = [];
+  let pageTold = true;
+
+  const windowWidth = () => root.clientWidth;
+
+  function write(el: StyledElement, prop: string, value: string): void {
+    let props = saved.get(el);
+    if (!props) {
+      props = new Map();
+      saved.set(el, props);
+    }
+    const before = props.get(prop) ?? {
+      value: el.style.getPropertyValue(prop),
+      priority: el.style.getPropertyPriority(prop),
+      ours: '',
+    };
+    el.style.setProperty(prop, value, 'important');
+    props.set(prop, { ...before, ours: el.style.getPropertyValue(prop) });
+  }
+
+  /** Puts the page's own styles back, except where the page has written new ones since. */
+  function restore(el: StyledElement): void {
+    const props = saved.get(el);
+    if (!props) return;
+    saved.delete(el);
+    for (const [prop, was] of props) {
+      if (el.style.getPropertyValue(prop) !== was.ours) continue;
+      if (was.value) el.style.setProperty(prop, was.value, was.priority);
+      else el.style.removeProperty(prop);
+    }
+    if (el.getAttribute('style') === '') el.removeAttribute('style');
+  }
+
+  function collect(start: Element | ShadowRoot, out: Element[]): void {
+    const walker = document.createTreeWalker(start, NodeFilter.SHOW_ELEMENT, (node) =>
+      isOwnElement(node as Element) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    );
+    const visit = (el: Element) => {
+      out.push(el);
+      const shadow = shadowOf(el);
+      if (!shadow) return;
+      observe(shadow);
+      collect(shadow, out);
+    };
+    if (start instanceof Element) {
+      if (isOwnElement(start)) return;
+      visit(start);
+    }
+    for (let el = walker.nextNode(); el; el = walker.nextNode()) visit(el as Element);
+  }
+
+  interface Fit {
+    el: StyledElement;
+    plan: FitPlan;
+    before: DOMRect;
+    /** Placed by a script: `plan` is already exact. */
+    exact: boolean;
+    held: boolean;
+  }
+
+  function planFor(el: StyledElement, position: string): Omit<Fit, 'held'> | null {
+    const map = el.computedStyleMap();
+    const value = (prop: string) => String(map.get(prop) ?? 'auto');
+    const box = {
+      left: value('left'),
+      right: value('right'),
+      width: value('width'),
+      minWidth: value('min-width'),
+      maxWidth: value('max-width'),
+    };
+    const before = el.getBoundingClientRect();
+    const W = windowWidth();
+    if (!isScriptPlaced(el.style, box.left) || before.width >= W - 1) {
+      return { el, plan: planWindowBox(box, inset, W), before, exact: false };
+    }
+    if (
+      before.width === 0 ||
+      (position === 'fixed' && el.matches('[popover]:not(:popover-open)'))
+    ) {
+      return null;
+    }
+    const shift = shiftForScriptPlaced(before, inset, W);
+    if (shift === 0) return null;
+    const left = box.left === 'auto' ? `${before.left}px` : box.left;
+    return { el, plan: { left: `calc(${left} + ${shift}px)` }, before, exact: true };
+  }
+
+  /** Keeps a corrected box inside the window when its own px sizes made it stick out. */
+  function keepInside(fits: Fit[]): void {
+    const W = windowWidth();
+    const late: [StyledElement, string, string][] = [];
+    for (const { el, plan, before, exact } of fits) {
+      if (exact || before.width === 0 || before.right > W + 1) continue;
+      const now = el.getBoundingClientRect();
+      const over = now.right - W;
+      if (over <= 1) continue;
+      const room = Math.max(0, now.left - inset);
+      const back = Math.min(over, room);
+      if (back > 0 && plan.left) late.push([el, 'left', `calc(${plan.left} - ${back}px)`]);
+      if (over - back > 1) {
+        const s = getComputedStyle(el);
+        const chrome =
+          s.boxSizing === 'border-box'
+            ? 0
+            : [s.paddingLeft, s.paddingRight, s.borderLeftWidth, s.borderRightWidth]
+                .map(Number.parseFloat)
+                .reduce((a, b) => a + b, 0);
+        const width = now.width - (over - back) - chrome;
+        late.push([el, 'max-width', `${width}px`], [el, 'min-width', '0px']);
+      }
+    }
+    for (const [el, prop, value] of late) write(el, prop, value);
+  }
+
+  function fitAgainstWindow(elements: Iterable<Element>): void {
+    const boxes: [StyledElement, string, boolean][] = [];
+    for (const el of elements) {
+      const position = getComputedStyle(el).position;
+      const candidate = position === 'fixed' || position === 'absolute';
+      if (!el.isConnected || !candidate || !('style' in el) || !isAgainstWindow(el, position)) {
+        const known = el as StyledElement;
+        againstWindow.delete(known);
+        if (el.isConnected) restore(known);
+        else saved.delete(known);
+        continue;
+      }
+      boxes.push([el as StyledElement, position, saved.has(el as StyledElement)]);
+    }
+    if (boxes.length === 0) return;
+
+    // Hold sideways transitions still, or every measurement below would read a box in motion.
+    const held: [StyledElement, string, string][] = [];
+    const old = new Map<StyledElement, Map<string, SavedStyle>>();
+    for (const [el, , wasFitted] of boxes) {
+      const s = getComputedStyle(el);
+      if (MOVES_SIDEWAYS.test(s.transitionProperty) && /[1-9]/.test(s.transitionDuration)) {
+        const { style } = el;
+        const prop = 'transition-property';
+        held.push([el, style.getPropertyValue(prop), style.getPropertyPriority(prop)]);
+        style.setProperty(prop, STILL_SIDEWAYS, 'important');
+        if (wasFitted) old.set(el, new Map(saved.get(el)));
+      }
+    }
+    for (const [el] of boxes) restore(el);
+
+    const fits: Fit[] = [];
+    for (const [el, position] of boxes) {
+      againstWindow.add(el);
+      const fit = planFor(el, position);
+      if (fit) fits.push({ ...fit, held: false });
+    }
+    for (const { el, plan } of fits) {
+      for (const [prop, value] of Object.entries(plan)) write(el, prop, value);
+    }
+    keepInside(fits);
+    if (fits.some((f) => f.before.width >= windowWidth() / 2)) pageTold = false;
+
+    release(held, old);
+  }
+
+  /** Lets transitions run again; a box the page itself moved (a drawer) still slides to its place. */
+  function release(
+    held: [StyledElement, string, string][],
+    old: Map<StyledElement, Map<string, SavedStyle>>,
+  ): void {
+    if (held.length === 0) return;
+    const sliding: [StyledElement, Map<string, SavedStyle>][] = [];
+    for (const [el, was] of old) {
+      const now = saved.get(el);
+      if (!now || [...now].every(([prop, s]) => was.get(prop)?.ours === s.ours)) continue;
+      sliding.push([el, new Map(now)]);
+      for (const [prop, s] of was) el.style.setProperty(prop, s.ours, 'important');
+    }
+    for (const [el] of held) void getComputedStyle(el).left;
+    for (const [el, value, priority] of held) {
+      if (value) el.style.setProperty('transition-property', value, priority);
+      else el.style.removeProperty('transition-property');
+    }
+    for (const [el] of held) void getComputedStyle(el).left;
+    for (const [el, target] of sliding) {
+      for (const [prop, s] of target) el.style.setProperty(prop, s.ours, 'important');
+    }
+  }
+
+  /** In-flow boxes as wide as the window: `width: 100vw`, or pulled out with negative margins. */
+  function fitFullBleed(all: Element[]): void {
+    const W = windowWidth();
+    const isWindowWide = (width: number) =>
+      Math.abs(width - W) <= 1 || Math.abs(width - window.innerWidth) <= 1;
+    for (let pass = 0; pass < 3; pass++) {
+      const wide: [StyledElement, CSSStyleDeclaration, DOMRect][] = [];
+      let outer: Element | null = null;
+      for (const el of all) {
+        if (outer?.contains(el) || !('style' in el)) continue;
+        const rect = el.getBoundingClientRect();
+        if (!isWindowWide(rect.width) || rect.left < -1 || rect.left > inset + 1) continue;
+        if (againstWindow.has(el as StyledElement)) continue;
+        outer = el;
+        wide.push([el as StyledElement, getComputedStyle(el), rect]);
+      }
+      if (wide.length === 0) return;
+      for (const [el, s] of wide) {
+        const specified = String(el.computedStyleMap().get('width'));
+        if (specified !== 'auto' && isWindowWide(Number.parseFloat(s.width))) {
+          write(el, 'width', `${Number.parseFloat(s.width) - inset}px`);
+        }
+        if (isWindowWide(Number.parseFloat(s.minWidth))) write(el, 'min-width', '0px');
+      }
+      const margins = wide.map(([el, s]) => ({
+        el,
+        rect: el.getBoundingClientRect(),
+        left: Number.parseFloat(s.marginLeft) || 0,
+        right: Number.parseFloat(s.marginRight) || 0,
+      }));
+      for (const { el, rect, left, right } of margins) {
+        if (Math.abs(inset - rect.left) > 1) {
+          write(el, 'margin-left', `${left + inset - rect.left}px`);
+        }
+        const over = el.getBoundingClientRect().right - W;
+        if (over > 1) write(el, 'margin-right', `${right + over}px`);
+      }
+    }
+  }
+
+  function applyRootInset(): void {
+    if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets.push(sheet);
+    if (Math.abs(Number.parseFloat(getComputedStyle(root).paddingLeft) - inset) > 1) {
+      write(root, 'padding-left', `${inset}px`);
+    }
+  }
+
+  function takeRecords(): void {
+    for (const record of observer.takeRecords()) note(record);
+  }
+
+  function run(): void {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    if (inset === 0) return;
+    takeRecords();
+    media.update(roots, inset, windowWidth());
+    const elements: Element[] = [];
+    for (const el of added) if (el.isConnected) collect(el, elements);
+    const candidates = new Set<Element>(elements);
+    for (const el of touched) {
+      candidates.add(el);
+      for (const known of againstWindow) if (el.contains(known)) candidates.add(known);
+    }
+    added.clear();
+    touched.clear();
+    fitAgainstWindow(candidates);
+    observer.takeRecords();
+  }
+
+  function fullScan(): void {
+    clearTimeout(fullTimer);
+    fullTimer = undefined;
+    if (inset === 0) return;
+    const start = performance.now();
+    takeRecords();
+    added.clear();
+    touched.clear();
+    applyRootInset();
+    for (const node of roots) {
+      if (node instanceof ShadowRoot && !node.isConnected) roots.delete(node);
+    }
+    const all: Element[] = [];
+    collect(root, all);
+    const body = all.indexOf(root);
+    if (body >= 0) all.splice(body, 1);
+    for (const el of againstWindow) if (!el.isConnected) againstWindow.delete(el);
+    media.update(roots, inset, windowWidth());
+    fitAgainstWindow(all);
+    fitFullBleed(all);
+    observer.takeRecords();
+    lastScanCost = performance.now() - start;
+  }
+
+  function scheduleFullScan(): void {
+    if (fullTimer !== undefined) return;
+    const delay = Math.max(FULL_SCAN_DELAY_MS, lastScanCost * FULL_SCAN_COST_FACTOR);
+    fullTimer = setTimeout(fullScan, delay);
+  }
+
+  /** Returns how many elements the change may concern. */
+  function note(record: MutationRecord): number {
+    let size = 0;
+    if (record.type === 'childList') {
+      for (const node of record.addedNodes) {
+        if (!(node instanceof Element) || isOwnElement(node)) continue;
+        added.add(node);
+        size += 1 + node.childElementCount * 4;
+      }
+      return size;
+    }
+    const target = record.target as Element;
+    if (isOwnElement(target)) return 0;
+    touched.add(target);
+    // A class high up can turn any descendant into a fixed box.
+    if (record.attributeName !== 'style' && target.firstElementChild) scheduleFullScan();
+    return 1;
+  }
+
+  const observer = new MutationObserver((records) => {
+    let size = 0;
+    for (const record of records) size += note(record);
+    if (size === 0) return;
+    // At once, so a menu is right in its first frame; big changes share the frame's own layout.
+    if (size < SMALL_CHANGE && document.readyState !== 'loading') run();
+    else if (frame === 0) frame = requestAnimationFrame(run);
+  });
+
+  function observe(node: Document | ShadowRoot): void {
+    if (roots.has(node)) return;
+    roots.add(node);
+    observer.observe(node, { childList: true, subtree: true, attributes: true });
+  }
+
+  function settle(): void {
+    for (const timer of settleTimers) clearTimeout(timer);
+    settleTimers = SETTLE_SCANS_MS.map((delay) =>
+      setTimeout(() => {
+        fullScan();
+        tellPage();
+      }, delay),
+    );
+  }
+
+  /** Scripts that sized something from its container measure again on `resize`. */
+  function tellPage(): void {
+    if (pageTold || document.readyState !== 'complete') return;
+    pageTold = true;
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  const onLoad = (e: Event) => {
+    // A stylesheet arrived: settle the page again before it is painted.
+    if (e.target instanceof HTMLLinkElement) requestAnimationFrame(fullScan);
+  };
+  const onResize = (e: Event) => {
+    if (e.isTrusted) scheduleFullScan();
+  };
+
+  function show(next: number): void {
+    const width = Math.round(next * 100) / 100;
+    if (width === inset || width <= 0) return;
+    const first = inset === 0;
+    inset = width;
+    sheet.replaceSync(`@media screen {
+      :root:root:root:root {
+        padding-left: ${width}px !important;
+        box-sizing: border-box !important;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+      }
+      ::backdrop { left: ${width}px !important; }
+    }`);
+    pageTold = document.readyState !== 'complete';
+    if (first) {
+      observe(document);
+      document.addEventListener('load', onLoad, true);
+      document.addEventListener('DOMContentLoaded', settle);
+      window.addEventListener('load', settle);
+      window.addEventListener('resize', onResize);
+      document.addEventListener('scrollend', scheduleFullScan, true);
+      document.addEventListener('click', scheduleFullScan, true);
+    }
+    fullScan();
+    if (document.readyState === 'loading') return;
+    if (first) settle();
+    else tellPage();
+  }
+
+  function hide(): void {
+    if (inset === 0) return;
+    inset = 0;
+    observer.disconnect();
+    roots.clear();
+    media.reset();
+    cancelAnimationFrame(frame);
+    frame = 0;
+    clearTimeout(fullTimer);
+    fullTimer = undefined;
+    for (const timer of settleTimers) clearTimeout(timer);
+    settleTimers = [];
+    document.removeEventListener('load', onLoad, true);
+    document.removeEventListener('DOMContentLoaded', settle);
+    window.removeEventListener('load', settle);
+    window.removeEventListener('resize', onResize);
+    document.removeEventListener('scrollend', scheduleFullScan, true);
+    document.removeEventListener('click', scheduleFullScan, true);
+    document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+    for (const el of [...saved.keys()]) restore(el);
+    againstWindow.clear();
+    pageTold = false;
+    tellPage();
+  }
+
+  return { show, hide };
+}

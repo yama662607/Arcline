@@ -103,6 +103,8 @@ export function App() {
   const [isDragging, setIsDragging] = useState(false);
   const [folderPeekOpen, setFolderPeekOpen] = useState(false);
   const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(DEFAULT_SETTINGS.overlayWidthPx);
+  /** In-page sidebar beside the page (not hovering over it): flush, opaque, no gap around it. */
+  const [docked, setDocked] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [spaceAnimDir, setSpaceAnimDir] = useState<'left' | 'right' | null>(null);
 
@@ -267,7 +269,8 @@ export function App() {
     return () => window.removeEventListener('resize', syncStageLayout);
   }, [syncStageLayout]);
 
-  const flyoutLeft = (isOverlay ? OVERLAY_STAGE_INSET_PX : 0) + hostSidebarWidth + FLYOUT_GAP_PX;
+  const stageInset = isOverlay && !docked ? OVERLAY_STAGE_INSET_PX : 0;
+  const flyoutLeft = stageInset + hostSidebarWidth + FLYOUT_GAP_PX;
   // The overlay stage spans the page; the browser's Side Panel is only as wide as itself, so a
   // preview beside the sidebar would be cut off there.
   const peekFits = useCallback(
@@ -286,7 +289,7 @@ export function App() {
     };
     const onHostMessage = (e: MessageEvent) => {
       if (!e.isTrusted || e.source !== window.parent) return;
-      const msg = e.data as { type?: string; sidebarWidth?: number } | undefined;
+      const msg = e.data as { type?: string; sidebarWidth?: number; docked?: boolean } | undefined;
       if (msg?.type === 'arcline:host-pointer-outside') {
         window.dispatchEvent(new Event(POINTER_LEFT_SIDEBAR_EVENT));
         return;
@@ -297,6 +300,7 @@ export function App() {
         Number.isFinite(msg.sidebarWidth)
       ) {
         setHostSidebarWidth(Math.max(200, Math.min(600, Math.round(msg.sidebarWidth))));
+        setDocked(msg.docked === true);
       }
     };
     const onDragStart = () => setIsDragging(true);
@@ -347,7 +351,7 @@ export function App() {
     if (isOverlay && window.parent !== window) {
       const hue = spaceHue;
       const backdrop = activeTheme
-        ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, true)
+        ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, !docked)
         : isNeutralHue(hue)
           ? resolvedScheme === 'dark'
             ? 'rgba(30, 30, 31, 0.94)'
@@ -360,7 +364,7 @@ export function App() {
         '*',
       );
     }
-  }, [settings.theme, activeTheme, spaceHue, isOverlay, resolvedScheme]);
+  }, [settings.theme, activeTheme, spaceHue, isOverlay, docked, resolvedScheme]);
 
   const runCmd = useCallback(
     async <T = unknown>(cmd: Parameters<typeof sendCommand>[0]): Promise<T> => {
@@ -520,19 +524,14 @@ export function App() {
   const handleToggleSidebarMode = useCallback(() => {
     if (windowId === null) return;
     if (isOverlay) {
-      // Dock floating overlay into persistent native Side Panel (user gesture preserved synchronously)
-      chrome.runtime
-        ?.sendMessage?.({ arclineSetSidePanelMode: 'docked' })
-        .catch(debugWarn('sidebar: set side panel mode'));
-      chrome.sidePanel?.open?.({ windowId }).catch(debugWarn('sidebar: sidePanel.open'));
-      window.parent.postMessage({ type: 'arcline:overlay-close' }, '*');
+      void saveSettings({ ...settings, sidebarDocked: !docked });
       return;
     }
     // Brave collapses the native side panel. Leave the document painted until that finishes.
     chrome.runtime
       ?.sendMessage?.({ arclineCloseNativeSidePanel: true })
       .catch(debugWarn('sidebar: close side panel'));
-  }, [isOverlay, windowId]);
+  }, [isOverlay, docked, settings, windowId]);
 
   const activateTabWithFallback = useCallback(
     (tabId: number, url?: string) => {
@@ -630,6 +629,7 @@ export function App() {
 
   const menus = buildSidebarMenus({
     isOverlay,
+    stageInset,
     stageExpanded,
     showToast,
     t,
@@ -672,7 +672,7 @@ export function App() {
   }
 
   const customBackground = activeTheme
-    ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, isOverlay)
+    ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, isOverlay && !docked)
     : undefined;
   const grainOpacity = activeTheme ? Math.min(0.32, (activeTheme.grain / 100) * 0.28) : 0;
 
@@ -686,7 +686,7 @@ export function App() {
       ref={shellRef}
       className="arcline-shell flex h-full flex-col"
       data-arcline-ready="true"
-      data-arcline-mode={isOverlay ? 'overlay' : 'sidepanel'}
+      data-arcline-mode={isOverlay ? (docked ? 'docked' : 'overlay') : 'sidepanel'}
       data-active-space={activeSpace.name}
       style={customBackground ? { backgroundImage: customBackground } : undefined}
     >
@@ -994,7 +994,7 @@ export function App() {
               onPinContextMenu={openPinMenu}
               onFolderContextMenu={openFolderMenu}
               flyoutLeft={flyoutLeft}
-              flyoutTop={isOverlay ? OVERLAY_STAGE_INSET_PX : 0}
+              flyoutTop={stageInset}
               onPeekActive={setFolderPeekOpen}
               peekDisabled={Boolean(
                 menu ||
@@ -1076,7 +1076,7 @@ export function App() {
       <SpaceSwitcher
         spaces={state.spaces}
         activeSpaceId={activeSpace.id}
-        isOverlay={isOverlay}
+        docked={!isOverlay || docked}
         archiveFanOpen={archiveFanOpen}
         archivedCount={archivedTabs.length}
         onSelect={switchToSpace}

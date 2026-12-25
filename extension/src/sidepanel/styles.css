@@ -245,6 +245,14 @@ body,
   overflow: hidden;
 }
 
+.arcline-shell[data-arcline-mode="docked"][data-stage-expanded="true"] {
+  position: fixed;
+  inset: 0 auto 0 0;
+  width: var(--arcline-sidebar-w);
+  height: auto;
+  overflow: hidden;
+}
+
 .arcline-folder-peek {
   transform-origin: left center;
   /* Opaque form of the search field: light or dark, not the Space gradient. */
@@ -719,8 +727,7 @@ dialog.arcline-theme-dialog::backdrop {
 
 /* In wide overlay stage mode, dock Theme Studio cleanly beside the left sidebar so live color updates stay unobstructed */
 @media (min-width: 680px) {
-  .arcline-shell[data-arcline-mode="overlay"][data-stage-expanded="true"]
-    dialog.arcline-theme-dialog {
+  .arcline-shell[data-stage-expanded="true"] dialog.arcline-theme-dialog {
     margin: auto auto auto calc(var(--arcline-sidebar-w, 290px) + 20px);
   }
 }

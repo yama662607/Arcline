@@ -10,7 +10,7 @@ const SPACE_DRAG_MIME = 'application/x-arcline-space';
 interface SpaceSwitcherProps {
   spaces: Space[];
   activeSpaceId: string;
-  isOverlay: boolean;
+  docked: boolean;
   archiveFanOpen: boolean;
   archivedCount: number;
   onSelect: (spaceId: string) => void;
@@ -26,7 +26,7 @@ interface SpaceSwitcherProps {
 export function SpaceSwitcher({
   spaces,
   activeSpaceId,
-  isOverlay,
+  docked,
   archiveFanOpen,
   archivedCount,
   onSelect,
@@ -64,16 +64,16 @@ export function SpaceSwitcher({
         <button
           type="button"
           data-arcline-sidebar-mode-toggle="true"
-          title={t(isOverlay ? 'sidebar.switcher.dockTitle' : 'sidebar.switcher.floatTitle')}
-          aria-label={t(isOverlay ? 'sidebar.switcher.dockTitle' : 'sidebar.switcher.floatTitle')}
+          title={t(docked ? 'sidebar.switcher.floatTitle' : 'sidebar.switcher.dockTitle')}
+          aria-label={t(docked ? 'sidebar.switcher.floatTitle' : 'sidebar.switcher.dockTitle')}
           onClick={onToggleSidebarMode}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-all hover:bg-[var(--hover)] hover:text-[var(--ink)] active:scale-95 cursor-pointer"
-          style={{ color: isOverlay ? 'var(--ink-muted)' : 'var(--accent)' }}
+          style={{ color: docked ? 'var(--accent)' : 'var(--ink-muted)' }}
         >
-          {isOverlay ? (
-            <PanelLeft size={15} strokeWidth={1.8} />
-          ) : (
+          {docked ? (
             <PanelLeftClose size={15} strokeWidth={1.8} />
+          ) : (
+            <PanelLeft size={15} strokeWidth={1.8} />
           )}
         </button>
 

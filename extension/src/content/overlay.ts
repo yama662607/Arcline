@@ -11,6 +11,7 @@ import {
   switcherModifiersReleased,
 } from '../core/tab-switcher';
 import type { Settings } from '../core/types';
+import { createPageFit } from './page-fit';
 
 /**
  * Ultra-lightweight Vanilla JS left-edge hover overlay controller (~4.4KB gzip, zero React).
@@ -23,6 +24,8 @@ import type { Settings } from '../core/types';
  *   sidebar silhouette pinned at the left edge with zero flicker.
  * - Auto-unloads the iframe when the tab goes into the background (unless locked by active edit/modal).
  * - Self-repairs if an aggressive SPA removes the host element.
+ * - Docked (`settings.sidebarDocked`): the same panel stays open flush with the window's left edge and
+ *   `page-fit` lays the page out beside it. The hover machine is off meanwhile.
  */
 (() => {
   if (window.top !== window) return;
@@ -50,6 +53,9 @@ import type { Settings } from '../core/types';
   let commandBarOpenSeq = 0;
   let tabHidden = false;
   let nativeSidePanelOpen = false;
+  /** The sidebar is shown beside this page right now (the setting, minus the cases in `syncDock`). */
+  let docked = false;
+  const pageFit = createPageFit();
   let hostEl: HTMLDivElement | null = null;
   let shadow: ShadowRoot | null = null;
   let edgeEl: HTMLDivElement | null = null;
@@ -79,6 +85,7 @@ import type { Settings } from '../core/types';
   let lastKnownPointerX: number | null = null;
   let suppressStateReport = false;
   let observer: MutationObserver | null = null;
+  let dialogObserver: MutationObserver | null = null;
 
   const machine = new EdgeHoverMachine(
     {
@@ -97,6 +104,8 @@ import type { Settings } from '../core/types';
   function toUnzoomedPx(clientCoord: number): number {
     return clientCoord * pageZoom;
   }
+
+  const isSidebarShown = (): boolean => docked || machine.isOpen;
 
   function buildStyles(): string {
     return `
@@ -174,6 +183,30 @@ import type { Settings } from '../core/types';
           opacity 145ms ease,
           visibility 0s linear 0s;
       }
+      .arcline-panel.docked {
+        top: 0;
+        left: 0;
+        bottom: 0;
+        border-radius: 0;
+        visibility: visible;
+        opacity: 1;
+        pointer-events: auto;
+        transform: none;
+        transition: none;
+        will-change: auto;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        background: light-dark(#e8e8eb, #1e1e1f);
+        box-shadow: 1px 0 0 light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.1));
+      }
+      .arcline-glass-backing.docked {
+        top: 0;
+        left: 0;
+        bottom: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .arcline-panel.docked.stage-expanded,
       .arcline-panel.open.stage-expanded {
         top: 0;
         left: 0;
@@ -189,7 +222,7 @@ import type { Settings } from '../core/types';
         background: transparent;
         transition: none;
       }
-      .arcline-panel.open.stage-expanded .arcline-resize {
+      .arcline-panel.stage-expanded .arcline-resize {
         display: none;
       }
       .arcline-panel.resizing {
@@ -390,6 +423,7 @@ import type { Settings } from '../core/types';
     if (!Number.isFinite(nextZoom) || nextZoom <= 0.1 || nextZoom > 10) return;
     pageZoom = nextZoom;
     applyZoomCompensation();
+    syncDock();
   }
 
   /**
@@ -406,7 +440,7 @@ import type { Settings } from '../core/types';
     postToSidebar({ type: 'arcline:host-pointer-outside' });
   }
 
-  function postToSidebar(message: { type: string; sidebarWidth?: number }): void {
+  function postToSidebar(message: { type: string; sidebarWidth?: number; docked?: boolean }): void {
     if (!iframeLoaded || !iframeEl?.contentWindow || !EXT_ORIGIN) return;
     try {
       iframeEl.contentWindow.postMessage(message, EXT_ORIGIN);
@@ -416,14 +450,18 @@ import type { Settings } from '../core/types';
   }
 
   function postHostMetrics(): void {
-    postToSidebar({ type: 'arcline:host-metrics', sidebarWidth: settings.overlayWidthPx });
+    postToSidebar({
+      type: 'arcline:host-metrics',
+      sidebarWidth: settings.overlayWidthPx,
+      docked,
+    });
   }
 
   function applyDimensions(): void {
     if (edgeEl) {
       edgeEl.style.width = `${settings.edgeTriggerWidthPx}px`;
       edgeEl.style.pointerEvents =
-        settings.edgeHoverEnabled && !nativeSidePanelOpen ? 'auto' : 'none';
+        settings.edgeHoverEnabled && !nativeSidePanelOpen && !docked ? 'auto' : 'none';
     }
     if (glassBackdropEl) {
       glassBackdropEl.style.width = `${settings.overlayWidthPx}px`;
@@ -432,12 +470,13 @@ import type { Settings } from '../core/types';
       panelEl.style.width = `${settings.overlayWidthPx}px`;
     }
     applyZoomCompensation();
+    if (docked) pageFit.show(settings.overlayWidthPx / pageZoom);
     postHostMetrics();
   }
 
   function setStageExpanded(expanded: boolean): void {
     if (stageExpanded === expanded) return;
-    stageExpanded = expanded && machine.isOpen;
+    stageExpanded = expanded && isSidebarShown();
     if (stageExpanded) {
       // Paint the exact Space-tinted glass backing BEFORE resizing the cross-origin iframe
       // so Chromium's 1-frame OOPIF resize re-rasterization never flashes blank.
@@ -483,10 +522,12 @@ import type { Settings } from '../core/types';
 
     const glassBackdrop = document.createElement('div');
     glassBackdrop.className = 'arcline-glass-backing';
+    glassBackdrop.classList.toggle('docked', docked);
     glassBackdrop.setAttribute('data-arcline-glass-backing', 'true');
 
     const panel = document.createElement('div');
     panel.className = 'arcline-panel';
+    panel.classList.toggle('docked', docked);
     panel.setAttribute('data-arcline-panel', 'true');
 
     const resize = document.createElement('div');
@@ -558,6 +599,7 @@ import type { Settings } from '../core/types';
 
     wireResizeHandle(resize);
     applyDimensions();
+    if (docked) ensureSidebarIframeMounted();
   }
 
   function wireResizeHandle(handle: HTMLDivElement): void {
@@ -575,7 +617,10 @@ import type { Settings } from '../core/types';
       }
 
       const onMove = (ev: PointerEvent) => {
-        const nextWidth = Math.max(220, Math.min(560, Math.round(toUnzoomedPx(ev.clientX) - 8)));
+        const nextWidth = Math.max(
+          220,
+          Math.min(560, Math.round(toUnzoomedPx(ev.clientX) - (docked ? 0 : 8))),
+        );
         settings = { ...settings, overlayWidthPx: nextWidth };
         applyDimensions();
         machine.updateConfig(currentConfig());
@@ -602,12 +647,76 @@ import type { Settings } from '../core/types';
 
   function currentConfig() {
     return {
-      enabled: settings.edgeHoverEnabled,
+      enabled: settings.edgeHoverEnabled && !docked,
       triggerWidthPx: settings.edgeTriggerWidthPx,
       openDelayMs: settings.edgeOpenDelayMs,
       closeDelayMs: settings.edgeCloseDelayMs,
       panelWidthPx: settings.overlayWidthPx,
     };
+  }
+
+  /** Less room than this for the page is worse than no sidebar. */
+  const MIN_DOCKED_PAGE_PX = 360;
+
+  function canDockHere(): boolean {
+    // The Start Guide teaches the hover sidebar. A pop-up window has no toolbar and is sized to its page.
+    if (
+      location.protocol === 'chrome-extension:' &&
+      location.pathname.endsWith('/onboarding.html')
+    ) {
+      return false;
+    }
+    if (!window.toolbar.visible || document.fullscreenElement) return false;
+    return toUnzoomedPx(window.innerWidth) >= settings.overlayWidthPx + MIN_DOCKED_PAGE_PX;
+  }
+
+  /** Brings the docked sidebar in line with the setting and with what this page and window allow. */
+  function syncDock(): void {
+    if (disposed) return;
+    const next = settings.sidebarDocked && !nativeSidePanelOpen && canDockHere();
+    if (next !== docked) {
+      docked = next;
+      // Closes the hover sidebar when docking, and turns the edge back on when undocking.
+      suppressStateReport = docked;
+      machine.updateConfig(currentConfig());
+      suppressStateReport = false;
+      setStageExpanded(false);
+      panelEl?.classList.toggle('docked', docked);
+      glassBackdropEl?.classList.toggle('docked', docked);
+      if (docked) {
+        // With no body yet, the observer below mounts the panel as soon as there is one.
+        if (document.body) ensureHostMounted();
+        followModalDialog();
+        ensureSidebarIframeMounted();
+      } else {
+        pageFit.hide();
+        unloadIframeIfIdle();
+      }
+    }
+    applyDimensions();
+  }
+
+  /**
+   * An open modal dialog makes everything outside it unclickable, the sidebar included, so the host
+   * moves inside the dialog while it is open. `moveBefore` keeps the sidebar's frame loaded.
+   */
+  function followModalDialog(): void {
+    if (!hostEl || typeof document.documentElement.moveBefore !== 'function') return;
+    const dialogs = docked ? document.querySelectorAll('dialog:modal') : [];
+    const home = dialogs[dialogs.length - 1] ?? document.documentElement;
+    if (!hostEl.isConnected) {
+      document.documentElement.append(hostEl);
+    }
+    if (hostEl.parentNode === home) return;
+    if (hostEl.popover) hostEl.hidePopover();
+    home.moveBefore(hostEl, null);
+    if (home === document.documentElement) {
+      hostEl.popover = null;
+    } else {
+      // In the top layer itself, so a transform on the dialog cannot displace it.
+      hostEl.popover = 'manual';
+      hostEl.showPopover();
+    }
   }
 
   let overlaySrcPending = false;
@@ -760,7 +869,7 @@ import type { Settings } from '../core/types';
       overlaySrcPending = false;
       if (disposed || !panelEl) return;
       if (isExtensionInvalidated()) {
-        if (machine.isOpen) showReloadNotice();
+        if (isSidebarShown()) showReloadNotice();
         return;
       }
       if (iframeEl?.isConnected) return;
@@ -769,16 +878,16 @@ import type { Settings } from '../core/types';
         return;
       }
       // Retry once if the MV3 Service Worker was restarting transiently while the panel stayed open
-      if (machine.isOpen && overlayAuthRetries < 2) {
+      if (isSidebarShown() && overlayAuthRetries < 2) {
         overlayAuthRetries += 1;
         if (overlayRetryTimer) clearTimeout(overlayRetryTimer);
         overlayRetryTimer = setTimeout(() => {
           overlayRetryTimer = undefined;
-          if (machine.isOpen && !iframeEl?.isConnected) {
+          if (isSidebarShown() && !iframeEl?.isConnected) {
             ensureSidebarIframeMounted();
           }
         }, 250);
-      } else if (machine.isOpen) {
+      } else if (isSidebarShown()) {
         showReloadNotice();
       }
     });
@@ -1004,6 +1113,7 @@ import type { Settings } from '../core/types';
 
   function unloadIframeIfIdle(): void {
     if (!iframeEl || machine.isOpen || machine.isLocked) return;
+    if (docked && !document.hidden) return;
     iframeLoaded = false;
     iframeEl.remove();
     iframeEl = null;
@@ -1027,7 +1137,7 @@ import type { Settings } from '../core/types';
       const res = await chrome.storage.local.get(SETTINGS_KEY);
       settings = completeSettings(res[SETTINGS_KEY] as Partial<Settings> | undefined);
       machine.updateConfig(currentConfig());
-      applyDimensions();
+      syncDock();
     } catch {
       teardownIfInvalidated();
     }
@@ -1060,7 +1170,7 @@ import type { Settings } from '../core/types';
         suppressStateReport = false;
       }
     }
-    applyDimensions();
+    syncDock();
   }
 
   async function loadInitialZoom(): Promise<void> {
@@ -1076,20 +1186,29 @@ import type { Settings } from '../core/types';
     }
   }
 
+  /** When the browser would run a `document_idle` script: a page still being built sees no extra element. */
+  function pageIdle(): Promise<void> {
+    if (document.readyState !== 'loading') return Promise.resolve();
+    return new Promise((resolve) => {
+      document.addEventListener('DOMContentLoaded', () => setTimeout(resolve, 0), { once: true });
+    });
+  }
+
   async function bootstrapOverlay(): Promise<void> {
-    const [, init] = await Promise.all([loadInitialSettings(), loadInitialState()]);
+    const [init] = await Promise.all([loadInitialState(), loadInitialSettings(), pageIdle()]);
     if (disposed) return;
+    ensureHostMounted();
     const explicitEmptySpaceOpen =
       location.protocol === 'chrome-extension:' &&
       new URLSearchParams(location.search).get('openOverlay') === '1';
-    if (explicitEmptySpaceOpen || init.autoOpen) {
+    if (!docked && (explicitEmptySpaceOpen || init.autoOpen)) {
       armForceOpenGrace(360);
       machine.forceOpen();
     }
   }
 
   function teardownIfInvalidated(): void {
-    if (isExtensionInvalidated() && machine.isOpen) {
+    if (isExtensionInvalidated() && isSidebarShown()) {
       showReloadNotice();
     }
   }
@@ -1127,7 +1246,7 @@ import type { Settings } from '../core/types';
     if (!event.persisted || disposed) return;
     tabHidden = false;
     if (!hostEl?.isConnected) ensureHostMounted();
-    if (machine.isOpen) ensureSidebarIframeMounted();
+    if (isSidebarShown()) ensureSidebarIframeMounted();
     void loadInitialZoom();
   }
 
@@ -1141,6 +1260,8 @@ import type { Settings } from '../core/types';
     if (overlayRetryTimer) clearTimeout(overlayRetryTimer);
     if (graceCheckTimer) clearTimeout(graceCheckTimer);
     observer?.disconnect();
+    dialogObserver?.disconnect();
+    pageFit.hide();
     window.removeEventListener('pointermove', onPointerMove, true);
     window.removeEventListener('pointerdown', onPointerDown, true);
     window.removeEventListener('mousedown', onMouseDown, true);
@@ -1181,7 +1302,7 @@ import type { Settings } from '../core/types';
     }
     const unzoomedX = toUnzoomedPx(e.clientX);
     lastKnownPointerX = unzoomedX;
-    if (machine.isOpen && e.target !== hostEl) tellSidebarPointerOutside();
+    if (isSidebarShown() && e.target !== hostEl) tellSidebarPointerOutside();
     if (nativeSidePanelOpen) return;
     if (machine.isOpen && Date.now() < forceOpenGraceUntil) return;
     machine.handlePointerMove(unzoomedX, e.buttons);
@@ -1274,6 +1395,10 @@ import type { Settings } from '../core/types';
       e.preventDefault();
       e.stopPropagation();
       if (customAction === 'toggleSidebar') {
+        if (settings.sidebarDocked) {
+          void persistSettings({ sidebarDocked: false });
+          return;
+        }
         if (machine.isOpen) {
           machine.forceClose();
         } else {
@@ -1353,7 +1478,7 @@ import type { Settings } from '../core/types';
         iframeEl.remove();
         iframeEl = null;
       }
-      if (machine.isOpen && overlayAuthRetries < 2) {
+      if (isSidebarShown() && overlayAuthRetries < 2) {
         overlayAuthRetries += 1;
         ensureSidebarIframeMounted();
       }
@@ -1395,6 +1520,10 @@ import type { Settings } from '../core/types';
     }
   };
 
+  const HIDDEN_FRAME_KEEP_MS = 400;
+  /** Tabs left recently show the sidebar at once when they come back; older ones give up its memory. */
+  const DOCKED_FRAME_KEEP_MS = 3 * 60_000;
+
   function performTabHiddenUnload(): void {
     tabHidden = true;
     hotkeyModifiers = 'unknown';
@@ -1411,10 +1540,13 @@ import type { Settings } from '../core/types';
       suppressStateReport = false;
     }
     if (unloadTimer) clearTimeout(unloadTimer);
-    unloadTimer = setTimeout(() => {
-      unloadTimer = undefined;
-      unloadIframeIfIdle();
-    }, 400);
+    unloadTimer = setTimeout(
+      () => {
+        unloadTimer = undefined;
+        unloadIframeIfIdle();
+      },
+      docked ? DOCKED_FRAME_KEEP_MS : HIDDEN_FRAME_KEEP_MS,
+    );
   }
 
   const onVisibilityChange = () => {
@@ -1422,11 +1554,14 @@ import type { Settings } from '../core/types';
       performTabHiddenUnload();
     } else {
       tabHidden = false;
+      if (!docked) return;
+      clearTimeout(unloadTimer);
+      unloadTimer = undefined;
+      ensureSidebarIframeMounted();
     }
   };
 
   // Start up
-  ensureHostMounted();
   void bootstrapOverlay();
 
   window.addEventListener('pointermove', onPointerMove, true);
@@ -1440,28 +1575,37 @@ import type { Settings } from '../core/types';
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp, true);
   window.addEventListener('message', onWindowMessage);
-  window.addEventListener('resize', () => {
+  window.addEventListener('resize', (e) => {
+    if (!e.isTrusted) return;
+    syncDock();
     void loadInitialZoom();
   });
+  document.addEventListener('fullscreenchange', syncDock);
   document.documentElement.addEventListener('pointerleave', onDocumentPointerLeave);
   document.addEventListener('visibilitychange', onVisibilityChange);
 
   // Coalesced DOM self-repair for SPAs that rewrite documentElement children
   observer = new MutationObserver(() => {
     if (disposed || hostEl?.isConnected) return;
-    if (repairTimer) return;
+    if (docked && !hostEl && document.body) ensureHostMounted();
+    // Before the first mount there is nothing to repair.
+    if (repairTimer || !hostEl) return;
     repairTimer = setTimeout(() => {
       repairTimer = undefined;
       ensureHostMounted();
     }, 120);
   });
   observer.observe(document.documentElement, { childList: true });
+  dialogObserver = new MutationObserver(() => {
+    if (docked || hostEl?.popover) followModalDialog();
+  });
+  dialogObserver.observe(document, { subtree: true, attributeFilter: ['open'] });
 
   chrome.storage?.onChanged?.addListener((changes, area) => {
     if (disposed || area !== 'local' || !changes[SETTINGS_KEY]) return;
     settings = completeSettings(changes[SETTINGS_KEY].newValue as Partial<Settings> | undefined);
     machine.updateConfig(currentConfig());
-    applyDimensions();
+    syncDock();
   });
 
   chrome.runtime?.onMessage?.addListener((message: unknown, _sender, sendResponse) => {
@@ -1482,7 +1626,13 @@ import type { Settings } from '../core/types';
     // it was not in the picture.
     if (msg?.arclinePreviewClear) {
       sendResponse({
-        clear: !machine.isOpen && !commandBarOpen && !switcherFrameEl?.classList.contains('ready'),
+        clear:
+          !machine.isOpen &&
+          !stageExpanded &&
+          !commandBarOpen &&
+          !switcherFrameEl?.classList.contains('ready'),
+        // The docked sidebar is always in the picture: how much of its width to cut off.
+        dockedShare: docked ? settings.overlayWidthPx / toUnzoomedPx(window.innerWidth) : 0,
       });
       return false;
     }
@@ -1535,6 +1685,8 @@ import type { Settings } from '../core/types';
     if (!msg?.arclineOverlay) return false;
     if (msg.arclineOverlay === 'tab-hidden') {
       performTabHiddenUnload();
+    } else if (docked) {
+      // Already in view, and it stays.
     } else if (msg.arclineOverlay === 'open') {
       tabHidden = false;
       armForceOpenGrace(320);
@@ -1547,7 +1699,7 @@ import type { Settings } from '../core/types';
       tabHidden = false;
       machine.forceOpen();
     }
-    sendResponse({ ok: true, open: machine.isOpen });
+    sendResponse({ ok: true, open: isSidebarShown() });
     return false;
   });
 
