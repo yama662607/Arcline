@@ -20,6 +20,7 @@ Arc Browser の唯一無二のサイドバー体験を、**超軽量・低メモ
    - 通常は完全非表示（0px）。
    - `http(s)://` ページでは Vanilla JS（**1.0.4 の `dist/overlay.js` は 37.53 kB、gzip 10.60 kB。React ゼロ、ES import ゼロの IIFE**）が左端ホバーを検知し、初回ホバー時のみ拡張オリジン `iframe`（`sidepanel.html?mode=overlay`）を遅延ロードしてすりガラス表示（`backdrop-filter: blur(28px)`）。バックグラウンドタブは 400ms 後に自動アンロードして RAM を解放。
    - `chrome://`・`brave://`・New Tab ページではネイティブ `chrome.sidePanel` へフォールバック。
+   - 固定表示（`settings.sidebarDocked`、`⌃G`）はページの中に描く。ルートの padding でページを右に寄せ、それに従わない箱（`position: fixed`、`100vw` など）とメディアクエリだけを `content/page-fit.ts`・`content/media-fit.ts` が直す。margin でなく padding なのは、メニューの位置を計算するスクリプトがルートの左端を 0 とみなすため。
 5. **本物の Arc 実画面忠実 UI ＆ パワーアップ版 Space テーマスタジオ**:
    - マットチャコール（`Main`）＋低彩度スモーキーグラデーション＋プロシージャル SVG `feTurbulence` フィルム粒子ノイズ。
    - 1〜3 色マルチノード 2D カラーオービット、調和モード（自由／類似色／補色／3色調和）、Hex 直接入力、波型「鮮やかさ」スライダー、回転式ドット「粒子」ダイヤル、Space 別外観（自動／ライト／ダーク）、1 クリックプリセット。

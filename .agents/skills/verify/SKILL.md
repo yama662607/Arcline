@@ -55,7 +55,9 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Command Bar, ⌘T, start page modes | quick: `command-bar`, `new-tab-routing`, `mode`; e2e: `sidebar-workflows` |
 | Site search starts with Tab only (a prefix and a space stay ordinary text), in the Command Bar and the Start Guide demo | quick: `command-bar`, `CommandBar`; e2e: `sidebar-workflows`; Raycast keeps prefix + space: manual |
 | Service Worker restart, native Side Panel fallback | e2e: `resilience` |
-| Toggle Sidebar shortcut (docks the side panel) | keys: `sidebar-toggle` |
+| Sidebar docked in the page: every way a box escapes its room (fixed, absolute, 100vw, media queries, closed shadow roots), undocking gives the page back unchanged, zoom, width, later menus/drawers/dialogs, full screen, small windows, its own button | quick: `page-fit`, `tab-previews`; e2e: `page-dock` (compares with a real window that much narrower) |
+| Sidebar docked on real sites | manual: sites change; compare a page docked with the same page in a narrower window |
+| Toggle Sidebar shortcut (docks the sidebar beside the page) | keys: `sidebar-toggle`; on `brave://` pages, where the Side Panel stands in: manual |
 | Pin/Unpin shortcut | keys: `pin-toggle` |
 | Tab Switcher state (steps, rows, wrap, tap, digits, early input, clicks) | quick: `tab-switcher` |
 | Tab Switcher rows per Space, bound move keys, Space switch on release, unbound keys kept from the page | e2e: `tab-switcher`; keys: `letters-back`, `space-rows`, `space-arrows` |

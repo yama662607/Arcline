@@ -191,15 +191,15 @@ const scenarios = [
   },
   {
     name: 'sidebar-toggle',
-    what: 'Toggle Sidebar (bound to ⌃⇧Y here) docks Arcline in the side panel, and again closes it',
+    what: 'Toggle Sidebar (bound to ⌃⇧Y here) docks Arcline beside the page, and again hides it',
     mru: 'ABCD',
     keys: ['ctrl-down', 'shift-down', 'y', 'shift-up', 'ctrl-up', 'wait:900'],
     expect: 'D',
     surface: 'none',
-    check: async (ctx) => ((await sidePanelOpen(ctx)) ? [] : ['the side panel did not open']),
+    check: async (ctx) => ((await dockedInPage(ctx)) ? [] : ['the sidebar did not dock']),
     then: {
       keys: ['ctrl-down', 'shift-down', 'y', 'shift-up', 'ctrl-up', 'wait:900'],
-      check: async (ctx) => ((await sidePanelOpen(ctx)) ? ['the side panel did not close'] : []),
+      check: async (ctx) => ((await dockedInPage(ctx)) ? ['the sidebar did not undock'] : []),
     },
   },
   {
@@ -238,10 +238,13 @@ const scenarios = [
   },
 ];
 
-async function sidePanelOpen(ctx) {
-  return (await worker(ctx)).evaluate(
-    async () => (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length > 0,
-  );
+async function dockedInPage(ctx) {
+  return (await worker(ctx)).evaluate(async () => {
+    const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
+    const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
+    const page = await chrome.tabs.sendMessage(tab.id, { arclinePreviewClear: true }, { frameId: 0 });
+    return page.dockedShare > 0;
+  });
 }
 
 async function activeSpaceTitle(ctx) {
