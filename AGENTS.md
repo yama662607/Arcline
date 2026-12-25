@@ -22,6 +22,6 @@
 ## プロジェクト制約
 
 - 最新の作業状況と次にやることは [docs/HANDOFF_2026-12-13.md](docs/HANDOFF_2026-12-13.md)、詳細なアーキテクチャとハマりポイントは [docs/HANDOFF_STUDIO.md](docs/HANDOFF_STUDIO.md) を参照。
-- アプリ名とコードに `v2` 表記を入れない。拡張の版は `extension/public/manifest.json` の **1.0.5**（2026-12-23 にストアへ提出、審査待ち）。CLI パッケージ（`packages/arcline-cli`）とポータブル書き出し形式は **1.0.0** のまま別管理する。Chrome Web Store の公開版も **1.0.4**（2026-12-08 公開）。
+- アプリ名とコードに `v2` 表記を入れない。拡張の版は `extension/public/manifest.json` の **1.0.5**（2026-12-23 にストアへ提出し、審査を通過）。CLI パッケージ（`packages/arcline-cli`）とポータブル書き出し形式は **1.0.0** のまま別管理する。Chrome Web Store の公開版も **1.0.5**（2026-12-25 に公開を確認）。
 - `overlay.js` は MV3 `content_scripts` 制約のため `extension/vite.overlay.config.ts` で独立 IIFE ビルド（ES import ゼロ）を維持する。
 - 個人データ（`StorableSidebar.json`・実データスクショ・`refs/`）は絶対にコミットしない。
