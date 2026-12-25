@@ -1,16 +1,18 @@
 import { debugWarn, initDebugLogging } from '../core/debug-log';
 import { EdgeHoverMachine } from '../core/edge-hover';
+import { FRAME_TOKEN_REQUEST, type FrameTokenMessage } from '../core/frame-auth';
 import { IS_MAC } from '../core/platform';
-import { completeSettings, DEFAULT_SETTINGS } from '../core/settings';
+import { completeSettings, DEFAULT_SETTINGS, DOCKED_BACKGROUND_KEY } from '../core/settings';
 import { matchCustomShortcut, matchFavoriteShortcut } from '../core/shortcut-keys';
 import {
   noHotkeyModifierHeld,
-  type SwitcherInput,
   resolveSwitcherKeys,
+  type SwitcherInput,
   switcherKeyDown,
   switcherModifiersReleased,
 } from '../core/tab-switcher';
 import type { Settings } from '../core/types';
+import { holdFirstPaint } from './first-paint';
 import { createPageFit } from './page-fit';
 
 /**
@@ -37,7 +39,10 @@ import { createPageFit } from './page-fit';
   initDebugLogging();
   const HOST_ID = 'arcline-overlay-host';
   if (document.getElementById(HOST_ID)) return;
+  // An SVG or XML file opened by itself cannot show HTML elements.
+  if (!(document.documentElement instanceof HTMLElement)) return;
 
+  const firstPaint = holdFirstPaint();
   const SETTINGS_KEY = 'arcline:settings';
   const EXT_ORIGIN = chrome.runtime?.id ? `chrome-extension://${chrome.runtime.id}` : '';
   const PANEL_URL = chrome.runtime?.getURL?.('sidepanel.html?mode=overlay') ?? '';
@@ -55,6 +60,13 @@ import { createPageFit } from './page-fit';
   let nativeSidePanelOpen = false;
   /** The sidebar is shown beside this page right now (the setting, minus the cases in `syncDock`). */
   let docked = false;
+  /** The docked sidebar's last background, painted until its frame is there. */
+  let dockedBackground = '';
+  /** Paint it. */
+  let tints: ((background: string) => void)[] = [];
+  let settingsLoaded = false;
+  let zoomKnown = false;
+  let sidebarDrawn = false;
   const pageFit = createPageFit();
   let hostEl: HTMLDivElement | null = null;
   let shadow: ShadowRoot | null = null;
@@ -117,6 +129,9 @@ import { createPageFit } from './page-fit';
         z-index: 2147483647 !important;
         display: block !important;
         visibility: visible !important;
+      }
+      :host([data-arcline-held]) {
+        opacity: 0 !important;
       }
       .arcline-edge {
         position: fixed;
@@ -194,6 +209,7 @@ import { createPageFit } from './page-fit';
         transform: none;
         transition: none;
         will-change: auto;
+        color-scheme: light dark;
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
         background: light-dark(#e8e8eb, #1e1e1f);
@@ -205,6 +221,15 @@ import { createPageFit } from './page-fit';
         bottom: 0;
         border-radius: 0;
         box-shadow: none;
+      }
+      .arcline-tint {
+        display: none;
+        position: absolute;
+        z-index: -1;
+        inset: 0;
+      }
+      .docked:not(.stage-expanded) > .arcline-tint {
+        display: block;
       }
       .arcline-panel.docked.stage-expanded,
       .arcline-panel.open.stage-expanded {
@@ -502,6 +527,30 @@ import { createPageFit } from './page-fit';
     }
   }
 
+  /**
+   * Paints a Space's colours where the page cannot read them: a colour the user mixed would tell
+   * every site that it is the same person.
+   */
+  function addTint(parent: HTMLElement): void {
+    const layer = document.createElement('div');
+    layer.className = 'arcline-tint';
+    const paint = document.createElement('div');
+    paint.style.cssText = 'position: absolute; inset: 0;';
+    layer.attachShadow({ mode: 'closed' }).append(paint);
+    parent.prepend(layer);
+    tints.push((background) => {
+      paint.style.background = background;
+    });
+  }
+
+  function setDockedBackground(value: unknown): void {
+    // An Incognito page must not show it is the same person's either.
+    if (chrome.extension?.inIncognitoContext) return;
+    const next = typeof value === 'string' && isSafeBackdropCss(value) ? value : '';
+    dockedBackground = next;
+    for (const tint of tints) tint(next);
+  }
+
   function ensureHostMounted(): void {
     if (disposed || !document.documentElement) return;
     if (hostEl?.isConnected) return;
@@ -509,6 +558,8 @@ import { createPageFit } from './page-fit';
     const host = document.createElement('div');
     host.id = HOST_ID;
     host.setAttribute('data-arcline-overlay', 'true');
+    // The hold on the first paint does not reach a host that resets every style on itself.
+    host.toggleAttribute('data-arcline-held', firstPaint.held);
     const root = host.attachShadow({ mode: 'open' });
 
     const style = document.createElement('style');
@@ -597,9 +648,19 @@ import { createPageFit } from './page-fit';
       machine.handlePointerLeavePanel();
     });
 
+    tints = [];
+    addTint(glassBackdrop);
+    addTint(panel);
+    for (const tint of tints) tint(dockedBackground);
+
     wireResizeHandle(resize);
     applyDimensions();
-    if (docked) ensureSidebarIframeMounted();
+    if (docked) {
+      ensureSidebarIframeMounted();
+      // The page can paint from here on; a slow sidebar must not keep it waiting.
+      if (firstPaintTimer) clearTimeout(firstPaintTimer);
+      firstPaintTimer = setTimeout(showPage, FIRST_PAINT_HOLD_MS);
+    }
   }
 
   function wireResizeHandle(handle: HTMLDivElement): void {
@@ -655,6 +716,10 @@ import { createPageFit } from './page-fit';
     };
   }
 
+  const FIRST_PAINT_HOLD_MS = 150;
+  let firstPaintTimer: ReturnType<typeof setTimeout> | undefined;
+  const UPDATE_CHECK_MS = 2000;
+  let updateCheck: ReturnType<typeof setInterval> | undefined;
   /** Less room than this for the page is worse than no sidebar. */
   const MIN_DOCKED_PAGE_PX = 360;
 
@@ -683,7 +748,13 @@ import { createPageFit } from './page-fit';
       setStageExpanded(false);
       panelEl?.classList.toggle('docked', docked);
       glassBackdropEl?.classList.toggle('docked', docked);
+      clearInterval(updateCheck);
       if (docked) {
+        // Drop any hover backdrop so the page cannot read the Space's colour from the shadow root.
+        if (glassBackdropEl) glassBackdropEl.style.background = '';
+        // An update of the extension takes the sidebar's frame away without telling this page.
+        updateCheck = setInterval(teardownIfInvalidated, UPDATE_CHECK_MS);
+        overlayAuthRetries = 0;
         // With no body yet, the observer below mounts the panel as soon as there is one.
         if (document.body) ensureHostMounted();
         followModalDialog();
@@ -696,6 +767,10 @@ import { createPageFit } from './page-fit';
     applyDimensions();
   }
 
+  function watchDialogs(childList: boolean): void {
+    dialogObserver?.observe(document, { subtree: true, childList, attributeFilter: ['open'] });
+  }
+
   /**
    * An open modal dialog makes everything outside it unclickable, the sidebar included, so the host
    * moves inside the dialog while it is open. `moveBefore` keeps the sidebar's frame loaded.
@@ -705,23 +780,36 @@ import { createPageFit } from './page-fit';
     const dialogs = docked ? document.querySelectorAll('dialog:modal') : [];
     const home = dialogs[dialogs.length - 1] ?? document.documentElement;
     if (!hostEl.isConnected) {
+      // Removed together with the dialog it was in.
+      hostEl.popover = null;
       document.documentElement.append(hostEl);
+      watchDialogs(false);
     }
     if (hostEl.parentNode === home) return;
-    if (hostEl.popover) hostEl.hidePopover();
+    if (hostEl.popover) {
+      try {
+        hostEl.hidePopover();
+      } catch {
+        // Already detached or closed.
+      }
+    }
     home.moveBefore(hostEl, null);
+    // A page may also take the open dialog out of the document without closing it.
+    watchDialogs(home !== document.documentElement);
     if (home === document.documentElement) {
       hostEl.popover = null;
     } else {
       // In the top layer itself, so a transform on the dialog cannot displace it.
       hostEl.popover = 'manual';
-      hostEl.showPopover();
+      try {
+        hostEl.showPopover();
+      } catch {
+        hostEl.popover = null;
+      }
     }
   }
 
-  let overlaySrcPending = false;
   let overlayAuthRetries = 0;
-  let overlayRetryTimer: ReturnType<typeof setTimeout> | undefined;
 
   function isExtensionInvalidated(): boolean {
     try {
@@ -739,6 +827,7 @@ import { createPageFit } from './page-fit';
   }
 
   function showReloadNotice(): void {
+    clearInterval(updateCheck);
     ensureHostMounted();
     if (!panelEl) return;
     if (iframeEl) {
@@ -784,7 +873,9 @@ import { createPageFit } from './page-fit';
     dismissBtn.className = 'arcline-reload-dismiss';
     dismissBtn.textContent = isJa ? '閉じる' : 'Close';
     dismissBtn.addEventListener('click', () => {
-      machine.forceClose();
+      // Docked, the page gets the sidebar's place back.
+      if (docked) cleanup();
+      else machine.forceClose();
     });
 
     actions.append(reloadBtn, dismissBtn);
@@ -824,9 +915,23 @@ import { createPageFit } from './page-fit';
   }
 
   function isSafeBackdropCss(value: string): boolean {
-    if (value.length > 1024) return false;
+    if (value.length > 4096) return false;
     if (/[;{}\r\n]|url\s*\(|expression\s*\(|@import/i.test(value)) return false;
     return true;
+  }
+
+  function showPage(): void {
+    if (firstPaintTimer) clearTimeout(firstPaintTimer);
+    firstPaintTimer = undefined;
+    hostEl?.removeAttribute('data-arcline-held');
+    firstPaint.release();
+  }
+
+  /** Shows the page once it can stay as it is: with the sidebar drawn, or known to have none. */
+  function showPageWhenSettled(): void {
+    // Whether there is room for the sidebar depends on the zoom.
+    if (!settingsLoaded || (settings.sidebarDocked && !zoomKnown)) return;
+    if (!docked || sidebarDrawn) showPage();
   }
 
   function reportOverlayState(state: 'open' | 'closed'): void {
@@ -857,40 +962,42 @@ import { createPageFit } from './page-fit';
     iframeEl = iframe;
   }
 
+  /** Asked for while the frame loads, so its first question finds the answer under way. */
+  let sidebarToken: Promise<string | null> | null = null;
+
+  /** Tries again while the Service Worker is restarting and the sidebar is in view. */
+  async function sidebarTokenWithRetries(): Promise<string | null> {
+    for (;;) {
+      const token = await requestFrameToken('overlay');
+      if (token || !isSidebarShown() || overlayAuthRetries >= 2) return token;
+      overlayAuthRetries += 1;
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  }
+
+  async function answerFrame(frame: HTMLIFrameElement, kind: 'overlay' | 'modal'): Promise<void> {
+    let request: Promise<string | null>;
+    if (kind === 'overlay') {
+      request = sidebarToken ?? sidebarTokenWithRetries();
+      sidebarToken = null;
+    } else {
+      request = requestFrameToken('modal');
+    }
+    const answer: FrameTokenMessage = { arclineFrameToken: await request };
+    frame.contentWindow?.postMessage(answer, EXT_ORIGIN);
+  }
+
   function ensureSidebarIframeMounted(): void {
     if (disposed || !panelEl) return;
+    // A tab opened in the background loads the sidebar when it is first looked at.
+    if (docked && document.hidden) return;
     if (isExtensionInvalidated()) {
       showReloadNotice();
       return;
     }
-    if (iframeEl?.isConnected || overlaySrcPending || !PANEL_URL) return;
-    overlaySrcPending = true;
-    void requestFrameToken('overlay').then((token) => {
-      overlaySrcPending = false;
-      if (disposed || !panelEl) return;
-      if (isExtensionInvalidated()) {
-        if (isSidebarShown()) showReloadNotice();
-        return;
-      }
-      if (iframeEl?.isConnected) return;
-      if (token) {
-        mountSidebarIframe(`${PANEL_URL}#arclineToken=${token}`);
-        return;
-      }
-      // Retry once if the MV3 Service Worker was restarting transiently while the panel stayed open
-      if (isSidebarShown() && overlayAuthRetries < 2) {
-        overlayAuthRetries += 1;
-        if (overlayRetryTimer) clearTimeout(overlayRetryTimer);
-        overlayRetryTimer = setTimeout(() => {
-          overlayRetryTimer = undefined;
-          if (isSidebarShown() && !iframeEl?.isConnected) {
-            ensureSidebarIframeMounted();
-          }
-        }, 250);
-      } else if (isSidebarShown()) {
-        showReloadNotice();
-      }
-    });
+    if (iframeEl?.isConnected || !PANEL_URL) return;
+    sidebarToken = sidebarTokenWithRetries();
+    mountSidebarIframe(docked ? `${PANEL_URL}#docked=${settings.overlayWidthPx}` : PANEL_URL);
   }
 
   function showPanel(): void {
@@ -952,27 +1059,17 @@ import { createPageFit } from './page-fit';
       revealCommandBarFrame();
       return;
     }
-    void requestFrameToken('modal').then((token) => {
-      if (disposed || !commandBarOpen || seq !== commandBarOpenSeq || !cmdBackdropEl || !token) {
-        return;
-      }
-      if (cmdIframeEl?.isConnected) {
-        revealCommandBarFrame();
-        return;
-      }
-      const src = `${COMMAND_BAR_MODAL_URL}#arclineToken=${token}`;
-      const cmdFrame = document.createElement('iframe');
-      cmdFrame.className = 'arcline-cmd-frame';
-      cmdFrame.style.colorScheme = 'light';
-      cmdFrame.setAttribute('title', 'Arcline Command Bar');
-      cmdFrame.setAttribute('allow', 'clipboard-write');
-      cmdFrame.src = src;
-      cmdBackdropEl.append(cmdFrame);
-      cmdIframeEl = cmdFrame;
-      cmdRevealTimer = setTimeout(() => {
-        if (seq === commandBarOpenSeq) revealCommandBarFrame();
-      }, 400);
-    });
+    const cmdFrame = document.createElement('iframe');
+    cmdFrame.className = 'arcline-cmd-frame';
+    cmdFrame.style.colorScheme = 'light';
+    cmdFrame.setAttribute('title', 'Arcline Command Bar');
+    cmdFrame.setAttribute('allow', 'clipboard-write');
+    cmdFrame.src = COMMAND_BAR_MODAL_URL;
+    cmdBackdropEl.append(cmdFrame);
+    cmdIframeEl = cmdFrame;
+    cmdRevealTimer = setTimeout(() => {
+      if (seq === commandBarOpenSeq) revealCommandBarFrame();
+    }, 400);
   }
 
   let switcherReadyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1134,12 +1231,16 @@ import { createPageFit } from './page-fit';
 
   async function loadInitialSettings(): Promise<void> {
     try {
-      const res = await chrome.storage.local.get(SETTINGS_KEY);
+      const res = await chrome.storage.local.get([SETTINGS_KEY, DOCKED_BACKGROUND_KEY]);
       settings = completeSettings(res[SETTINGS_KEY] as Partial<Settings> | undefined);
+      setDockedBackground(res[DOCKED_BACKGROUND_KEY]);
       machine.updateConfig(currentConfig());
       syncDock();
     } catch {
       teardownIfInvalidated();
+    } finally {
+      settingsLoaded = true;
+      showPageWhenSettled();
     }
   }
 
@@ -1157,6 +1258,9 @@ import { createPageFit } from './page-fit';
       return { autoOpen: Boolean(res?.autoOpen) && !nativeSidePanelOpen };
     } catch {
       return { autoOpen: false };
+    } finally {
+      zoomKnown = true;
+      showPageWhenSettled();
     }
   }
 
@@ -1217,14 +1321,12 @@ import { createPageFit } from './page-fit';
   function suspendForBfcache(): void {
     if (unloadTimer) clearTimeout(unloadTimer);
     unloadTimer = undefined;
-    if (overlayRetryTimer) clearTimeout(overlayRetryTimer);
-    overlayRetryTimer = undefined;
     if (graceCheckTimer) clearTimeout(graceCheckTimer);
     graceCheckTimer = undefined;
     forceOpenGraceUntil = 0;
     closeTabSwitcher();
     closeCommandBarModal(true);
-    overlaySrcPending = false;
+    sidebarToken = null;
     overlayAuthRetries = 0;
     iframeLoaded = false;
     iframeEl?.remove();
@@ -1246,7 +1348,10 @@ import { createPageFit } from './page-fit';
     if (!event.persisted || disposed) return;
     tabHidden = false;
     if (!hostEl?.isConnected) ensureHostMounted();
-    if (isSidebarShown()) ensureSidebarIframeMounted();
+    // Settings may have changed while the page was kept for Back; mount only once refreshed.
+    void loadInitialSettings().then(() => {
+      if (!disposed && isSidebarShown()) ensureSidebarIframeMounted();
+    });
     void loadInitialZoom();
   }
 
@@ -1257,8 +1362,9 @@ import { createPageFit } from './page-fit';
     if (unloadTimer) clearTimeout(unloadTimer);
     if (repairTimer) clearTimeout(repairTimer);
     if (cmdRevealTimer) clearTimeout(cmdRevealTimer);
-    if (overlayRetryTimer) clearTimeout(overlayRetryTimer);
     if (graceCheckTimer) clearTimeout(graceCheckTimer);
+    showPage();
+    clearInterval(updateCheck);
     observer?.disconnect();
     dialogObserver?.disconnect();
     pageFit.hide();
@@ -1462,6 +1568,11 @@ import { createPageFit } from './page-fit';
           backdrop?: string;
         }
       | undefined;
+    if (msg?.type === FRAME_TOKEN_REQUEST) {
+      const frame = fromSidebar ? iframeEl : cmdIframeEl;
+      if (frame) void answerFrame(frame, fromSidebar ? 'overlay' : 'modal');
+      return;
+    }
     if (fromCommandBar && msg?.type === 'arcline:command-bar-ready') {
       revealCommandBarFrame();
       return;
@@ -1478,9 +1589,12 @@ import { createPageFit } from './page-fit';
         iframeEl.remove();
         iframeEl = null;
       }
-      if (isSidebarShown() && overlayAuthRetries < 2) {
+      if (!isSidebarShown()) return;
+      if (overlayAuthRetries < 2) {
         overlayAuthRetries += 1;
         ensureSidebarIframeMounted();
+      } else {
+        showReloadNotice();
       }
       return;
     }
@@ -1498,6 +1612,7 @@ import { createPageFit } from './page-fit';
       if (iframeEl) iframeEl.style.colorScheme = msg.scheme;
       resizeBadgeEl?.classList.toggle('light', msg.scheme === 'light');
       if (
+        !docked &&
         glassBackdropEl &&
         typeof msg.backdrop === 'string' &&
         msg.backdrop &&
@@ -1505,6 +1620,9 @@ import { createPageFit } from './page-fit';
       ) {
         glassBackdropEl.style.background = msg.backdrop;
       }
+    } else if (msg?.type === 'arcline:overlay-ready') {
+      sidebarDrawn = true;
+      showPageWhenSettled();
     } else if (msg?.type === 'arcline:overlay-enter') {
       sidebarToldPointerOutside = false;
       machine.handlePointerEnterPanel();
@@ -1599,10 +1717,13 @@ import { createPageFit } from './page-fit';
   dialogObserver = new MutationObserver(() => {
     if (docked || hostEl?.popover) followModalDialog();
   });
-  dialogObserver.observe(document, { subtree: true, attributeFilter: ['open'] });
+  watchDialogs(false);
 
   chrome.storage?.onChanged?.addListener((changes, area) => {
-    if (disposed || area !== 'local' || !changes[SETTINGS_KEY]) return;
+    if (disposed || area !== 'local') return;
+    if (changes[DOCKED_BACKGROUND_KEY])
+      setDockedBackground(changes[DOCKED_BACKGROUND_KEY].newValue);
+    if (!changes[SETTINGS_KEY]) return;
     settings = completeSettings(changes[SETTINGS_KEY].newValue as Partial<Settings> | undefined);
     machine.updateConfig(currentConfig());
     syncDock();

@@ -1,7 +1,7 @@
 /**
  * Entry for the Command Bar iframe that the overlay content script mounts over webpages
- * (`command-bar.html#arclineToken=...`). Unlike the start page it loads no overlay content script,
- * wallpaper store or page background, only the card.
+ * (`command-bar.html`). Unlike the start page it loads no overlay content script, wallpaper store or
+ * page background, only the card.
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -20,7 +20,7 @@ document.documentElement.style.background = 'transparent';
 document.body?.style.setProperty('background', 'transparent');
 
 const rootEl = document.getElementById('root');
-// Only ever mounted inside the overlay iframe with a valid one-time frame token
+// Only ever mounted inside the overlay iframe with a valid frame token
 if (rootEl) {
   void verifyFramedAccess('modal').then((allowed) => {
     if (!allowed) return;

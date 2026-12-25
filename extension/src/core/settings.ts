@@ -38,6 +38,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   switcherPreviews: true,
 });
 
+/** The docked sidebar's background (CSS), painted on the next page until its frame is there. */
+export const DOCKED_BACKGROUND_KEY = 'arcline:dockedBackground';
+
 const VALID_THEMES = new Set<ThemeMode>(['system', 'light', 'dark']);
 const VALID_LANGUAGES = new Set<LanguagePreference>(['auto', 'en', 'ja']);
 const VALID_SEARCH_ENGINES = new Set<SearchEngine>(['google', 'duckduckgo', 'brave']);

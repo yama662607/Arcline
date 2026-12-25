@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest';
-import { planWindowBox, rebaseMedia, rebasePercent, shiftForScriptPlaced } from '../page-fit';
+import {
+  planLayer,
+  planWindowBox,
+  rebaseMedia,
+  rebasePercent,
+  rebaseViewportUnits,
+  shiftForScriptPlaced,
+} from '../page-fit';
 
 const auto = { left: 'auto', right: 'auto', width: 'auto', minWidth: 'auto', maxWidth: 'none' };
 
@@ -85,5 +92,54 @@ describe('media queries', () => {
     ['(prefers-color-scheme: dark)'],
   ])('%s is not about the window width', (query) => {
     expect(rebaseMedia(query, 240)).toBe(query);
+  });
+});
+
+describe('viewport-covering layers', () => {
+  test('adds padding and leaves position alone', () => {
+    expect(planLayer({ ...auto, paddingLeft: '12px' }, false, 240, 1440)).toEqual({
+      'padding-left': 'calc(12px + 240px)',
+    });
+  });
+
+  test('shrinks a content-box layer whose width spans the window', () => {
+    const plan = planLayer(
+      { ...auto, width: '100%', minWidth: '1440px', paddingLeft: '0px' },
+      true,
+      240,
+      1440,
+    );
+    expect(resolve(plan.width ?? '', 1440)).toBeCloseTo(1200);
+    expect(plan['padding-left']).toBe('calc(0px + 240px)');
+    expect(plan['min-width']).toBe('1200px');
+  });
+});
+
+describe('viewport units', () => {
+  test.each([
+    ['width: 100vw;', 'width: calc(100vw - 240px);'],
+    ['width: 100vi;', 'width: calc(100vi - 240px);'],
+    [
+      'width: 50svi; max-width: 80lvi; min-width: 20dvi;',
+      'width: calc(50svi - 120px); max-width: calc(80lvi - 192px); min-width: calc(20dvi - 48px);',
+    ],
+    ['margin-left: calc(50% - 50vw);', 'margin-left: calc(50% - calc(50vw - 120px));'],
+    ['margin-left: -50vw;', 'margin-left: calc(-50vw - -120px);'],
+    ['width: min(25vw, 350px);', 'width: min(calc(25vw - 60px), 350px);'],
+    ['font-size: .5vw; --gap: 2dvw;', 'font-size: calc(.5vw - 1.2px); --gap: calc(2dvw - 4.8px);'],
+  ])('%s', (css, expected) => {
+    expect(rebaseViewportUnits(css, 240)).toBe(expected);
+  });
+  test.each([
+    ['url("/img/100vw.png")'],
+    ['url(/img/100vw.png)'],
+    ['"100vw"'],
+    ["'it\\'s 100vw'"],
+    ['height: 100vh;'],
+    ['width: var(--w-50vw);'],
+    ['left: 0vw;'],
+    ['color: #11vw11;'],
+  ])('%s stays', (css) => {
+    expect(rebaseViewportUnits(css, 240)).toBe(css);
   });
 });

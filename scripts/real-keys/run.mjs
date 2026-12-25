@@ -191,14 +191,14 @@ const scenarios = [
   },
   {
     name: 'sidebar-toggle',
-    what: 'Toggle Sidebar (bound to ⌃⇧Y here) docks Arcline beside the page, and again hides it',
+    what: 'Toggle Sidebar (its default ⌃G) docks Arcline beside the page, and again hides it',
     mru: 'ABCD',
-    keys: ['ctrl-down', 'shift-down', 'y', 'shift-up', 'ctrl-up', 'wait:900'],
+    keys: ['ctrl-down', 'g', 'ctrl-up', 'wait:900'],
     expect: 'D',
     surface: 'none',
     check: async (ctx) => ((await dockedInPage(ctx)) ? [] : ['the sidebar did not dock']),
     then: {
-      keys: ['ctrl-down', 'shift-down', 'y', 'shift-up', 'ctrl-up', 'wait:900'],
+      keys: ['ctrl-down', 'g', 'ctrl-up', 'wait:900'],
       check: async (ctx) => ((await dockedInPage(ctx)) ? ['the sidebar did not undock'] : []),
     },
   },
@@ -432,7 +432,6 @@ async function setUp() {
           ...(tab
             ? [await set('open-tab-switcher', 'Ctrl+Tab'), await set('open-tab-switcher-back', 'Ctrl+Shift+Tab')]
             : []),
-          await set('toggle-sidebar', 'Ctrl+Shift+Y'),
         ];
       },
       [extId, hotkey === 'tab'],

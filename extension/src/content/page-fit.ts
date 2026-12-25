@@ -1,5 +1,5 @@
-import { type FitPlan, planWindowBox, shiftForScriptPlaced } from '../core/page-fit';
-import { createMediaFit } from './media-fit';
+import { type FitPlan, planLayer, planWindowBox, shiftForScriptPlaced } from '../core/page-fit';
+import { createSheetFit } from './sheet-fit';
 
 /**
  * Lays the page out in the part of the window the docked sidebar leaves free.
@@ -10,7 +10,10 @@ import { createMediaFit } from './media-fit';
  * - boxes positioned against the window (fixed, or absolute with no positioned ancestor);
  * - boxes as wide as the window (`100vw`), which would stick out on the right;
  * - of the first kind, those a script placed from what is on screen: already right, only kept clear.
- * Media queries about the window's width are answered for the free area (`media-fit`).
+ * Transparent layers over the whole window, in which libraries place menus by window coordinates,
+ * keep their place too and get padding like the root.
+ * `sheet-fit` rewrites `vw` units and width media queries in the page's stylesheets first; what is
+ * left for this module are the boxes no stylesheet rule can put right.
  */
 export interface PageFit {
   /** Fits the page beside a sidebar `inset` CSS px wide. Call again to change the width. */
@@ -27,9 +30,14 @@ interface SavedStyle {
 
 /** Below this many elements a change is handled at once; more waits for the next frame. */
 const SMALL_CHANGE = 400;
+/** A page's own observer may answer every correction with a change of its own, without end. */
+const RUNS_AT_ONCE_PER_FRAME = 20;
 const FULL_SCAN_DELAY_MS = 120;
 /** A full scan may take at most about 1/20 of the time on a page that keeps changing. */
 const FULL_SCAN_COST_FACTOR = 20;
+/** Up to this cost, a full scan can follow the sidebar's edge as it is dragged. */
+const CHEAP_SCAN_MS = 8;
+const DRAG_PAUSE_MS = 150;
 /** Late stylesheets, custom elements and scripts leave no mutation to react to. */
 const SETTLE_SCANS_MS = [0, 400, 1500, 4000];
 const MOVES_SIDEWAYS = /\ball\b|left|right|width|margin|inset/;
@@ -69,14 +77,23 @@ function holdsFixed(s: CSSStyleDeclaration): boolean {
   );
 }
 
-function isAgainstWindow(el: Element, position: string): boolean {
+/** `layers`: boxes that still start at the window's edge, so being placed in one is the same. */
+function isAgainstWindow(el: Element, position: string, layers: ReadonlySet<Element>): boolean {
   if (el.matches(':modal, :popover-open')) return true;
   for (let p = flatParent(el); p && p !== root; p = flatParent(p)) {
     const s = getComputedStyle(p);
-    if (position === 'absolute' && s.position !== 'static') return false;
-    if (holdsFixed(s)) return false;
+    if (holdsFixed(s) || (position === 'absolute' && s.position !== 'static')) return layers.has(p);
   }
   return true;
+}
+
+function hasOwnText(el: Element): boolean {
+  return [...el.childNodes].some((node) => node instanceof Text && node.data.trim() !== '');
+}
+
+function isFlexItem(el: Element): boolean {
+  const parent = flatParent(el);
+  return parent !== null && getComputedStyle(parent).display.includes('flex');
 }
 
 function isOwnElement(el: Element): boolean {
@@ -103,15 +120,23 @@ export function createPageFit(): PageFit {
   const saved = new Map<StyledElement, Map<string, SavedStyle>>();
   /** Every box found to be positioned against the window, corrected or not. */
   const againstWindow = new Set<StyledElement>();
+  const layers = new Set<Element>();
   const roots = new Set<Document | ShadowRoot>();
-  const media = createMediaFit();
+  /** Shadow roots whose stylesheets are to be read at the next run; the document's always are. */
+  const unreadRoots = new Set<ShadowRoot>();
+  const sheets = createSheetFit();
   const added = new Set<Element>();
   const touched = new Set<Element>();
   let frame = 0;
+  let scanFrame = 0;
+  let runsThisFrame = 0;
   let fullTimer: ReturnType<typeof setTimeout> | undefined;
   let lastScanCost = 0;
+  let lastScanEnd = 0;
   let settleTimers: ReturnType<typeof setTimeout>[] = [];
   let pageTold = true;
+  /** The user has pressed something: a box over the content may be a menu they opened. */
+  let interacted = false;
 
   const windowWidth = () => root.clientWidth;
 
@@ -170,6 +195,19 @@ export function createPageFit(): PageFit {
     held: boolean;
   }
 
+  /**
+   * Whether the box is a layer laid over the page to put menus and dialogs in. Not told apart from
+   * a page whose whole interface is one fixed box unless something gives it away.
+   */
+  function isLayer(el: Element, position: string, isNew: boolean): boolean {
+    const rect = el.getBoundingClientRect();
+    if (Math.abs(rect.left) > 1 || Math.abs(rect.width - windowWidth()) > 1) return false;
+    if (rect.height < 1) return true;
+    if (position !== 'fixed' || rect.top > 1 || rect.height < window.innerHeight - 1) return false;
+    const { pointerEvents, visibility } = getComputedStyle(el);
+    return pointerEvents === 'none' || visibility === 'hidden' || (interacted && isNew);
+  }
+
   function planFor(el: StyledElement, position: string): Omit<Fit, 'held'> | null {
     const map = el.computedStyleMap();
     const value = (prop: string) => String(map.get(prop) ?? 'auto');
@@ -182,6 +220,16 @@ export function createPageFit(): PageFit {
     };
     const before = el.getBoundingClientRect();
     const W = windowWidth();
+    if (layers.has(el)) {
+      const contentWidth = value('box-sizing') === 'content-box';
+      const plan = planLayer(
+        { ...box, paddingLeft: value('padding-left') },
+        contentWidth,
+        inset,
+        W,
+      );
+      return { el, plan, before, exact: true };
+    }
     if (!isScriptPlaced(el.style, box.left) || before.width >= W - 1) {
       return { el, plan: planWindowBox(box, inset, W), before, exact: false };
     }
@@ -224,19 +272,28 @@ export function createPageFit(): PageFit {
     for (const [el, prop, value] of late) write(el, prop, value);
   }
 
-  function fitAgainstWindow(elements: Iterable<Element>): void {
+  /** `remeasure`: what in-flow boxes were given is taken back too, to be worked out again after this. */
+  function fitAgainstWindow(elements: Iterable<Element>, remeasure: boolean): void {
     const boxes: [StyledElement, string, boolean][] = [];
     for (const el of elements) {
       const position = getComputedStyle(el).position;
       const candidate = position === 'fixed' || position === 'absolute';
-      if (!el.isConnected || !candidate || !('style' in el) || !isAgainstWindow(el, position)) {
+      if (
+        !el.isConnected ||
+        !candidate ||
+        !('style' in el) ||
+        !isAgainstWindow(el, position, layers)
+      ) {
         const known = el as StyledElement;
-        againstWindow.delete(known);
-        if (el.isConnected) restore(known);
-        else saved.delete(known);
+        const wasAgainstWindow = againstWindow.delete(known);
+        layers.delete(known);
+        if (!el.isConnected) saved.delete(known);
+        else if (wasAgainstWindow || remeasure) restore(known);
         continue;
       }
-      boxes.push([el as StyledElement, position, saved.has(el as StyledElement)]);
+      const box = el as StyledElement;
+      if (!layers.has(box) && isLayer(box, position, !againstWindow.has(box))) layers.add(box);
+      boxes.push([box, position, saved.has(box)]);
     }
     if (boxes.length === 0) return;
 
@@ -281,7 +338,9 @@ export function createPageFit(): PageFit {
       const now = saved.get(el);
       if (!now || [...now].every(([prop, s]) => was.get(prop)?.ours === s.ours)) continue;
       sliding.push([el, new Map(now)]);
-      for (const [prop, s] of was) el.style.setProperty(prop, s.ours, 'important');
+      for (const [prop, s] of was) {
+        if (now.has(prop)) el.style.setProperty(prop, s.ours, 'important');
+      }
     }
     for (const [el] of held) void getComputedStyle(el).left;
     for (const [el, value, priority] of held) {
@@ -292,6 +351,32 @@ export function createPageFit(): PageFit {
     for (const [el, target] of sliding) {
       for (const [prop, s] of target) el.style.setProperty(prop, s.ours, 'important');
     }
+  }
+
+  /**
+   * In-flow boxes held wider than their room by a minimum the window alone would fit, from a wide
+   * layout chosen by a stylesheet that cannot be read: a `min-width`, or a flex item's content.
+   */
+  function fitMinWidths(all: Element[]): void {
+    const W = windowWidth();
+    const room = W - inset;
+    const wide: [StyledElement, number][] = [];
+    for (const el of all) {
+      const rect = el.getBoundingClientRect();
+      if (rect.right <= W + 1 || rect.width <= room + 1 || rect.width > W + 1) continue;
+      if (!('style' in el)) continue;
+      const { minWidth } = getComputedStyle(el);
+      const byMinWidth = Math.abs(Number.parseFloat(minWidth) - rect.width) <= 1;
+      // Centred, such an item also reaches under the sidebar.
+      const byContent = minWidth === 'auto' && rect.left < inset - 1 && isFlexItem(el);
+      if (!byMinWidth && !byContent) continue;
+      let p = flatParent(el);
+      while (p && p !== document.body && getComputedStyle(p).overflowX === 'visible') {
+        p = flatParent(p);
+      }
+      if (p === document.body) wide.push([el as StyledElement, byMinWidth ? W - rect.left : 0]);
+    }
+    for (const [el, width] of wide) write(el, 'min-width', `${width}px`);
   }
 
   /** In-flow boxes as wide as the window: `width: 100vw`, or pulled out with negative margins. */
@@ -334,6 +419,32 @@ export function createPageFit(): PageFit {
     }
   }
 
+  /**
+   * Whether a side bar of the page itself lies over its content. The page's script then laid the
+   * bar out for the whole window while its stylesheets, rewritten, made room for a narrow one.
+   */
+  function ownBarCoversContent(): boolean {
+    const height = window.innerHeight;
+    for (const el of againstWindow) {
+      const bar = el.getBoundingClientRect();
+      if (Math.abs(bar.left - inset) > 1 || bar.height < height * 0.6) continue;
+      if (bar.width < 40 || bar.width > (windowWidth() - inset) / 2) continue;
+      if (getComputedStyle(el).position !== 'fixed') continue;
+      const covered = new Set<Element>();
+      for (const across of [0.25, 0.5, 0.75, 0.98]) {
+        for (let y = height * 0.05; y < height; y += height * 0.05) {
+          const stack = document.elementsFromPoint(bar.left + bar.width * across, y);
+          if (!stack[0] || !el.contains(stack[0])) continue;
+          for (const under of stack) {
+            if (!el.contains(under) && !under.contains(el) && hasOwnText(under)) covered.add(under);
+          }
+        }
+      }
+      if (covered.size >= 3) return true;
+    }
+    return false;
+  }
+
   function applyRootInset(): void {
     if (!document.adoptedStyleSheets.includes(sheet)) document.adoptedStyleSheets.push(sheet);
     if (Math.abs(Number.parseFloat(getComputedStyle(root).paddingLeft) - inset) > 1) {
@@ -350,9 +461,11 @@ export function createPageFit(): PageFit {
     frame = 0;
     if (inset === 0) return;
     takeRecords();
-    media.update(roots, inset, windowWidth());
+    applyRootInset();
     const elements: Element[] = [];
     for (const el of added) if (el.isConnected) collect(el, elements);
+    sheets.update([document, ...unreadRoots], inset, windowWidth());
+    unreadRoots.clear();
     const candidates = new Set<Element>(elements);
     for (const el of touched) {
       candidates.add(el);
@@ -360,13 +473,15 @@ export function createPageFit(): PageFit {
     }
     added.clear();
     touched.clear();
-    fitAgainstWindow(candidates);
+    fitAgainstWindow(candidates, false);
     observer.takeRecords();
   }
 
   function fullScan(): void {
     clearTimeout(fullTimer);
     fullTimer = undefined;
+    cancelAnimationFrame(scanFrame);
+    scanFrame = 0;
     if (inset === 0) return;
     const start = performance.now();
     takeRecords();
@@ -381,11 +496,19 @@ export function createPageFit(): PageFit {
     const body = all.indexOf(root);
     if (body >= 0) all.splice(body, 1);
     for (const el of againstWindow) if (!el.isConnected) againstWindow.delete(el);
-    media.update(roots, inset, windowWidth());
-    fitAgainstWindow(all);
+    for (const el of layers) if (!el.isConnected) layers.delete(el);
+    sheets.update(roots, inset, windowWidth());
+    unreadRoots.clear();
+    fitAgainstWindow(all, true);
     fitFullBleed(all);
+    fitMinWidths(all);
     observer.takeRecords();
-    lastScanCost = performance.now() - start;
+    lastScanEnd = performance.now();
+    lastScanCost = lastScanEnd - start;
+    if (!interacted && sheets.queriesChanged() && ownBarCoversContent()) {
+      sheets.releaseQueries();
+      fullScan();
+    }
   }
 
   function scheduleFullScan(): void {
@@ -394,22 +517,44 @@ export function createPageFit(): PageFit {
     fullTimer = setTimeout(fullScan, delay);
   }
 
+  /** Before the next paint, unless the page keeps asking and each scan is costly. */
+  function scanBeforePaint(): void {
+    if (performance.now() - lastScanEnd < lastScanCost * 4) scheduleFullScan();
+    else if (scanFrame === 0) scanFrame = requestAnimationFrame(fullScan);
+  }
+
+  function isOverwritten(el: StyledElement): boolean {
+    const props = saved.get(el);
+    if (!props) return false;
+    return [...props].some(([prop, { ours }]) => el.style.getPropertyValue(prop) !== ours);
+  }
+
   /** Returns how many elements the change may concern. */
   function note(record: MutationRecord): number {
     let size = 0;
     if (record.type === 'childList') {
+      const within = record.target.getRootNode();
+      if (record.target instanceof HTMLStyleElement) {
+        if (within instanceof ShadowRoot) unreadRoots.add(within);
+        return 1;
+      }
       for (const node of record.addedNodes) {
         if (!(node instanceof Element) || isOwnElement(node)) continue;
+        if (within instanceof ShadowRoot && node.matches('style, link')) unreadRoots.add(within);
         added.add(node);
         size += 1 + node.childElementCount * 4;
       }
       return size;
     }
-    const target = record.target as Element;
+    const target = record.target as StyledElement;
     if (isOwnElement(target)) return 0;
     touched.add(target);
     // A class high up can turn any descendant into a fixed box.
-    if (record.attributeName !== 'style' && target.firstElementChild) scheduleFullScan();
+    if (record.attributeName !== 'style' && (target.firstElementChild || saved.has(target))) {
+      scheduleFullScan();
+    }
+    // An in-flow box given a new size of its own can only be fitted by a full scan.
+    if (!againstWindow.has(target) && isOverwritten(target)) scheduleFullScan();
     return 1;
   }
 
@@ -418,13 +563,29 @@ export function createPageFit(): PageFit {
     for (const record of records) size += note(record);
     if (size === 0) return;
     // At once, so a menu is right in its first frame; big changes share the frame's own layout.
-    if (size < SMALL_CHANGE && document.readyState !== 'loading') run();
-    else if (frame === 0) frame = requestAnimationFrame(run);
+    const small = size < SMALL_CHANGE && document.readyState !== 'loading';
+    if (small && runsThisFrame < RUNS_AT_ONCE_PER_FRAME) {
+      if (runsThisFrame === 0) {
+        requestAnimationFrame(() => {
+          runsThisFrame = 0;
+        });
+      }
+      runsThisFrame += 1;
+      run();
+    } else if (frame === 0) {
+      frame = requestAnimationFrame(run);
+    }
+  });
+
+  /** A page that assigns `document.adoptedStyleSheets` drops the root's padding and says nothing. */
+  const rootSize = new ResizeObserver(() => {
+    if (inset > 0) applyRootInset();
   });
 
   function observe(node: Document | ShadowRoot): void {
     if (roots.has(node)) return;
     roots.add(node);
+    if (node instanceof ShadowRoot) unreadRoots.add(node);
     observer.observe(node, { childList: true, subtree: true, attributes: true });
   }
 
@@ -433,7 +594,8 @@ export function createPageFit(): PageFit {
     settleTimers = SETTLE_SCANS_MS.map((delay) =>
       setTimeout(() => {
         fullScan();
-        tellPage();
+        // Menus close when the window is resized.
+        if (!interacted) tellPage();
       }, delay),
     );
   }
@@ -447,7 +609,10 @@ export function createPageFit(): PageFit {
 
   const onLoad = (e: Event) => {
     // A stylesheet arrived: settle the page again before it is painted.
-    if (e.target instanceof HTMLLinkElement) requestAnimationFrame(fullScan);
+    if (e.target instanceof HTMLLinkElement && e.target.sheet) scanBeforePaint();
+  };
+  const onInteraction = () => {
+    interacted = true;
   };
   const onResize = (e: Event) => {
     if (e.isTrusted) scheduleFullScan();
@@ -471,12 +636,23 @@ export function createPageFit(): PageFit {
     pageTold = document.readyState !== 'complete';
     if (first) {
       observe(document);
+      rootSize.observe(root);
       document.addEventListener('load', onLoad, true);
       document.addEventListener('DOMContentLoaded', settle);
       window.addEventListener('load', settle);
       window.addEventListener('resize', onResize);
       document.addEventListener('scrollend', scheduleFullScan, true);
       document.addEventListener('click', scheduleFullScan, true);
+      document.addEventListener('pointerdown', onInteraction, true);
+      document.addEventListener('keydown', onInteraction, true);
+    } else if (lastScanCost > CHEAP_SCAN_MS) {
+      applyRootInset();
+      clearTimeout(fullTimer);
+      fullTimer = setTimeout(() => {
+        fullScan();
+        tellPage();
+      }, DRAG_PAUSE_MS);
+      return;
     }
     fullScan();
     if (document.readyState === 'loading') return;
@@ -488,10 +664,14 @@ export function createPageFit(): PageFit {
     if (inset === 0) return;
     inset = 0;
     observer.disconnect();
+    rootSize.disconnect();
     roots.clear();
-    media.reset();
+    unreadRoots.clear();
+    sheets.reset();
     cancelAnimationFrame(frame);
+    cancelAnimationFrame(scanFrame);
     frame = 0;
+    scanFrame = 0;
     clearTimeout(fullTimer);
     fullTimer = undefined;
     for (const timer of settleTimers) clearTimeout(timer);
@@ -502,9 +682,12 @@ export function createPageFit(): PageFit {
     window.removeEventListener('resize', onResize);
     document.removeEventListener('scrollend', scheduleFullScan, true);
     document.removeEventListener('click', scheduleFullScan, true);
+    document.removeEventListener('pointerdown', onInteraction, true);
+    document.removeEventListener('keydown', onInteraction, true);
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
     for (const el of [...saved.keys()]) restore(el);
     againstWindow.clear();
+    layers.clear();
     pageTold = false;
     tellPage();
   }

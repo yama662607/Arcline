@@ -12,7 +12,7 @@ export interface WindowBox {
   maxWidth: string;
 }
 
-export type FitProp = 'left' | 'right' | 'width' | 'min-width' | 'max-width';
+export type FitProp = 'left' | 'right' | 'width' | 'min-width' | 'max-width' | 'padding-left';
 export type FitPlan = Partial<Record<FitProp, string>>;
 
 const PERCENT_RE = /(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)%/gi;
@@ -49,6 +49,25 @@ export function planWindowBox(box: WindowBox, inset: number, windowWidth: number
   for (const [prop, before, after] of rest) {
     if (after !== before) plan[prop] = after;
   }
+  return plan;
+}
+
+/**
+ * For a box that must go on starting at the window's edge, because scripts place its children by
+ * window coordinates: its content is moved with padding instead. `contentWidth`: the width it is
+ * given leaves the padding out.
+ */
+export function planLayer(
+  box: WindowBox & { paddingLeft: string },
+  contentWidth: boolean,
+  inset: number,
+  windowWidth: number,
+): FitPlan {
+  const plan: FitPlan = { 'padding-left': `calc(${box.paddingLeft} + ${px(inset)})` };
+  if (!contentWidth) return plan;
+  const { width, 'min-width': minWidth } = planWindowBox(box, inset, windowWidth);
+  if (width) plan.width = width;
+  if (minWidth) plan['min-width'] = minWidth;
   return plan;
 }
 
@@ -96,5 +115,17 @@ export function rebaseMedia(media: string, inset: number): string {
           : `${before}calc(${length} + ${px(inset)})${after}`,
       ),
     media,
+  );
+}
+
+/** A `vw` length, or something in which one is only text: an address, a string. */
+const VIEWPORT_WIDTH_UNIT =
+  /url\([^)]*\)|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|(?<![\w.#-])(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)([sld]?v(?:w|i)\b)/gi;
+
+/** A CSS value whose `vw` lengths are shares of the free area instead of the window. */
+export function rebaseViewportUnits(css: string, inset: number): string {
+  if (!/v[wi]\b/i.test(css)) return css;
+  return css.replace(VIEWPORT_WIDTH_UNIT, (whole, share: string | undefined, unit: string) =>
+    !Number(share) ? whole : `calc(${share}${unit} - ${px((Number(share) * inset) / 100)})`,
   );
 }

@@ -2,7 +2,8 @@ import { Check, ChevronLeft, ChevronRight, Link2, Search, X } from 'lucide-react
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isNeutralHue } from '../core/colors';
 import { debugWarn } from '../core/debug-log';
-import { DEFAULT_SETTINGS } from '../core/settings';
+import { isImeComposing } from '../core/ime';
+import { DEFAULT_SETTINGS, DOCKED_BACKGROUND_KEY } from '../core/settings';
 import { matchFavoriteShortcut } from '../core/shortcut-keys';
 import { buildSpaceBackgroundCss, primaryHueFromTheme } from '../core/space-theme';
 import type { ImportedSidebar, PinnedNode, Space, SpaceTheme } from '../core/types';
@@ -17,8 +18,8 @@ import { saveSettings, sendCommand, toggleFolderOpen } from './api';
 import { ArchiveFan } from './components/ArchiveFan';
 import { ContextMenu, type ContextMenuState } from './components/ContextMenu';
 import { Favicon } from './components/Favicon';
-import { FOLDER_PEEK_WIDTH } from './components/FolderPeek';
 import { FavoritesGrid } from './components/FavoritesGrid';
+import { FOLDER_PEEK_WIDTH } from './components/FolderPeek';
 import { PinnedTree } from './components/PinnedTree';
 import { SettingsModal, type SettingsTabId } from './components/SettingsModal';
 import { SpaceGlyph } from './components/SpaceGlyph';
@@ -27,12 +28,11 @@ import { SpaceSwitcher } from './components/SpaceSwitcher';
 import { SpaceThemeModal } from './components/SpaceThemeModal';
 import { TemporaryTabs } from './components/TemporaryTabs';
 import { UpdateNotice } from './components/UpdateNotice';
-import { useScrollRestore } from './hooks/use-scroll-restore';
 import { POINTER_LEFT_SIDEBAR_EVENT } from './hooks/use-folder-peek';
+import { useScrollRestore } from './hooks/use-scroll-restore';
 import { useSpaceSwipe } from './hooks/use-space-swipe';
 import { useT } from './i18n';
 import { buildSidebarMenus } from './sidebar-menus';
-import { isImeComposing } from '../core/ime';
 
 interface QuickSearchHit {
   key: string;
@@ -78,6 +78,12 @@ function isRestrictedTabUrl(url?: string): boolean {
   return !url.includes('/empty-space.html');
 }
 
+/** The page tells a docked sidebar its width up front, so its first paint is already right. */
+function dockedWidthFromHash(): number | null {
+  const match = /^#docked=(\d{3})$/.exec(window.location.hash);
+  return match ? Number(match[1]) : null;
+}
+
 type DialogState =
   | { kind: 'space'; target: SpaceModalTarget }
   | { kind: 'theme'; space: Space }
@@ -102,9 +108,11 @@ export function App() {
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [folderPeekOpen, setFolderPeekOpen] = useState(false);
-  const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(DEFAULT_SETTINGS.overlayWidthPx);
+  const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(
+    dockedWidthFromHash() ?? DEFAULT_SETTINGS.overlayWidthPx,
+  );
   /** In-page sidebar beside the page (not hovering over it): flush, opaque, no gap around it. */
-  const [docked, setDocked] = useState(false);
+  const [docked, setDocked] = useState(dockedWidthFromHash() !== null);
   const [toast, setToast] = useState<string | null>(null);
   const [spaceAnimDir, setSpaceAnimDir] = useState<'left' | 'right' | null>(null);
 
@@ -348,10 +356,11 @@ export function App() {
     } else {
       document.documentElement.setAttribute('data-theme', settings.theme);
     }
-    if (isOverlay && window.parent !== window) {
+    // Docked, on every page unasked: posting colours or scheme would let the page fingerprint them.
+    if (isOverlay && !docked && window.parent !== window) {
       const hue = spaceHue;
       const backdrop = activeTheme
-        ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, !docked)
+        ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, true)
         : isNeutralHue(hue)
           ? resolvedScheme === 'dark'
             ? 'rgba(30, 30, 31, 0.94)'
@@ -365,6 +374,27 @@ export function App() {
       );
     }
   }, [settings.theme, activeTheme, spaceHue, isOverlay, docked, resolvedScheme]);
+
+  const drawn = activeSpace !== undefined;
+  useEffect(() => {
+    if (!isOverlay || !docked || !drawn || previewTheme || chrome.extension?.inIncognitoContext) {
+      return;
+    }
+    // Once the colour has stopped changing: the next page paints it before this frame is there.
+    const timer = setTimeout(() => {
+      if (!shellRef.current) return;
+      const background = getComputedStyle(shellRef.current).backgroundImage;
+      chrome.storage.local
+        .set({ [DOCKED_BACKGROUND_KEY]: background })
+        .catch(debugWarn('sidebar: remember docked background'));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [isOverlay, docked, drawn, previewTheme, activeTheme, spaceHue, resolvedScheme]);
+
+  useEffect(() => {
+    if (!isOverlay || !drawn || window.parent === window) return;
+    window.parent.postMessage({ type: 'arcline:overlay-ready' }, '*');
+  }, [isOverlay, drawn]);
 
   const runCmd = useCallback(
     async <T = unknown>(cmd: Parameters<typeof sendCommand>[0]): Promise<T> => {
@@ -524,14 +554,14 @@ export function App() {
   const handleToggleSidebarMode = useCallback(() => {
     if (windowId === null) return;
     if (isOverlay) {
-      void saveSettings({ ...settings, sidebarDocked: !docked });
+      void saveSettings({ ...settings, sidebarDocked: !settings.sidebarDocked });
       return;
     }
     // Brave collapses the native side panel. Leave the document painted until that finishes.
     chrome.runtime
       ?.sendMessage?.({ arclineCloseNativeSidePanel: true })
       .catch(debugWarn('sidebar: close side panel'));
-  }, [isOverlay, docked, settings, windowId]);
+  }, [isOverlay, settings, windowId]);
 
   const activateTabWithFallback = useCallback(
     (tabId: number, url?: string) => {
@@ -1076,7 +1106,7 @@ export function App() {
       <SpaceSwitcher
         spaces={state.spaces}
         activeSpaceId={activeSpace.id}
-        docked={!isOverlay || docked}
+        docked={!isOverlay || settings.sidebarDocked}
         archiveFanOpen={archiveFanOpen}
         archivedCount={archivedTabs.length}
         onSelect={switchToSpace}
