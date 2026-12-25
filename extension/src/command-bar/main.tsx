@@ -23,7 +23,12 @@ const rootEl = document.getElementById('root');
 // Only ever mounted inside the overlay iframe with a valid frame token
 if (rootEl) {
   void verifyFramedAccess('modal').then((allowed) => {
-    if (!allowed) return;
+    if (!allowed) {
+      if (window.parent !== window) {
+        window.parent.postMessage({ type: 'arcline:command-bar-auth-failed' }, '*');
+      }
+      return;
+    }
     createRoot(rootEl).render(
       <StrictMode>
         <I18nProvider>

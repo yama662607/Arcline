@@ -410,8 +410,7 @@ async function setUp() {
 
     // A fresh install must have the switcher on ⌃Q by itself. With --hotkey tab, give the two
     // switcher commands ⌃Tab and ⌃⇧Tab: the shortcuts page refuses Tab, but its API accepts it, and
-    // Brave on macOS then hands ⌃Tab to Arcline. Toggle Sidebar moves off its default ⌃G, which
-    // another app may own on the machine running this.
+    // Brave on macOS then hands ⌃Tab to Arcline.
     const suggested = await (await worker(ctx)).evaluate(
       async () => (await chrome.commands.getAll()).find((c) => c.name === 'open-tab-switcher')?.shortcut,
     );

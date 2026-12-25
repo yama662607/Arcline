@@ -121,6 +121,7 @@ export function createPageFit(): PageFit {
   /** Every box found to be positioned against the window, corrected or not. */
   const againstWindow = new Set<StyledElement>();
   const layers = new Set<Element>();
+  const thinLayers = new WeakSet<Element>();
   const roots = new Set<Document | ShadowRoot>();
   /** Shadow roots whose stylesheets are to be read at the next run; the document's always are. */
   const unreadRoots = new Set<ShadowRoot>();
@@ -199,13 +200,15 @@ export function createPageFit(): PageFit {
    * Whether the box is a layer laid over the page to put menus and dialogs in. Not told apart from
    * a page whose whole interface is one fixed box unless something gives it away.
    */
-  function isLayer(el: Element, position: string, isNew: boolean): boolean {
+  function isLayer(el: Element, position: string, isNew: boolean): 'no' | 'layer' | 'thin' {
     const rect = el.getBoundingClientRect();
-    if (Math.abs(rect.left) > 1 || Math.abs(rect.width - windowWidth()) > 1) return false;
-    if (rect.height < 1) return true;
-    if (position !== 'fixed' || rect.top > 1 || rect.height < window.innerHeight - 1) return false;
+    if (Math.abs(rect.left) > 1 || Math.abs(rect.width - windowWidth()) > 1) return 'no';
+    if (rect.height < 1) return 'thin';
+    if (position !== 'fixed' || rect.top > 1 || rect.height < window.innerHeight - 1) return 'no';
     const { pointerEvents, visibility } = getComputedStyle(el);
-    return pointerEvents === 'none' || visibility === 'hidden' || (interacted && isNew);
+    return pointerEvents === 'none' || visibility === 'hidden' || (interacted && isNew)
+      ? 'layer'
+      : 'no';
   }
 
   function planFor(el: StyledElement, position: string): Omit<Fit, 'held'> | null {
@@ -287,12 +290,28 @@ export function createPageFit(): PageFit {
         const known = el as StyledElement;
         const wasAgainstWindow = againstWindow.delete(known);
         layers.delete(known);
+        thinLayers.delete(known);
         if (!el.isConnected) saved.delete(known);
         else if (wasAgainstWindow || remeasure) restore(known);
         continue;
       }
       const box = el as StyledElement;
-      if (!layers.has(box) && isLayer(box, position, !againstWindow.has(box))) layers.add(box);
+      if (thinLayers.has(box)) {
+        const verdict = isLayer(box, position, !againstWindow.has(box));
+        if (verdict !== 'thin') {
+          thinLayers.delete(box);
+          if (verdict === 'no') {
+            layers.delete(box);
+            restore(box);
+          }
+        }
+      } else if (!layers.has(box)) {
+        const verdict = isLayer(box, position, !againstWindow.has(box));
+        if (verdict !== 'no') {
+          layers.add(box);
+          if (verdict === 'thin') thinLayers.add(box);
+        }
+      }
       boxes.push([box, position, saved.has(box)]);
     }
     if (boxes.length === 0) return;
@@ -688,6 +707,7 @@ export function createPageFit(): PageFit {
     for (const el of [...saved.keys()]) restore(el);
     againstWindow.clear();
     layers.clear();
+    interacted = false;
     pageTold = false;
     tellPage();
   }

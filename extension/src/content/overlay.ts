@@ -42,7 +42,9 @@ import { createPageFit } from './page-fit';
   // An SVG or XML file opened by itself cannot show HTML elements.
   if (!(document.documentElement instanceof HTMLElement)) return;
 
-  const firstPaint = holdFirstPaint();
+  const firstPaint = holdFirstPaint(() => {
+    hostEl?.removeAttribute('data-arcline-held');
+  });
   const SETTINGS_KEY = 'arcline:settings';
   const EXT_ORIGIN = chrome.runtime?.id ? `chrome-extension://${chrome.runtime.id}` : '';
   const PANEL_URL = chrome.runtime?.getURL?.('sidepanel.html?mode=overlay') ?? '';
@@ -750,8 +752,9 @@ import { createPageFit } from './page-fit';
       glassBackdropEl?.classList.toggle('docked', docked);
       clearInterval(updateCheck);
       if (docked) {
-        // Drop any hover backdrop so the page cannot read the Space's colour from the shadow root.
+        // Drop any hover backdrop and scheme class so the page cannot read the Space's colour or theme.
         if (glassBackdropEl) glassBackdropEl.style.background = '';
+        resizeBadgeEl?.classList.remove('light');
         // An update of the extension takes the sidebar's frame away without telling this page.
         updateCheck = setInterval(teardownIfInvalidated, UPDATE_CHECK_MS);
         overlayAuthRetries = 0;
@@ -1029,6 +1032,10 @@ import { createPageFit } from './page-fit';
       cmdRevealTimer = undefined;
     }
     if (!commandBarOpen || !cmdIframeEl) return;
+    if (isExtensionInvalidated()) {
+      closeCommandBarModal(true);
+      return;
+    }
     cmdIframeEl.classList.add('ready');
     cmdIframeEl.focus();
   }
@@ -1347,10 +1354,11 @@ import { createPageFit } from './page-fit';
   function onPageShow(event: PageTransitionEvent): void {
     if (!event.persisted || disposed) return;
     tabHidden = false;
-    if (!hostEl?.isConnected) ensureHostMounted();
     // Settings may have changed while the page was kept for Back; mount only once refreshed.
     void loadInitialSettings().then(() => {
-      if (!disposed && isSidebarShown()) ensureSidebarIframeMounted();
+      if (disposed) return;
+      if (!hostEl?.isConnected) ensureHostMounted();
+      if (isSidebarShown()) ensureSidebarIframeMounted();
     });
     void loadInitialZoom();
   }
@@ -1579,6 +1587,10 @@ import { createPageFit } from './page-fit';
     }
     if (fromCommandBar && msg?.type === 'arcline:command-bar-close') {
       closeCommandBarModal();
+      return;
+    }
+    if (fromCommandBar && msg?.type === 'arcline:command-bar-auth-failed') {
+      closeCommandBarModal(true);
       return;
     }
     if (!fromSidebar) return;

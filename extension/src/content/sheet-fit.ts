@@ -29,12 +29,21 @@ const SHORTHANDS: Partial<Record<string, string>> = {
 };
 type BlockRewrite = Map<string, { original: string; written: string; priority: string }>;
 
+interface Decl {
+  prop: string;
+  value: string;
+  /** True when read from a shorthand after a longhand returned empty (pending substitution). */
+  shorthand: boolean;
+}
+
 /**
- * The declarations of a rule, one by one. Its `cssText` would not do: once a longhand overrides part
- * of a shorthand made of `var()`, the text no longer holds the shorthand's value.
+ * The declarations of a rule, one by one. Pending-substitution longhands (empty values from a
+ * shorthand with `var()`) walk up to their shorthand when CSSOM still exposes it; shorthands are
+ * ordered before longhands so applying or restoring a shorthand never clobbers an override.
  */
-function* declarations(style: CSSStyleDeclaration): Generator<[prop: string, value: string]> {
+function declarations(style: CSSStyleDeclaration): Decl[] {
   const seen = new Set<string>();
+  const out: Decl[] = [];
   for (const longhand of [...style]) {
     // Empty for a longhand set by a shorthand with `var()`: then the shorthand has the value.
     let prop = longhand;
@@ -45,8 +54,18 @@ function* declarations(style: CSSStyleDeclaration): Generator<[prop: string, val
     const value = style.getPropertyValue(prop);
     if (!value || seen.has(prop)) continue;
     seen.add(prop);
-    yield [prop, value];
+    out.push({ prop, value, shorthand: prop !== longhand });
   }
+  // Shorthands before longhands so applying or restoring a shorthand never clobbers an override.
+  out.sort((a, b) => {
+    if (a.shorthand !== b.shorthand) return a.shorthand ? -1 : 1;
+    return a.prop.split('-').length - b.prop.split('-').length;
+  });
+  return out;
+}
+
+function isLonghandOf(prop: string, shorthand: string): boolean {
+  return prop !== shorthand && (prop.startsWith(`${shorthand}-`) || SHORTHANDS[prop] === shorthand);
 }
 
 export function createSheetFit(): SheetFit {
@@ -103,12 +122,25 @@ export function createSheetFit(): SheetFit {
     if (!rule.style.length || blocks.has(rule)) return;
     const { cssText } = rule.style;
     if (rebaseViewportUnits(cssText, inset) === cssText) return;
-    const block: BlockRewrite = new Map();
-    for (const [prop, original] of declarations(rule.style)) {
-      if (rebaseViewportUnits(original, inset) === original) continue;
-      block.set(prop, { original, written: '', priority: rule.style.getPropertyPriority(prop) });
+    const decls = declarations(rule.style);
+    const rewrittenShorthands = new Set<string>();
+    const hits = new Set<string>();
+    for (const { prop, value, shorthand } of decls) {
+      if (rebaseViewportUnits(value, inset) === value) continue;
+      hits.add(prop);
+      if (shorthand) rewrittenShorthands.add(prop);
     }
-    if (block.size === 0) return;
+    if (hits.size === 0) return;
+    const block: BlockRewrite = new Map();
+    for (const { prop, value } of decls) {
+      const shadowed = [...rewrittenShorthands].some((s) => isLonghandOf(prop, s));
+      if (!hits.has(prop) && !shadowed) continue;
+      block.set(prop, {
+        original: value,
+        written: '',
+        priority: rule.style.getPropertyPriority(prop),
+      });
+    }
     blocks.set(rule, block);
     applyBlock(rule, block);
   }

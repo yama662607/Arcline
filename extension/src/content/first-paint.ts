@@ -14,7 +14,7 @@ export interface FirstPaintHold {
 /** Whatever happens to the code that should release it, no page stays unseen for longer. */
 const LONGEST_HOLD_MS = 1000;
 
-export function holdFirstPaint(): FirstPaintHold {
+export function holdFirstPaint(onRelease?: () => void): FirstPaintHold {
   const painted = performance.getEntriesByName('first-paint').length > 0;
   if (painted || document.hidden) return { held: false, release() {} };
   const still = ':root, :root > * { transition: none !important }';
@@ -34,6 +34,7 @@ export function holdFirstPaint(): FirstPaintHold {
       if (el) void getComputedStyle(el).opacity;
     }
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+    onRelease?.();
   };
   const timer = setTimeout(release, LONGEST_HOLD_MS);
   return {

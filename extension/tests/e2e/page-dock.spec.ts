@@ -606,4 +606,117 @@ test.describe('Sidebar docked in the page', () => {
     await sidebar.getByTitle('サイドバーを浮かせる (⌃G)').dispatchEvent('click');
     await expect.poll(async () => (await arcline.getSettings()).sidebarDocked).toBe(false);
   });
+
+  test('rewrites var() shorthands with overriding longhands without clobbering either', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Shorthands</title>
+      <style>
+        :root { --gap: 12px; --pad: 8px; }
+        body { margin: 0; }
+        .m { margin: var(--gap) 10vw; margin-block-start: 20px; width: 100px; height: 20px; }
+        .p { padding: var(--pad) 10vw; padding-top: 5vw; width: 100px; height: 20px; box-sizing: border-box; }
+      </style>
+      <div class="m">m</div>
+      <div class="p">p</div>`,
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+
+    const docked = await page.evaluate(() => {
+      const m = getComputedStyle(document.querySelector('.m') as Element);
+      const p = getComputedStyle(document.querySelector('.p') as Element);
+      return {
+        marginRight: Number.parseFloat(m.marginRight),
+        marginTop: Number.parseFloat(m.marginTop),
+        marginBottom: Number.parseFloat(m.marginBottom),
+        paddingTop: Number.parseFloat(p.paddingTop),
+      };
+    });
+    const free = WINDOW - SIDEBAR;
+    expect(docked.marginRight).toBeCloseTo(free * 0.1, 1);
+    expect(docked.marginTop).toBeCloseTo(20, 1);
+    expect(docked.marginBottom).toBeCloseTo(12, 1);
+    expect(docked.paddingTop).toBeCloseTo(free * 0.05, 1);
+
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect.poll(() => pageLeft(page)).toBe(0);
+
+    const undocked = await page.evaluate(() => {
+      const m = getComputedStyle(document.querySelector('.m') as Element);
+      const p = getComputedStyle(document.querySelector('.p') as Element);
+      return {
+        marginRight: Number.parseFloat(m.marginRight),
+        marginTop: Number.parseFloat(m.marginTop),
+        marginBottom: Number.parseFloat(m.marginBottom),
+        paddingTop: Number.parseFloat(p.paddingTop),
+      };
+    });
+    expect(undocked.marginRight).toBeCloseTo(WINDOW * 0.1, 1);
+    expect(undocked.marginTop).toBeCloseTo(20, 1);
+    expect(undocked.marginBottom).toBeCloseTo(12, 1);
+    expect(undocked.paddingTop).toBeCloseTo(WINDOW * 0.05, 1);
+  });
+
+  test('re-evaluates a zero-height fixed box once it expands', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Expanding banner</title>
+      <style>
+        body { margin: 0; }
+        .banner { position: fixed; top: 0; left: 0; width: 100%; height: 0; background: #c00; }
+        .banner.open { height: 48px; }
+      </style>
+      <div class="banner" data-box="banner">banner</div>`,
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    await page.evaluate(() => {
+      document.querySelector('.banner')?.classList.add('open');
+    });
+    await expect
+      .poll(async () => (await readBoxes(page)).banner)
+      .toEqual({ left: SIDEBAR, width: WINDOW - SIDEBAR });
+  });
+
+  test('clears hover scheme and backdrop state when switching to docked', async ({ arcline }) => {
+    await arcline.setSettings({
+      sidebarDocked: false,
+      overlayWidthPx: SIDEBAR,
+      edgeHoverEnabled: true,
+      edgeOpenDelayMs: 30,
+    });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Scheme</title><body style="margin:0">page</body>`,
+    );
+    await page.mouse.move(2, 300);
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('.arcline-shell')).toBeVisible();
+
+    // Seed hover-era values that would otherwise leak the previous Space's scheme/color.
+    await page.evaluate(() => {
+      const root = document.getElementById('arcline-overlay-host')?.shadowRoot;
+      const backing = root?.querySelector<HTMLElement>('.arcline-glass-backing');
+      const badge = root?.querySelector<HTMLElement>('.arcline-resize-badge');
+      if (backing) backing.style.background = 'rgb(1, 2, 3)';
+      badge?.classList.add('light');
+    });
+
+    await arcline.setSettings({ sidebarDocked: true });
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+
+    const leaked = await page.evaluate(() => {
+      const root = document.getElementById('arcline-overlay-host')?.shadowRoot;
+      const backing = root?.querySelector<HTMLElement>('.arcline-glass-backing');
+      const badge = root?.querySelector<HTMLElement>('.arcline-resize-badge');
+      return {
+        background: backing?.style.background ?? '',
+        light: badge?.classList.contains('light') ?? false,
+      };
+    });
+    expect(leaked).toEqual({ background: '', light: false });
+  });
 });
