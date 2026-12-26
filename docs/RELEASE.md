@@ -5,11 +5,10 @@
 Run all automated quality gates before packaging or tagging a release:
 
 ```bash
-just check            # Biome format/lint + TypeScript strict typecheck + Vitest unit & engine tests
-just build            # Production Manifest V3 bundle -> extension/dist/
-just check-extension  # Real-browser chrome.developerPrivate 0-error diagnostics + 2x live reload
-just e2e              # Real-browser Playwright E2E (Brave / Chromium). The 1.0.2 tag had 10 tests in 3 files.
-just package          # Validates manifest/icons/IIFE and builds release/arcline-<manifest.version>-cws.zip
+scripts/verify.sh quick         # Biome format/lint + TypeScript strict typecheck + Vitest unit & engine tests
+scripts/verify.sh ui            # MV3 build, diagnostics, two reloads, Playwright E2E
+scripts/verify.sh keys          # macOS and Brave, takes over the keyboard and pointer
+scripts/release.sh package      # Validates manifest/icons/IIFE and builds release/arcline-<manifest.version>-cws.zip
 ```
 
 ## 2. Chrome Web Store Submission
@@ -33,17 +32,17 @@ global/promo-marquee.png     optional 1400x560 marquee tile
 
 The package is `release/arcline-<manifest version>-cws.zip`. The short description comes from `_locales` inside the package, so it is not in the folder.
 
-`just cws-prepare` writes the folder from the two detailed descriptions in [store/](store/) (`description.en.txt`, `description.ja.txt`) and the image paths in the assets table of [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md). `just cws fill` and `just cws submit` run it first.
+`scripts/release.sh prepare` writes the folder from the two detailed descriptions in [store/](store/) (`description.en.txt`, `description.ja.txt`) and the image paths in the assets table of [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md). `scripts/release.sh fill` and `scripts/release.sh submit` run it first.
 
 To change the listing text, edit the file in `docs/store/`. Do not edit the descriptions or screenshots in the folder or the dashboard: the next `fill` overwrites them (a marquee tile or global screenshots you add to the folder are kept). The files are uploaded as they are, so no Markdown.
 
 ### Steps
 
-1. `just package` builds the zip. `extension/scripts/package-cws.mjs` checks the manifest, icons, the IIFE `overlay.js`, and that no sourcemaps or dev files are included.
-2. `just cws-prepare` writes and validates the folder. Validation stops on wrong image sizes, alpha channels, more than five screenshots, Markdown marks, and keyword lists such as `gh, yt, wiki, gpt, pplx, g` (1.0.4 was rejected once for exactly that, "Yellow Argon").
-3. `just cws check` reads the dashboard and changes nothing: item status, draft and published versions.
-4. `just cws fill` uploads the package if the draft is older, replaces both descriptions, deletes and re-uploads every screenshot and the promo tiles, and saves the draft. It refuses to run while the item is waiting for review. `--skip-images` and `--skip-package` narrow it.
-5. Look over the draft in the dashboard, then `just cws submit --skip-images` (it runs `fill` again; the package and unchanged text are skipped, and `--skip-images` avoids re-uploading the images you just checked) sends it for review and waits until the status reads 審査待ち. If the dashboard will not submit, the script prints its "送信できない理由" list.
+1. `scripts/release.sh package` builds the zip. `extension/scripts/package-cws.mjs` checks the manifest, icons, the IIFE `overlay.js`, and that no sourcemaps or dev files are included.
+2. `scripts/release.sh prepare` writes and validates the folder. Validation stops on wrong image sizes, alpha channels, more than five screenshots, Markdown marks, and keyword lists such as `gh, yt, wiki, gpt, pplx, g` (1.0.4 was rejected once for exactly that, "Yellow Argon").
+3. `scripts/release.sh check` reads the dashboard and changes nothing: item status, draft and published versions.
+4. `scripts/release.sh fill` uploads the package if the draft is older, replaces both descriptions, deletes and re-uploads every screenshot and the promo tiles, and saves the draft. It refuses to run while the item is waiting for review. `--skip-images` and `--skip-package` narrow it.
+5. Look over the draft in the dashboard, then `scripts/release.sh submit --skip-images` (it runs `fill` again; the package and unchanged text are skipped, and `--skip-images` avoids re-uploading the images you reviewed) sends it for review and waits until the status reads 審査待ち. If the dashboard will not submit, the script prints its "送信できない理由" list.
 
 Privacy answers, permission justifications, category, homepage and support URLs are not touched by the script; they stay as set in the dashboard. Their copy is in [CHROMEWEBSTORE.md](../CHROMEWEBSTORE.md).
 
@@ -55,7 +54,7 @@ The `1.0.2` asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 byt
 
 `1.0.3` is the GitHub Release of `main` on 2026-12-03. The asset is `arcline-1.0.3-cws.zip` (271713 bytes, sha256 `bbbe0cd4a8d0a31a3a177bd0ca8df1d64dec037c135fb3cab4d9280f9ffd1fc2`). `overlay.js` in that build is 37.33 kB, gzip 10.54 kB. It was never uploaded to the Chrome Web Store, and it will not be: its folder preview flickers and closes late.
 
-`1.0.4` is the GitHub Release of `main` on 2026-12-07, with the folder preview fixes. The asset is `arcline-1.0.4-cws.zip` (272563 bytes, sha256 `83034e1b4ee81d5765b4556783b725a940520e2a6b052d39b783609e79154618`). `overlay.js` in that build is 37.53 kB, gzip 10.60 kB. That zip was submitted to the Chrome Web Store on 2026-12-08, rejected the same day for a keyword list in the description (the site-search shortcuts), and resubmitted on 2026-12-08 with that sentence rewritten, using `just cws submit`. It was approved and published on 2026-12-08, and stayed live until 1.0.5.
+`1.0.4` is the GitHub Release of `main` on 2026-12-07, with the folder preview fixes. The asset is `arcline-1.0.4-cws.zip` (272563 bytes, sha256 `83034e1b4ee81d5765b4556783b725a940520e2a6b052d39b783609e79154618`). `overlay.js` in that build is 37.53 kB, gzip 10.60 kB. That zip was submitted to the Chrome Web Store on 2026-12-08, rejected the same day for a keyword list in the description (the site-search shortcuts), and resubmitted on 2026-12-08 with that sentence rewritten. It was approved and published on 2026-12-08, and stayed live until 1.0.5.
 
 `1.0.5` is the GitHub Release of `main` on 2026-12-23. The asset is `arcline-1.0.5-cws.zip` (293100 bytes, sha256 `1609d04c9ca474cad00b1189e8e15a29e7c280f629848d1055ebfa3785eaaa79`). That zip was submitted to the Chrome Web Store on 2026-12-23, to publish on approval. It passed review, and the live listing was confirmed to be 1.0.5 on 2026-12-25. It holds the Tab Switcher with page pictures, next/back across Spaces and ⌫ to close a tab, which adds the `<all_urls>` host permission. Its five screenshots and promo tile were captured again on 2026-12-23, with the Tab Switcher in the tools poster's slot.
 

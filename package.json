@@ -3,14 +3,14 @@
   "private": true,
   "packageManager": "pnpm@10.20.0",
   "scripts": {
-    "dev": "pnpm --filter arcline-extension run dev",
-    "build": "pnpm --filter arcline-extension run build",
-    "test": "pnpm --filter arcline-extension run test",
-    "e2e": "pnpm --filter arcline-extension run e2e",
-    "lint": "biome lint . --error-on-warnings",
-    "format": "biome format . --write",
-    "typecheck": "pnpm --filter arcline-extension run typecheck",
-    "test:cli": "node --test packages/arcline-cli/test/*.test.mjs"
+    "dev": "scripts/dev.sh watch",
+    "build": "scripts/build.sh",
+    "test": "scripts/verify.sh unit",
+    "e2e": "scripts/verify.sh e2e",
+    "lint": "scripts/verify.sh lint",
+    "format": "scripts/dev.sh format",
+    "typecheck": "scripts/verify.sh types",
+    "test:cli": "scripts/verify.sh cli"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.8",

@@ -33,7 +33,7 @@ function walkFiles(dir) {
 }
 
 if (!existsSync(join(DIST_DIR, 'manifest.json'))) {
-  console.error(`Error: ${DIST_DIR}/manifest.json not found. Run 'just build' first.`);
+  console.error(`Error: ${DIST_DIR}/manifest.json not found. Run 'scripts/build.sh' first.`);
   process.exit(1);
 }
 

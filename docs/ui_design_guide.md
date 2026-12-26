@@ -112,4 +112,4 @@ style={{ paddingLeft: `${level * 12 + 12}px` }}
 *   **角丸**: `rounded`, `rounded-md`, `rounded-lg`, `rounded-xl`, `rounded-full`
 *   **余白**: `px` (左右), `py` (上下), `pt` (上), `pb` (下), `pl` (左), `pr` (右), `gap` (要素間隔)
 
-このガイドを参考に、数値を少しずつ変えて `just dev` で変化を確認してみてください！
+このガイドを参考に、数値を少しずつ変えて `scripts/dev.sh watch` で変化を確認してみてください！

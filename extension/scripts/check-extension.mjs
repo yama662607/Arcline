@@ -28,7 +28,9 @@ async function startMiniServer() {
 
 async function main() {
   if (!existsSync(join(DIST_DIR, 'manifest.json'))) {
-    console.error(`[check-extension] Missing ${DIST_DIR}/manifest.json. Run 'just build' first.`);
+    console.error(
+      `[check-extension] Missing ${DIST_DIR}/manifest.json. Run 'scripts/build.sh' first.`,
+    );
     process.exit(1);
   }
 
@@ -136,6 +138,8 @@ async function main() {
       consoleWarnings,
       pageErrors,
       ok:
+        reloadCount === 2 &&
+        extInfo !== null &&
         manifestErrors.length === 0 &&
         runtimeErrors.length === 0 &&
         consoleErrors.length === 0 &&

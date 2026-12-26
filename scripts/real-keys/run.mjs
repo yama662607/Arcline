@@ -334,7 +334,7 @@ if (!existsSync(keysBin) || statSync(keysBin).mtimeMs < statSync(keysSrc).mtimeM
   execFileSync('swiftc', ['-O', keysSrc, '-o', keysBin], { stdio: 'inherit' });
 }
 if (!flag('--no-build'))
-  execFileSync('pnpm', ['--dir', 'extension', 'build'], { cwd: root, stdio: 'ignore' });
+  execFileSync(join(root, 'scripts/build.sh'), { cwd: root, stdio: 'inherit' });
 const dist = join(root, 'extension/dist');
 if (!existsSync(join(dist, 'manifest.json')))
   fail('extension/dist is missing; run without --no-build.');

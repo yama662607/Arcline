@@ -1,36 +1,74 @@
 #!/usr/bin/env bash
-# One entry point for checking Arcline. What each layer covers, and what is still checked by
-# hand, is in .agents/skills/verify/SKILL.md.
-#
-#   scripts/verify.sh            quick: format, lint, types, unit tests, CLI tests, Raycast types
-#   scripts/verify.sh e2e [spec] Playwright in a real browser (builds first)
-#   scripts/verify.sh browser    extension loads with zero errors and survives reloads
-#   scripts/verify.sh keys [...] real OS key events (browser shortcuts); macOS + Brave only
-#   scripts/verify.sh all        everything above
+# Usage: scripts/verify.sh [quick|unit|cli|lint|types|raycast|browser|e2e|ui|keys|all]
+#   quick         Check dependencies, formatting, lint, types, Vitest and CLI tests.
+#   unit [args]   Run Vitest with an optional file or test filter.
+#   browser       Build and check the extension, including two reloads.
+#   e2e [args]    Build and run Playwright. Use e2e --no-build for test-only edits.
+#   ui [args]     Build once, check the extension, then run Playwright.
+#   keys [args]   Take over the macOS desktop for real Brave keystrokes.
+#   all           Run quick, ui, then keys (occupies the desktop).
+# See .agents/skills/verify/SKILL.md for feature coverage and manual checks.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+step() {
+  printf '\n==> %s\n' "$*"
+  "$@"
+}
+
+deps() {
+  local locked installed
+  locked=$(grep -m1 -oE "'@biomejs/biome@[0-9]+\.[0-9]+\.[0-9]+'" pnpm-lock.yaml | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+  installed=$(node -p "require('./node_modules/@biomejs/biome/package.json').version" 2>/dev/null || echo missing)
+  if [[ "$locked" != "$installed" ]]; then
+    echo "Biome version mismatch (locked=$locked installed=$installed). Run scripts/dev.sh setup." >&2
+    exit 1
+  fi
+}
+
+lint() { step pnpm exec biome lint . --error-on-warnings; }
+types() { step pnpm --dir extension typecheck; }
+unit() { step pnpm --dir extension run test "$@"; }
+cli() { step node --test packages/arcline-cli/test/*.test.mjs; }
+raycast() (
+  cd integrations/raycast
+  step bun install --frozen-lockfile
+  step bunx tsc --noEmit -p .
+)
+quick() {
+  deps
+  for file in scripts/*.sh; do bash -n "$file"; done
+  step pnpm exec biome check . --formatter-enabled=true --linter-enabled=false --assist-enabled=false
+  lint
+  types
+  unit
+  raycast
+  cli
+}
+
+browser() { step pnpm --dir extension run check:extension; }
+e2e() { step pnpm --dir extension exec playwright test "$@"; }
+ui() {
+  step scripts/build.sh
+  browser
+  e2e "$@"
+}
+keys() { step node scripts/real-keys/run.mjs "$@"; }
+
 layer="${1:-quick}"
-[ $# -gt 0 ] && shift
+if (( $# )); then shift; fi
 case "$layer" in
-  quick)
-    just check
-    just typecheck-raycast
-    node --test packages/arcline-cli/test/*.test.mjs
-    ;;
-  e2e) just e2e "$@" ;;
-  browser) just check-extension ;;
-  keys) node scripts/real-keys/run.mjs "$@" ;;
-  all)
-    just check
-    just typecheck-raycast
-    node --test packages/arcline-cli/test/*.test.mjs
-    just e2e
-    just check-extension
-    node scripts/real-keys/run.mjs --no-build
-    ;;
-  *)
-    sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
-    exit 2
-    ;;
+  quick|cli|lint|types|raycast|browser|all)
+    if (( $# )); then echo "$layer takes no arguments" >&2; exit 2; fi ;;
 esac
+case "$layer" in
+  quick|unit|cli|lint|types|raycast|ui|keys) "$layer" "$@" ;;
+  browser) step scripts/build.sh; browser ;;
+  e2e)
+    if [[ "${1:-}" == --no-build ]]; then shift; else step scripts/build.sh; fi
+    e2e "$@" ;;
+  all) quick; ui; keys --no-build ;;
+  -h|--help|help) sed -n '2,/^set -/ { /^#/s/^# //p; }' scripts/verify.sh; exit 0 ;;
+  *) echo "Unknown check: $layer. See scripts/verify.sh --help." >&2; exit 2 ;;
+esac
+echo "PASS: $layer"

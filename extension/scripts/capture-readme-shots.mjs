@@ -1039,7 +1039,7 @@ async function captureLocale(lang, outDir, cwsDir) {
 
 async function main() {
   if (!existsSync(join(DIST_DIR, 'manifest.json'))) {
-    throw new Error('Build dist first with just build');
+    throw new Error('Build dist first with scripts/build.sh');
   }
   const only = process.env.SHOT_LANG;
   if (only !== 'ja') await captureLocale('en', BASE_OUT_DIR, CWS_EN_DIR);

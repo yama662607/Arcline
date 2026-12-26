@@ -87,7 +87,7 @@ export function loadListing({ repoRoot, dir, manifestVersion }) {
     settings.package ?? `release/arcline-${manifestVersion}-cws.zip`,
   );
   if (!existsSync(packagePath))
-    problems.push(`Package not found: ${packagePath} (run just package)`);
+    problems.push(`Package not found: ${packagePath} (run scripts/release.sh package)`);
 
   const languages = readdirSync(dir)
     .filter((name) => name !== 'global' && statSync(join(dir, name)).isDirectory())

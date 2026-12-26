@@ -109,16 +109,14 @@ arcline import-arc --file ~/Library/Application\ Support/Arc/StorableSidebar.jso
 
 ## Development
 
-Requirements: Node.js 22+, `pnpm` 9+, `just` (optional).
+Requirements: Node.js 22+, pnpm (version in `package.json`), Bun for Raycast, Bash.
 
 ```bash
-pnpm install
-just check            # format, lint, types, tests
-just build            # MV3 bundle -> extension/dist/ (includes standalone IIFE overlay.js)
-just check-extension  # real-browser diagnostics + reload check
-just e2e              # Playwright E2E suite (Brave / Chromium)
-just package          # validate and build release/arcline-<manifest.version>-cws.zip
-node --test packages/arcline-cli/test/cli.test.mjs
+scripts/dev.sh setup
+scripts/verify.sh quick         # format, lint, types, tests
+scripts/build.sh                # extension/dist/
+scripts/verify.sh ui            # MV3 build, diagnostics, two reloads, Playwright E2E
+scripts/release.sh package      # validate and build release/arcline-<manifest.version>-cws.zip
 ```
 
 ## Privacy

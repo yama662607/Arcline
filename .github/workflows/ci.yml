@@ -19,30 +19,12 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - name: Format check
-        run: pnpm exec biome check . --formatter-enabled=true --linter-enabled=false --assist-enabled=false
-      - name: Lint
-        run: pnpm exec biome lint . --error-on-warnings
-      - name: Typecheck
-        run: pnpm --dir extension typecheck
       - uses: oven-sh/setup-bun@v2
-      - name: Typecheck Raycast extension
-        working-directory: integrations/raycast
-        run: bun install --frozen-lockfile && bunx tsc --noEmit -p .
-      - name: Test
-        run: pnpm --dir extension test
-      - name: CLI tests
-        run: node --test packages/arcline-cli/test/*.test.mjs
-      - name: Build MV3 bundle
-        run: pnpm --dir extension build
+      - run: scripts/dev.sh setup
+      - run: scripts/verify.sh quick
       - name: Install Playwright Chromium
         run: pnpm --dir extension exec playwright install --with-deps chromium
-      - name: Real-browser extension diagnostics
+      - name: Build, check extension reloads and run E2E
         env:
           ARCLINE_BROWSER: chromium
-        run: pnpm --dir extension run check:extension
-      - name: Real-browser E2E tests
-        env:
-          ARCLINE_BROWSER: chromium
-        run: pnpm --dir extension run e2e
+        run: scripts/verify.sh ui

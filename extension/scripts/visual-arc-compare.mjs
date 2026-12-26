@@ -64,7 +64,7 @@ async function startSampleSite() {
 
 async function main() {
   if (!existsSync(join(DIST_DIR, 'manifest.json'))) {
-    throw new Error(`Missing ${DIST_DIR}/manifest.json. Run 'just build' first.`);
+    throw new Error(`Missing ${DIST_DIR}/manifest.json. Run 'scripts/build.sh' first.`);
   }
   if (!existsSync(ARC_JSON_PATH)) {
     throw new Error(`Arc StorableSidebar.json not found at ${ARC_JSON_PATH}`);

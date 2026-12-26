@@ -1,23 +1,13 @@
 # AGENTS.md
 
-## 必須ワークフロー
+## 開発と検証
 
-- **編集後の品質ゲート**: 必ず `just check`（エラー時は `just fix` → `just check`）を実行し、結果を報告する。
-- **UI・ショートカット・オーバーレイ・Command Bar・Background/Content Script 変更時の実機検証**:
-  - `just check-extension`（実機 Brave/Chromium で 0 エラー＆reload 確認）
-  - `just e2e [spec]`（Playwright 実機 E2E で対象シナリオを検証。未カバーなら追加する）
-  - 拡張のショートカット・`brave://` ページ・アドレスバー・実フォーカスが絡む変更は `scripts/verify.sh keys`（実 OS キー入力。Playwright ではショートカットが発火しない）
-  - どの機能をどの層で確かめるか、手動のまま残る箇所は `verify` スキル（`.agents/skills/verify/SKILL.md`）にまとめる。機能や検証を足したら表も更新する。
-  - ちらつき・フォーカス・ポップアップ挙動など体感バグは `just debug-browser`（CDP port 9222）や Playwright DOM/スクショ計測で実画面を確認してから完了報告する。
-- **プッシュ後の `mbp` 反映**: `main` へプッシュしたら、毎回 `mbp` に SSH して `git pull --ff-only origin main && just build` で最新ビルドを反映する。
-
-## 主要コマンド
-
-- `just check` / `just fix` — format・lint・typecheck・unit test
-- `just test [args]` / `just build` — Vitest / MV3 本番ビルド
-- `just check-extension` / `just e2e [args]` / `just debug-browser` — 実機検証
-- `scripts/verify.sh [quick|e2e|browser|keys|all]` — 検証の入口（keys は macOS + Brave で実キー入力、`--only` / `--list`）
-- `just cws-prepare` / `just cws check|fill|submit` — Chrome Web Store の掲載情報をダッシュボードに入力・提出（手順は docs/RELEASE.md）
+- コマンドは `scripts/` に集約し、ローカルと CI で同じ入口を使う。初回は `scripts/dev.sh setup`、拡張のビルドは `scripts/build.sh`。
+- 編集後は `scripts/verify.sh quick` を通す。整形と lint の自動修正は `scripts/dev.sh fix`。失敗の原因を直して再検証し、結果を報告する。
+- UI・ショートカット・オーバーレイ・Command Bar・Background/Content Script の変更は `scripts/verify.sh ui [spec...]` でエラー0、再読み込み2回、対象 E2E を確認。未カバーの操作は追加する。ちらつきやフォーカスは実画面で計測する。
+- 拡張ショートカット・内部ページ・アドレスバー・実フォーカスには `scripts/verify.sh keys` も使う。Mac の画面とキーボードを占有するので実行前に知らせる。
+- 機能変更や検証漏れを機に、[verify スキル](.agents/skills/verify/SKILL.md) の対応表と `scripts/` の検査を見直す。再現条件をテストにし、手動確認の範囲を明記する。
+- 配布手順は [docs/RELEASE.md](docs/RELEASE.md)。`main` へ push したら毎回 `ssh mbp 'cd ~/Code/Projects/Arcline && git pull --ff-only origin main && scripts/build.sh'` を実行する。
 
 ## プロジェクト制約
 

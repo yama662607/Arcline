@@ -3,7 +3,7 @@ test('Move to another Space changes the parent of pins and folders and the group
   arcline,
 }) => {
   const page = await arcline.context.newPage();
-  await page.goto(arcline.serverUrl + '/page/travel');
+  await page.goto(`${arcline.serverUrl}/page/travel`);
   const destination = await arcline.worker.evaluate(async (rootId) => {
     const space = (await chrome.bookmarks.getChildren(rootId)).find((n) => n.title !== 'Favorites');
     if (!space) throw new Error('missing Space');

@@ -1,7 +1,7 @@
 # Arcline — Mac Studio 引き継ぎドキュメント
 
 **作成日**: 2026-11-24  
-**状態**: 版と公開状況は `AGENTS.md` と `extension/public/manifest.json`、最新の作業状況は [HANDOFF_2026-12-13.md](HANDOFF_2026-12-13.md) を見る。この文書には書かない  
+**状態**: 版と公開状況は `AGENTS.md` と `extension/public/manifest.json`、最新の作業状況は [HANDOFF_2026-12-13.md](HANDOFF_2026-12-13.md) を見る。この文書には書かない。
 **ブランチ**: `main`（`origin/main` へ push 済み。今後の新機能開発は `main` から都度ブランチを切って実施）  
 **リポジトリ**: `https://github.com/yama662607/Arcline`（公開済み）  
 **バージョン表記ポリシー**: `v2` 表記は入れない。拡張の版は `extension/public/manifest.json` で管理する。CLI パッケージとポータブル書き出し形式（`format: "arcline"`, `version: "1.0.0"`）は **1.0.0** のまま別管理する。
@@ -26,7 +26,7 @@ Arc Browser の唯一無二のサイドバー体験を、**超軽量・低メモ
 6. **1 クリック Arc `StorableSidebar.json` インポーター**:
    - Top Apps → Favorites、Spaces（名前・テーマグラデーション・`noiseFactor`・`intensityFactor`・`light/dark`・`iconType`）・ピン留め・フォルダを一括取り込み。空フォルダ・Google 検索 URL・重複 URL・壊れた iOS ローカルパスを自動整理。
 7. **AI 完全自動検証（実機手動デバッグからの脱却）**:
-   - 静的解析 + Vitest+ 実機 Brave の `chrome.developerPrivate` 診断（ライブ reload 2 回）+ Playwright 実マウス E2E+ 本物 `StorableSidebar.json` 自動ビジュアル比較撮影（`just visual-arc`）。
+   - 静的解析 + Vitest+ 実機 Brave の `chrome.developerPrivate` 診断（ライブ reload 2 回）+ Playwright 実マウス E2E+ 本物 `StorableSidebar.json` 自動ビジュアル比較撮影（`scripts/dev.sh visual-arc`）。
 
 ---
 
@@ -40,22 +40,20 @@ cd ~/Code/Projects/Arcline
 git pull origin main
 
 # 2. 依存導入＆参考 OSS リポジトリ（refs/ は gitignore 済み）を取得
-pnpm install
-just setup-refs
+scripts/dev.sh setup
+scripts/dev.sh setup-refs
 
 # 3. 全品質ゲート＆実機 Brave 検証を実行
-just check             # Biome format/lint + tsc + Vitest
-just build             # MV3 ビルド -> extension/dist/
-just check-extension   # 実機 Brave 0 エラー診断 + ライブ reload 2 回
-just e2e               # 実機 Brave Playwright E2E
+scripts/verify.sh quick             # Biome format/lint + tsc + Vitest
+scripts/verify.sh ui            # MV3 ビルド、実機診断、再読み込み2回、Playwright E2E
 
 # 4. （Mac Studio に Arc の StorableSidebar.json がある場合）実データ比較スクショ撮影
-just visual-arc
+scripts/dev.sh visual-arc
 # 画面に Brave ウィンドウを出して動きを見たい場合:
-ARCLINE_HEADED=1 just visual-arc
+ARCLINE_HEADED=1 scripts/dev.sh visual-arc
 ```
 
-> **注意**: Brave が Mac Studio に未インストールの場合は `brew install --cask brave-browser` で導入するか、Chromium で検証する場合は `pnpm --dir extension exec playwright install chromium && ARCLINE_BROWSER=chromium just e2e` で実行できます。
+> **注意**: Brave が Mac Studio に未インストールの場合は `brew install --cask brave-browser` で導入するか、Chromium で検証する場合は `pnpm --dir extension exec playwright install chromium && ARCLINE_BROWSER=chromium scripts/verify.sh e2e` で実行できます。
 
 ### Brave 側での読み込み＆ 0px ネイティブタブ非表示手順
 1. `brave://extensions` → デベロッパーモード ON →「パッケージ化されていない拡張機能を読み込む」→ `~/Code/Projects/Arcline/extension/dist` を選択。
@@ -79,7 +77,7 @@ ARCLINE_HEADED=1 just visual-arc
 Arcline/
 ├── assets/icon-master.png                    # 生成マスターアイコン (1254x1254 RGBA, git管理)
 ├── docs/HANDOFF_STUDIO.md                    # 本引き継ぎ書
-├── justfile                                  # check / fix / build / check-extension / e2e / visual-arc / setup-refs
+├── scripts/                                  # verify.sh / build.sh / dev.sh / release.sh
 ├── README.md / PRIVACY.md / CONTRIBUTING.md  # OSS 公開向けドキュメント
 ├── .github/workflows/ci.yml                  # CI (Biome + tsc + Vitest + Chromium check-extension + E2E)
 └── extension/
@@ -139,7 +137,7 @@ Arcline/
 
 ---
 
-## 5. 参考 OSS リポジトリ（`just setup-refs` で `refs/` に取得）
+## 5. 参考 OSS リポジトリ（`scripts/dev.sh setup-refs` で `refs/` に取得）
 
 | リポジトリ | 主に参考にした設計 |
 | --- | --- |
@@ -175,4 +173,4 @@ Arcline/
 件数やサイズはここに書かない。実行した結果を正とする。
 
 - 入口は `scripts/verify.sh`。どの機能をどの層で確かめるか、手動のまま残る箇所は [verify スキル](../.agents/skills/verify/SKILL.md) にある。
-- CLI: `node --test packages/arcline-cli/test/*.test.mjs`。
+- CLI: `scripts/verify.sh cli`。

@@ -8,7 +8,7 @@
 
 ```bash
 cd <repo-root>
-just dev
+scripts/dev.sh watch
 ```
 
 または本番ビルド:
@@ -175,13 +175,13 @@ extension/test-results/visual/
 
 ```bash
 # ユニットテスト実行
-just test
+scripts/verify.sh unit
 
 # リント＆型チェック
-just check
+scripts/verify.sh quick
 
 # 開発サーバー起動
-just dev
+scripts/dev.sh watch
 
 # 本番ビルド
 cd extension && pnpm build

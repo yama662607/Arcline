@@ -24,7 +24,7 @@ export async function launchExtensionContext(
   ownContext?: (context: BrowserContext) => void,
 ): Promise<{ context: BrowserContext; worker: Worker; extensionId: string; browserLabel: string }> {
   if (!existsSync(join(DIST_DIR, 'manifest.json'))) {
-    throw new Error(`Extension dist not built at ${DIST_DIR}. Run 'just build' first.`);
+    throw new Error(`Extension dist not built at ${DIST_DIR}. Run 'scripts/build.sh' first.`);
   }
   mkdirSync(VISUAL_DIR, { recursive: true });
 

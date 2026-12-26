@@ -3,6 +3,7 @@
   "files": {
     "includes": [
       "extension/src/**",
+      "extension/public/*.js",
       "extension/tests/**",
       "extension/scripts/**",
       "extension/*.ts",

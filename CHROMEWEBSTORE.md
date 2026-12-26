@@ -2,7 +2,7 @@
 
 > Last Updated: 2026-12-22  
 > Chrome Web Store: **1.0.4 submitted** on 2026-12-08 with this listing text, the five new screenshots per language, and the small promo tile. It was rejected that day for "excessive keywords" (the list of site-search shortcuts in the Command Bar paragraph), and **resubmitted** the same day without the list. **Approved and published** on 2026-12-08; the live listing is 1.0.4. 1.0.3 was skipped.  
-> Submitting: `just cws-prepare`, then `just cws fill` / `just cws submit` (see [docs/RELEASE.md](docs/RELEASE.md)). Do not list keywords or shortcut names in the descriptions.  
+> Submitting: `scripts/release.sh prepare`, then `scripts/release.sh fill` / `scripts/release.sh submit` (see [docs/RELEASE.md](docs/RELEASE.md)). Do not list keywords or shortcut names in the descriptions.
 > Source and GitHub Release: **1.0.4** (2026-12-07).
 
 Arcline ships with `_locales/en` and `_locales/ja` inside the extension bundle (`"default_locale": "en"`). Below is the complete store listing copy in **both English and Japanese**, along with permission justifications, data disclosures, and `1280×800` asset inventory.
@@ -30,7 +30,7 @@ Plain text, uploaded as it is: [docs/store/description.en.txt](docs/store/descri
 **概要（短い説明）** (`48` 文字 / 上限 `132` 文字以内)
 いつものブラウザに、縦のサイドバー、コマンドバー、タブスイッチャーを。
 
-（短い説明はパッケージから入ります。直すときは `extension/public/_locales/ja/messages.json` の `extDescription` を変えて `just package`。）
+（短い説明はパッケージから入ります。直すときは `extension/public/_locales/ja/messages.json` の `extDescription` を変えて `scripts/release.sh package`。）
 
 **詳細な説明**
 ファイルの中身がそのまま掲載されます（プレーンテキスト）: [docs/store/description.ja.txt](docs/store/description.ja.txt)

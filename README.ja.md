@@ -109,16 +109,14 @@ arcline import-arc --file ~/Library/Application\ Support/Arc/StorableSidebar.jso
 
 ## 開発
 
-必要な環境: Node.js 22+、`pnpm` 9+、`just`（任意）。
+必要な環境: Node.js 22+、pnpm（版は `package.json` に記載）、Bun（Raycast 用）、Bash。
 
 ```bash
-pnpm install
-just check            # format / lint / 型チェック / テスト
-just build            # MV3 ビルド -> extension/dist/
-just check-extension  # 実機ブラウザ診断 + reload 確認
-just e2e              # Playwright E2E テスト（Brave / Chromium）
-just package          # Chrome Web Store 用 ZIP (release/arcline-<manifest.version>-cws.zip) を生成
-node --test packages/arcline-cli/test/cli.test.mjs
+scripts/dev.sh setup
+scripts/verify.sh quick         # format / lint / 型チェック / テスト
+scripts/build.sh                # extension/dist/
+scripts/verify.sh ui            # MV3 ビルド、実機診断、再読み込み2回、Playwright E2E
+scripts/release.sh package      # Chrome Web Store 用 ZIP (release/arcline-<manifest.version>-cws.zip) を生成
 ```
 
 ## プライバシー

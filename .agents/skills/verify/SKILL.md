@@ -5,26 +5,33 @@ description: Check that an Arcline change works the way a user would see it. Pic
 
 # Verify Arcline
 
-Run checks through `scripts/verify.sh`. CI (`.github/workflows/ci.yml`) runs the quick, browser and e2e steps as separate pnpm commands; the keys layer cannot run in CI (it needs a logged-in macOS desktop). Report the command, the pass/fail lines, and what was not covered.
+Run checks through `scripts/verify.sh`. CI (`.github/workflows/ci.yml`) runs the same `scripts/verify.sh quick` and `ARCLINE_BROWSER=chromium scripts/verify.sh ui` commands; the keys layer cannot run in CI (it needs a logged-in macOS desktop). Report the command, the pass/fail lines, and what was not covered.
 
 | Layer | Command | Catches | Cannot see |
 | --- | --- | --- | --- |
 | quick | `scripts/verify.sh` | format and lint (including CLI and scripts), types (extension, E2E, Raycast with Bun), Vitest (pure logic, engine with a Chrome mock), CLI tests | anything that needs a browser |
+| ui | `scripts/verify.sh ui [spec...]` | one MV3 build, browser diagnostics with two reloads, then E2E | OS shortcuts and real focus |
 | e2e | `scripts/verify.sh e2e [spec]` | Playwright in Chromium: sidebar, overlay, Command Bar, import, MRU, restarts. The Tab Switcher opens through `arcline.pressSwitcherHotkey()` (the hotkey's handler, exposed in the Service Worker) while the test holds Control in the page | browser shortcuts, `brave://` pages, real focus |
 | browser | `scripts/verify.sh browser` | the built extension loads in Brave with zero errors and survives two reloads | behaviour |
 | keys | `scripts/verify.sh keys [--only a,b] [--repeat n] [--tabs layout] [--hotkey q\|tab] [--input-source id] [--no-build] [--keep]` | real OS key events in a throwaway Brave: extension commands, the Tab Switcher hotkey (default ⌃Q), its move keys, Space rows, `brave://` pages, the address bar, focus | needs macOS, Brave, and Accessibility permission for the terminal |
 
-Order: `quick` after every edit; the layer that covers the changed feature before reporting; `all` before a release.
+Run `quick` after edits and `ui [spec...]` for UI or browser integration changes. Use `scripts/dev.sh fix` for formatting and lint, review the diff, then rerun `quick`. Run `all` before a release on a Mac with the desktop reserved. The default and CI never send OS keys.
+
+## Keep the checks useful
+
+- Reproduce each gap before changing the code. Add a test at the least expensive layer that can observe the failure and update the table below. Keep browser checks for integration boundaries.
+- Use `scripts/verify.sh unit <filter>` to iterate. Shell changes need `--help`, bad arguments, forwarded filters and failure exits checked from a second working directory. Keep the CI job and local commands aligned.
+- Record the browser, worker count, timing and any failed first attempt. The scroll restoration case in `edge-hover` has intermittently restored 0 or 147 instead of 220 even on the baseline. Isolate with `scripts/verify.sh e2e edge-hover --workers=1 --retries=0`. Retain the original failure and its assertion.
 
 ## Low-cost extension E2E workflow
 
-- In an isolated checkout, install with `pnpm install --offline --frozen-lockfile` if the
-  locked packages are already cached. Build once with `just build`; after test-only edits
+- In an isolated checkout, install with `scripts/dev.sh setup --offline` if the
+  locked packages are already cached. Build once with `scripts/build.sh`; after test-only edits
   reuse that checkout's unchanged `extension/dist`. Never reuse a mutable personal profile.
 - Fast headless Chromium regression (same bundled browser that CI uses):
-  `ARCLINE_BROWSER=chromium just e2e onboarding-flow page-keys tab-switcher --workers=1 --retries=0`.
+  `ARCLINE_BROWSER=chromium scripts/verify.sh e2e onboarding-flow page-keys tab-switcher --workers=1 --retries=0`.
   For a test-only iteration after the build, use the same arguments with
-  `pnpm --dir extension exec playwright test`. For fixture changes also run
+  `scripts/verify.sh e2e --no-build`. For fixture changes also run
   `fixture-lifecycle resilience`; run the wider suite once before integration. Capture JSON
   with `PLAYWRIGHT_JSON_OUTPUT_FILE=/unique/run/report.json` and `--reporter=list,json`.
   Choose a distinct checkout or output directory for concurrent runs. Do not run OS-key
