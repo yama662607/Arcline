@@ -788,6 +788,16 @@ test.describe('Sidebar docked in the page', () => {
     expect(
       await extFrame?.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
     ).toBe('light dark');
+    // Keep opaque backing behind the sidebar column (never covering the page) during stage expansion.
+    const backing = await page.evaluate(() => {
+      const tint = document
+        .getElementById('arcline-overlay-host')
+        ?.shadowRoot?.querySelector<HTMLElement>('.arcline-panel > .arcline-tint');
+      if (!tint) return null;
+      const cs = getComputedStyle(tint);
+      return { display: cs.display, width: Math.round(tint.getBoundingClientRect().width) };
+    });
+    expect(backing).toEqual({ display: 'block', width: SIDEBAR });
 
     // Also verify the opposite mismatch: OS light + app dark theme.
     await page.emulateMedia({ colorScheme: 'light' });

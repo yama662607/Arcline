@@ -81,6 +81,7 @@ import { createPageFit } from './page-fit';
   let edgeEl: HTMLDivElement | null = null;
   let glassBackdropEl: HTMLDivElement | null = null;
   let panelEl: HTMLDivElement | null = null;
+  let panelTintEl: HTMLDivElement | null = null;
   let iframeEl: HTMLIFrameElement | null = null;
   let reloadCardEl: HTMLDivElement | null = null;
   let cmdBackdropEl: HTMLDivElement | null = null;
@@ -237,9 +238,15 @@ import { createPageFit } from './page-fit';
         position: absolute;
         z-index: -1;
         inset: 0;
+        background: light-dark(#e8e8eb, #1e1e1f);
       }
-      .docked:not(.stage-expanded) > .arcline-tint {
+      .arcline-panel.docked > .arcline-tint,
+      .arcline-glass-backing.docked > .arcline-tint {
         display: block;
+      }
+      /* Keep an opaque backing strictly behind the sidebar column while the iframe resizes for stage-expanded. */
+      .arcline-panel.docked.stage-expanded > .arcline-tint {
+        right: auto;
       }
       .arcline-panel.docked.stage-expanded,
       .arcline-panel.open.stage-expanded {
@@ -504,6 +511,9 @@ import { createPageFit } from './page-fit';
     if (panelEl && !stageExpanded) {
       panelEl.style.width = `${settings.overlayWidthPx}px`;
     }
+    if (panelTintEl) {
+      panelTintEl.style.width = `${settings.overlayWidthPx}px`;
+    }
     applyZoomCompensation();
     if (docked) pageFit.show(settings.overlayWidthPx / pageZoom);
     postHostMetrics();
@@ -542,7 +552,7 @@ import { createPageFit } from './page-fit';
    * Paints a Space's colours where the page cannot read them: a colour the user mixed would tell
    * every site that it is the same person.
    */
-  function addTint(parent: HTMLElement): void {
+  function addTint(parent: HTMLElement): HTMLDivElement {
     const layer = document.createElement('div');
     layer.className = 'arcline-tint';
     const paint = document.createElement('div');
@@ -552,6 +562,7 @@ import { createPageFit } from './page-fit';
     tints.push((background) => {
       paint.style.background = background;
     });
+    return layer;
   }
 
   function setDockedBackground(value: unknown): void {
@@ -670,7 +681,7 @@ import { createPageFit } from './page-fit';
 
     tints = [];
     addTint(glassBackdrop);
-    addTint(panel);
+    panelTintEl = addTint(panel);
     for (const tint of tints) tint(dockedBackground);
 
     wireResizeHandle(resize);
@@ -1425,6 +1436,7 @@ import { createPageFit } from './page-fit';
     edgeEl = null;
     glassBackdropEl = null;
     panelEl = null;
+    panelTintEl = null;
     iframeEl = null;
     reloadCardEl = null;
     cmdBackdropEl = null;
