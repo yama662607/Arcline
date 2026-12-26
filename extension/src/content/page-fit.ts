@@ -88,6 +88,21 @@ function hasOwnText(el: Element): boolean {
   return [...el.childNodes].some((node) => node instanceof Text && node.data.trim() !== '');
 }
 
+function chromeWidth(s: CSSStyleDeclaration): number {
+  if (s.boxSizing === 'border-box') return 0;
+  return [s.paddingLeft, s.paddingRight, s.borderLeftWidth, s.borderRightWidth]
+    .map(Number.parseFloat)
+    .reduce((a, b) => a + b, 0);
+}
+
+function hasVisibleOverflowToBody(el: Element): boolean {
+  let p = flatParent(el);
+  while (p && p !== document.body && getComputedStyle(p).overflowX === 'visible') {
+    p = flatParent(p);
+  }
+  return p === document.body;
+}
+
 function isFlexItem(el: Element): boolean {
   const parent = flatParent(el);
   return parent !== null && getComputedStyle(parent).display.includes('flex');
@@ -259,14 +274,7 @@ export function createPageFit(): PageFit {
       const back = Math.min(over, room);
       if (back > 0 && plan.left) late.push([el, 'left', `calc(${plan.left} - ${back}px)`]);
       if (over - back > 1) {
-        const s = getComputedStyle(el);
-        const chrome =
-          s.boxSizing === 'border-box'
-            ? 0
-            : [s.paddingLeft, s.paddingRight, s.borderLeftWidth, s.borderRightWidth]
-                .map(Number.parseFloat)
-                .reduce((a, b) => a + b, 0);
-        const width = now.width - (over - back) - chrome;
+        const width = now.width - (over - back) - chromeWidth(getComputedStyle(el));
         late.push([el, 'max-width', `${width}px`], [el, 'min-width', '0px']);
       }
     }
@@ -479,15 +487,107 @@ export function createPageFit(): PageFit {
       const limit =
         centered && !byMinWidth && !byContent ? centeredLimit(box, rect, W, style) : undefined;
       if (!byMinWidth && !byContent && (limit === undefined || limit >= rect.width - 1)) continue;
-      let p = flatParent(el);
-      while (p && p !== document.body && getComputedStyle(p).overflowX === 'visible') {
-        p = flatParent(p);
-      }
-      if (p !== document.body) continue;
+      if (!hasVisibleOverflowToBody(el)) continue;
       if (limit !== undefined) wide.push([box, 'max-width', limit]);
       else wide.push([box, 'min-width', byMinWidth ? W - rect.left : 0]);
     }
     for (const [el, property, width] of wide) write(el, property, `${width}px`);
+  }
+
+  /**
+   * Single-row flex containers whose shrinkable children spill under the dock or past the
+   * window because `min-width` (often raised for `window.innerWidth`) stops them shrinking.
+   * Each child fits individually, so `fitWidthLimits` skips them; relaxing the flexible child
+   * lets the row keep following the dock edge smoothly even during a drag.
+   */
+  function fitFlexRows(all: Element[]): void {
+    const W = windowWidth();
+    const room = W - inset;
+    const relax: [StyledElement, number][] = [];
+    for (const el of all) {
+      if (againstWindow.has(el as StyledElement) || !('style' in el)) continue;
+      const elStyle = getComputedStyle(el);
+      if (
+        (elStyle.display !== 'flex' && elStyle.display !== 'inline-flex') ||
+        (elStyle.flexDirection !== 'row' && elStyle.flexDirection !== 'row-reverse') ||
+        elStyle.flexWrap !== 'nowrap' ||
+        elStyle.overflowX !== 'visible'
+      ) {
+        continue;
+      }
+      const elRect = el.getBoundingClientRect();
+      if (elRect.width < 120 || elRect.width > room + 1 || !hasVisibleOverflowToBody(el)) continue;
+
+      let minLeft = Number.POSITIVE_INFINITY;
+      let maxRight = Number.NEGATIVE_INFINITY;
+      let minBorderLeft = Number.POSITIVE_INFINITY;
+      let maxBorderRight = Number.NEGATIVE_INFINITY;
+      let hasNegativeMargin = false;
+      const candidates: { el: StyledElement; grow: number; minW: number; pinned: boolean }[] = [];
+      for (const child of el.children) {
+        if (isOwnElement(child) || !('style' in child)) continue;
+        const cs = getComputedStyle(child);
+        if (cs.position === 'fixed' || cs.position === 'absolute') continue;
+        const r = child.getBoundingClientRect();
+        if (!r.width || !r.height) continue;
+        const ml = Number.parseFloat(cs.marginLeft) || 0;
+        const mr = Number.parseFloat(cs.marginRight) || 0;
+        if (ml < -1 || mr < -1) {
+          hasNegativeMargin = true;
+          break;
+        }
+        minLeft = Math.min(minLeft, r.left - ml);
+        maxRight = Math.max(maxRight, r.right + mr);
+        minBorderLeft = Math.min(minBorderLeft, r.left);
+        maxBorderRight = Math.max(maxBorderRight, r.right);
+        const shrink = Number.parseFloat(cs.flexShrink) || 0;
+        if (shrink <= 0) continue;
+        const grow = Number.parseFloat(cs.flexGrow) || 0;
+        if (cs.minWidth === 'auto') {
+          candidates.push({
+            el: child as StyledElement,
+            grow,
+            minW: r.width - chromeWidth(cs),
+            pinned: false,
+          });
+        } else if (cs.minWidth.endsWith('px')) {
+          const minW = Number.parseFloat(cs.minWidth);
+          if (minW > 0 && Math.abs(r.width - chromeWidth(cs) - minW) <= 1) {
+            candidates.push({ el: child as StyledElement, grow, minW, pinned: true });
+          }
+        }
+      }
+      if (hasNegativeMargin || !Number.isFinite(minLeft) || candidates.length === 0) continue;
+      const span = maxRight - minLeft;
+      const overLeft = Math.max(0, inset - minBorderLeft);
+      const overRight = Math.max(0, maxBorderRight - W);
+      if ((overLeft <= 1 && overRight <= 1) || span > W + 1) continue;
+      const available =
+        elRect.width -
+        (Number.parseFloat(elStyle.paddingLeft) || 0) -
+        (Number.parseFloat(elStyle.paddingRight) || 0) -
+        (Number.parseFloat(elStyle.borderLeftWidth) || 0) -
+        (Number.parseFloat(elStyle.borderRightWidth) || 0);
+      const excess = span - available;
+      if (excess <= 1) continue;
+
+      candidates.sort((a, b) => {
+        if (a.grow > 0 !== b.grow > 0) return a.grow > 0 ? -1 : 1;
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        return b.minW - a.minW;
+      });
+      // Lower min-width only by the overflow amount so a sibling with a wide `flex-basis`
+      // (like YouTube's sidebar) stays at its minimum instead of squeezing the main column.
+      let remaining = excess;
+      for (const item of candidates) {
+        if (remaining <= 0) break;
+        const cut = Math.min(item.minW, remaining);
+        const nextMinW = Math.max(0, Math.floor((item.minW - cut) * 100) / 100);
+        relax.push([item.el, nextMinW]);
+        remaining -= cut;
+      }
+    }
+    for (const [el, minW] of relax) write(el, 'min-width', `${minW}px`);
   }
 
   /** In-flow boxes as wide as the window: `width: 100vw`, or pulled out with negative margins. */
@@ -614,6 +714,7 @@ export function createPageFit(): PageFit {
     fitAgainstWindow(all, true);
     fitFullBleed(all);
     fitWidthLimits(all);
+    fitFlexRows(all);
     observer.takeRecords();
     lastScanEnd = performance.now();
     lastScanCost = lastScanEnd - start;

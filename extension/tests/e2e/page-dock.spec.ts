@@ -291,6 +291,80 @@ test.describe('Sidebar docked in the page', () => {
     await expect.poll(() => readBoxes(page)).toEqual({ card: { left: 100, width: 1080 } });
   });
 
+  test('a centered flex row stays clear of the dock when resized narrower than its children min-widths', async ({
+    arcline,
+  }) => {
+    const html = `<!doctype html><title>Theater watch</title>
+      <style>
+        body { margin: 0; overflow-x: auto; }
+        .theater { width: 100%; height: 320px; background: #111; }
+        .columns { display: flex; justify-content: center; max-width: 2376px; }
+        .primary { flex: 1 1 0; min-width: 853.333px; margin-left: 16px; padding-right: 16px; background: #eef; }
+        .secondary { flex: 0 1 auto; width: 518px; min-width: 320px; padding-right: 16px; background: #dde; }
+        .badge-row { display: flex; justify-content: flex-end; }
+        .badge { display: inline-flex; width: 40px; }
+        .badge > span { width: 8px; height: 24px; margin-right: 24px; }
+        .scroller { overflow-x: auto; display: flex; }
+        .scroller > div { flex: 1 0 auto; min-width: 900px; height: 24px; }
+      </style>
+      <main>
+        <div class="theater" data-box="theater"></div>
+        <div class="columns" data-box="columns">
+          <div class="primary" data-box="primary">Title and comments</div>
+          <div class="secondary" data-box="secondary">Playlist</div>
+        </div>
+        <div class="scroller"><div data-box="scrollItem">Wide strip A</div><div data-box="scrollItem2">Wide strip B</div></div>
+        <div class="badge-row"><div class="badge"><span data-box="badgeIcon"></span></div></div>
+      </main>`;
+    const { page, errors } = await openFixture(arcline, html, 1500, { height: 900 });
+    const before = await readBoxes(page);
+
+    // At 240px (room 1260 > 853.333 + 32 + 320 + 16 = 1221.333), both columns fit naturally.
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: 240 });
+    await expect.poll(() => pageLeft(page)).toBe(240);
+    await expect.poll(async () => (await readBoxes(page)).primary?.left).toBeCloseTo(256, 0);
+    expect(await page.locator('.primary').getAttribute('style')).toBeNull();
+
+    // Resizing wider past the combined min-width must shrink the flexible column rather than
+    // spilling left under the dock and right past the window.
+    for (const width of [320, 400]) {
+      await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: width });
+      await expect.poll(() => pageLeft(page)).toBe(width);
+      await expect
+        .poll(async () => {
+          const boxes = await readBoxes(page);
+          return {
+            primaryLeft: boxes.primary?.left ?? 0,
+            primaryRight: (boxes.primary?.left ?? 0) + (boxes.primary?.width ?? 0),
+            secondaryRight: (boxes.secondary?.left ?? 0) + (boxes.secondary?.width ?? 0),
+            secondaryWidth: boxes.secondary?.width ?? 0,
+            scrollWidth: await page.evaluate(() => document.documentElement.scrollWidth),
+          };
+        })
+        .toEqual({
+          primaryLeft: width + 16,
+          primaryRight: 1500 - 336,
+          secondaryRight: 1500,
+          secondaryWidth: 336,
+          scrollWidth: 1500,
+        });
+    }
+
+    // Intentional horizontal scrollers and small icons are left alone.
+    expect(await page.locator('[data-box="scrollItem"]').getAttribute('style')).toBeNull();
+    expect(await page.locator('[data-box="badgeIcon"]').getAttribute('style')).toBeNull();
+
+    // Shrinking back where the natural min-widths fit restores the column's original style.
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: 240 });
+    await expect.poll(() => pageLeft(page)).toBe(240);
+    await expect.poll(() => page.locator('.primary').getAttribute('style')).toBeNull();
+
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect.poll(() => readBoxes(page)).toEqual(before);
+    expect(await page.locator('main [style]').count()).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
   test('rescans CSSOM replacements and nested additions without losing same-rule edits on resize', async ({
     arcline,
   }) => {
