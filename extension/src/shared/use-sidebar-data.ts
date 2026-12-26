@@ -45,88 +45,117 @@ export function useSidebarData(options: SidebarDataOptions = {}): SidebarData {
   const [loaded, setLoaded] = useState(false);
   const optionsRef = useRef(options);
   optionsRef.current = options;
-  const windowIdRef = useRef<number | null>(null);
-
-  const reloadRevision = useRef(0);
-  const reloadWindow = useCallback(async (winId: number) => {
-    const revision = ++reloadRevision.current;
-    try {
-      const next = await loadSidebarState(winId);
-      if (windowIdRef.current === winId && revision === reloadRevision.current) setState(next);
-    } catch (error) {
-      console.warn('[Arcline] loadSidebarState failed', error);
-    }
-  }, []);
-
+  const reloadRef = useRef<(() => Promise<void>) | null>(null);
   const reload = useCallback(async () => {
-    if (windowIdRef.current !== null) await reloadWindow(windowIdRef.current);
-  }, [reloadWindow]);
+    await reloadRef.current?.();
+  }, []);
 
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     let active = true;
     let lookup = 0;
-    let binding = 0;
+    let bound: number | undefined;
     // Chrome preserves the document, including the extension iframe, across a tab move.
     const bindWindow = async () => {
       const request = ++lookup;
       const winId = await getCurrentWindowId();
-      if (!active || request !== lookup || winId === windowIdRef.current) return;
-      const current = ++binding;
+      if (!active || request !== lookup || winId === bound) return;
       cleanup?.();
-      cleanup = undefined;
-      if (windowIdRef.current !== null) {
+      if (bound !== undefined) {
         // Do not accept commands for the previous window while reconciling the new one.
         setWindowId(null);
         setState(EMPTY_STATE);
         setLoaded(false);
+        reloadRef.current = null;
       }
-      windowIdRef.current = winId;
-      reloadRevision.current++;
+      bound = winId;
+      // Each attachment has a separate lifetime, even on A → B → A.
+      let live = true;
+      let initialized = false;
+      let newerSettings: Settings | undefined;
+      let newerArchive: ArchivedTab[] | undefined;
+      let settingsRevision = 0;
+      let archiveRevision = 0;
+      type Patch = Parameters<typeof patchLiveTab>[2];
+      let pending: Map<number, Patch> | undefined;
+
+      const refreshSettings = async () => {
+        const version = ++settingsRevision;
+        const next = await loadSettings();
+        if (!live || version !== settingsRevision) return;
+        if (initialized) setSettings(next);
+        else newerSettings = next;
+      };
+      const refreshArchive = async () => {
+        const version = ++archiveRevision;
+        const next = await loadArchivedTabs();
+        if (!live || version !== archiveRevision) return;
+        if (initialized) setArchivedTabs(next);
+        else newerArchive = next;
+      };
+      const refreshState = async () => {
+        // Live metadata may arrive after tabs.query while the bookmark snapshot is pending.
+        const changes = new Map<number, Patch>();
+        pending = changes;
+        let next: SidebarState;
+        try {
+          next = await loadSidebarState(winId);
+        } catch (error) {
+          console.warn('[Arcline] loadSidebarState failed', error);
+          if (initialized) {
+            if (pending === changes) pending = undefined;
+            return;
+          }
+          next = EMPTY_STATE;
+        }
+        if (!live || pending !== changes) return;
+        pending = undefined;
+        for (const [id, patch] of changes) next = patchLiveTab(next, id, patch);
+        if (!initialized) {
+          initialized = true;
+          setWindowId(winId);
+          setSettings(newerSettings ?? loadedSettings);
+          setArchivedTabs(newerArchive ?? loadedArchive);
+          setLoaded(true);
+        }
+        setState(next);
+      };
+
+      const unsubscribe = subscribeToWindowUpdates(winId, {
+        onReload: () => {
+          if (!live || !reloadRef.current) return;
+          void refreshState();
+          optionsRef.current.onReload?.();
+        },
+        onTabPatch: (id, patch) => {
+          if (!live) return;
+          if (pending) pending.set(id, { ...pending.get(id), ...patch });
+          if (initialized) setState((prev) => patchLiveTab(prev, id, patch));
+        },
+        onSettingsChange: () => void refreshSettings().catch(debugWarn('sidebar-data: settings')),
+        onArchiveChange: () => {
+          void refreshArchive().catch(debugWarn('sidebar-data: archive refresh'));
+          optionsRef.current.onArchiveChange?.();
+        },
+      });
+      cleanup = () => {
+        live = false;
+        unsubscribe();
+      };
+
       const [loadedSettings, loadedArchive] = await Promise.all([
         loadSettings(),
         loadArchivedTabs().catch(debugFallback('sidebar-data: archive', [] as ArchivedTab[])),
       ]);
-      if (!active || current !== binding) return;
+      if (!live) return;
       if (optionsRef.current.reconcileOnMount) {
         await sendCommand({ type: 'reconcile', windowId: winId, recover: true }).catch(
           debugWarn('sidebar-data: reconcile'),
         );
       }
-      const initialState = await loadSidebarState(winId).catch((error: unknown) => {
-        console.warn('[Arcline] loadSidebarState failed', error);
-        return EMPTY_STATE as SidebarState;
-      });
-      if (!active || current !== binding) return;
-      // Commit everything in one React batch so the first paint is complete.
-      setWindowId(winId);
-      setSettings(loadedSettings);
-      setArchivedTabs(loadedArchive);
-      setState(initialState);
-      setLoaded(true);
-
-      cleanup = subscribeToWindowUpdates(winId, {
-        onReload: () => {
-          void reloadWindow(winId);
-          optionsRef.current.onReload?.();
-        },
-        onTabPatch: (tabId, patch) => setState((prev) => patchLiveTab(prev, tabId, patch)),
-        onSettingsChange: () => {
-          void loadSettings()
-            .then((next) => {
-              if (active && current === binding) setSettings(next);
-            })
-            .catch(debugWarn('sidebar-data: settings'));
-        },
-        onArchiveChange: () => {
-          void loadArchivedTabs()
-            .then((next) => {
-              if (active && current === binding) setArchivedTabs(next);
-            })
-            .catch(debugWarn('sidebar-data: archive refresh'));
-          optionsRef.current.onArchiveChange?.();
-        },
-      });
+      if (!live) return;
+      reloadRef.current = refreshState;
+      await refreshState();
     };
     const identify = () => void bindWindow().catch(debugWarn('sidebar-data: window'));
     chrome.tabs.onAttached.addListener(identify);
@@ -135,11 +164,10 @@ export function useSidebarData(options: SidebarDataOptions = {}): SidebarData {
     return () => {
       active = false;
       chrome.tabs.onAttached.removeListener(identify);
-      windowIdRef.current = null;
-      reloadRevision.current++;
+      reloadRef.current = null;
       cleanup?.();
     };
-  }, [reloadWindow]);
+  }, []);
 
   return { windowId, state, setState, settings, setSettings, archivedTabs, loaded, reload };
 }
