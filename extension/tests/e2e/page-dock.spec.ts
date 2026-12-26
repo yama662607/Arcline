@@ -71,11 +71,15 @@ async function openFixture(
   arcline: ArclineFixture,
   html: string,
   width = WINDOW,
+  {
+    height = 800,
+    externalCss = '@media (min-width: 1100px) { .wide { min-width: 1200px; } } .hero { width: 100vw; }',
+  }: { height?: number; externalCss?: string } = {},
 ): Promise<{ page: Page; errors: string[] }> {
   const page = await arcline.context.newPage();
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  await page.setViewportSize({ width, height: 800 });
+  await page.setViewportSize({ width, height });
   await page.route('**/dock-fixture', (route) =>
     route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
   );
@@ -83,7 +87,7 @@ async function openFixture(
   await page.route('http://other-site.test/wide.css', (route) =>
     route.fulfill({
       contentType: 'text/css',
-      body: '@media (min-width: 1100px) { .wide { min-width: 1200px; } } .hero { width: 100vw; }',
+      body: externalCss,
     }),
   );
   await page.goto(`${arcline.serverUrl}/dock-fixture`);
@@ -147,6 +151,63 @@ test.describe('Sidebar docked in the page', () => {
     await arcline.setSettings({ sidebarDocked: false });
     await expect.poll(() => readBoxes(page)).toEqual(boxesBefore);
     expect(await markup()).toBe(markupBefore);
+    expect(errors).toEqual([]);
+  });
+
+  test('a centered player and its details keep both gutters and the entire chat column beside the dock', async ({
+    arcline,
+  }) => {
+    // A CDN sheet can cap a height-based width in vw. The browser applies it but the content
+    // script cannot read its rules. Compare with the same page in a real narrower viewport.
+    const css = `
+      body { margin: 0; }
+      main { min-width: 1152px; }
+      section, article { margin-inline: auto; min-width: 1024px; max-width: calc(100vw - 128px);
+        width: calc(177.78vh - 4px); display: flex; }
+      @media (min-width: 1500px) { section, article { width: calc(177.78vh - 220px); } }
+      .film { flex: 1; aspect-ratio: 16 / 9; background: #183048; }
+      aside { flex: none; width: 384px; background: #dde; }
+      h1 { flex: 1; }
+      .readable { margin: auto; width: 100%; max-width: 1440px; }
+      .rail { overflow: auto; }
+      .strip { margin: auto; width: 1700px; max-width: 1402px; }
+    `;
+    const html = `<!doctype html><title>Test cinema</title>
+      <link rel="stylesheet" href="http://other-site.test/wide.css">
+      <main>
+        <section data-box="row"><div class="film" data-box="film"></div><aside data-box="chat">Chat</aside></section>
+        <article data-box="info"><h1>Sky test</h1><aside data-box="more">Details</aside></article>
+        <div class="readable" data-box="text">Fluid text</div>
+        <div class="rail"><div class="strip" data-box="strip">Scrollable strip</div></div>
+      </main>`;
+    const { page, errors } = await openFixture(arcline, html, 1530, {
+      externalCss: css,
+      height: 1076,
+    });
+    const before = await readBoxes(page);
+    const expected = new Map<number, Awaited<ReturnType<typeof readBoxes>>>();
+    for (const inset of [308, 266, 360]) {
+      await page.setViewportSize({ width: 1530 - inset, height: 1076 });
+      const boxes = await readBoxes(page);
+      expect(boxes.chat?.width).toBe(384);
+      expect(boxes.film?.width).toBe(1530 - inset - 128 - 384);
+      for (const box of Object.values(boxes)) box.left += inset;
+      expected.set(inset, boxes);
+    }
+    await page.setViewportSize({ width: 1530, height: 1076 });
+    for (const [overlayWidthPx, boxes] of expected) {
+      await arcline.setSettings({ sidebarDocked: true, overlayWidthPx });
+      await expect.poll(() => readBoxes(page), { timeout: 3000 }).toEqual(boxes);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1530);
+    }
+    // A shorter window constrains the picture by height before the dock reduces its width.
+    await page.setViewportSize({ width: 1530, height: 850 });
+    await page.reload();
+    await expect.poll(() => readBoxes(page), { timeout: 3000 }).toEqual(expected.get(360));
+    await page.setViewportSize({ width: 1530, height: 1076 });
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect.poll(() => readBoxes(page)).toEqual(before);
+    expect(await page.locator('main [style]').count()).toBe(0);
     expect(errors).toEqual([]);
   });
 

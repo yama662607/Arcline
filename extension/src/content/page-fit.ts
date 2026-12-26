@@ -372,30 +372,43 @@ export function createPageFit(): PageFit {
     }
   }
 
-  /**
-   * In-flow boxes held wider than their room by a minimum the window alone would fit, from a wide
-   * layout chosen by a stylesheet that cannot be read: a `min-width`, or a flex item's content.
-   */
-  function fitMinWidths(all: Element[]): void {
+  /** In-flow boxes held wider than their room by a stylesheet we could not rewrite. */
+  function fitWidthLimits(all: Element[]): void {
     const W = windowWidth();
     const room = W - inset;
-    const wide: [StyledElement, number][] = [];
+    const wide: [StyledElement, 'min-width' | 'max-width', number][] = [];
     for (const el of all) {
       const rect = el.getBoundingClientRect();
       if (rect.right <= W + 1 || rect.width <= room + 1 || rect.width > W + 1) continue;
       if (!('style' in el)) continue;
-      const { minWidth } = getComputedStyle(el);
+      const { minWidth, maxWidth } = getComputedStyle(el);
       const byMinWidth = Math.abs(Number.parseFloat(minWidth) - rect.width) <= 1;
       // Centred, such an item also reaches under the sidebar.
       const byContent = minWidth === 'auto' && rect.left < inset - 1 && isFlexItem(el);
-      if (!byMinWidth && !byContent) continue;
+      // A centred row capped at calc(100vw - gutters) loses both auto margins when it
+      // overflows. Keep its original gutters, leaving the site's minimum and columns intact.
+      const cap = Number.parseFloat(maxWidth);
+      const byCap =
+        Math.abs(rect.left - inset) <= 1 &&
+        maxWidth.endsWith('px') &&
+        cap >= rect.width - 1 &&
+        cap <= W + 1 &&
+        !againstWindow.has(el as StyledElement) &&
+        String(el.computedStyleMap().get('margin-left')) === 'auto' &&
+        String(el.computedStyleMap().get('margin-right')) === 'auto';
+      if (!byMinWidth && !byContent && !byCap) continue;
       let p = flatParent(el);
       while (p && p !== document.body && getComputedStyle(p).overflowX === 'visible') {
         p = flatParent(p);
       }
-      if (p === document.body) wide.push([el as StyledElement, byMinWidth ? W - rect.left : 0]);
+      if (p !== document.body) continue;
+      if (byMinWidth || byContent) {
+        wide.push([el as StyledElement, 'min-width', byMinWidth ? W - rect.left : 0]);
+      } else {
+        wide.push([el as StyledElement, 'max-width', cap - inset]);
+      }
     }
-    for (const [el, width] of wide) write(el, 'min-width', `${width}px`);
+    for (const [el, property, width] of wide) write(el, property, `${width}px`);
   }
 
   /** In-flow boxes as wide as the window: `width: 100vw`, or pulled out with negative margins. */
@@ -520,7 +533,7 @@ export function createPageFit(): PageFit {
     unreadRoots.clear();
     fitAgainstWindow(all, true);
     fitFullBleed(all);
-    fitMinWidths(all);
+    fitWidthLimits(all);
     observer.takeRecords();
     lastScanEnd = performance.now();
     lastScanCost = lastScanEnd - start;
