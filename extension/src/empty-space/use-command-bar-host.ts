@@ -1,3 +1,4 @@
+import { FRAME_MESSAGE } from '../core/frame-messages';
 import { useCallback, useEffect, useMemo } from 'react';
 import type { CommandBarItem, CommandBarTab } from '../core/command-bar';
 import { debugFallback, debugWarn } from '../core/debug-log';
@@ -111,7 +112,7 @@ export function useCommandBarHost(mode: StartPageMode, hideBar: () => void): Com
   const cancel = useCallback(() => {
     switch (mode.kind) {
       case 'modal':
-        window.parent.postMessage({ type: 'arcline:command-bar-close' }, '*');
+        window.parent.postMessage({ type: FRAME_MESSAGE.commandBarClose }, '*');
         return;
       case 'popup':
         window.close();

@@ -1,3 +1,4 @@
+import { FRAME_MESSAGE } from '../core/frame-messages';
 import { CUSTOM_ACTION_COMMANDS, type TriggerCommand } from '../core/browser-commands';
 import { debugWarn, initDebugLogging } from '../core/debug-log';
 import { EdgeHoverMachine } from '../core/edge-hover';
@@ -404,7 +405,7 @@ import type { Settings } from '../core/types';
   function tellSidebarPointerOutside(): void {
     if (sidebarToldPointerOutside) return;
     sidebarToldPointerOutside = true;
-    postToSidebar({ type: 'arcline:host-pointer-outside' });
+    postToSidebar({ type: FRAME_MESSAGE.hostPointerOutside });
   }
 
   function postToSidebar(message: { type: string; sidebarWidth?: number }): void {
@@ -417,7 +418,7 @@ import type { Settings } from '../core/types';
   }
 
   function postHostMetrics(): void {
-    postToSidebar({ type: 'arcline:host-metrics', sidebarWidth: settings.overlayWidthPx });
+    postToSidebar({ type: FRAME_MESSAGE.hostMetrics, sidebarWidth: settings.overlayWidthPx });
   }
 
   function applyDimensions(): void {
@@ -540,7 +541,7 @@ import type { Settings } from '../core/types';
     panel.addEventListener('pointerleave', (e) => {
       // May come from a stale pointer position after the stage shrinks, so it does not count as the
       // one page-move notice below; an extra notice only makes the sidebar wait for a real move.
-      if (e.relatedTarget !== iframeEl) postToSidebar({ type: 'arcline:host-pointer-outside' });
+      if (e.relatedTarget !== iframeEl) postToSidebar({ type: FRAME_MESSAGE.hostPointerOutside });
       if (stageExpanded || Date.now() < forceOpenGraceUntil) return;
       // Ignore synthetic leave when cursor enters the child cross-origin extension iframe (OOPIF)
       // or rests in the 8px left gutter between screen edge and floating panel.
@@ -840,7 +841,7 @@ import type { Settings } from '../core/types';
     // Reuse the iframe while this tab stays open so history and the sidebar snapshot are not
     // fetched again. A hidden tab drops the frame (see performTabHiddenUnload) to release RAM.
     if (cmdIframeEl?.isConnected) {
-      postToCommandBar({ type: 'arcline:command-bar-show' });
+      postToCommandBar({ type: FRAME_MESSAGE.commandBarShow });
       revealCommandBarFrame();
       return;
     }
@@ -996,7 +997,7 @@ import type { Settings } from '../core/types';
     commandBarOpen = false;
     cmdBackdropEl?.classList.remove('open');
     cmdIframeEl?.classList.remove('ready');
-    if (!destroy) postToCommandBar({ type: 'arcline:command-bar-hide' });
+    if (!destroy) postToCommandBar({ type: FRAME_MESSAGE.commandBarHide });
     if (destroy && cmdIframeEl) {
       cmdIframeEl.remove();
       cmdIframeEl = null;
@@ -1262,7 +1263,7 @@ import type { Settings } from '../core/types';
       e.preventDefault();
       e.stopPropagation();
       // The bar owns Escape priority. Forward the key into the iframe; close only if it is not up yet.
-      if (cmdIframeEl?.contentWindow) postToCommandBar({ type: 'arcline:command-bar-escape' });
+      if (cmdIframeEl?.contentWindow) postToCommandBar({ type: FRAME_MESSAGE.commandBarEscape });
       else closeCommandBarModal();
       return;
     }
@@ -1315,8 +1316,8 @@ import type { Settings } from '../core/types';
     if (!e.isTrusted || !EXT_ORIGIN || e.origin !== EXT_ORIGIN) return;
     if (switcherFrameEl?.contentWindow && e.source === switcherFrameEl.contentWindow) {
       const type = (e.data as { type?: string } | undefined)?.type;
-      if (type === 'arcline:switcher-ready') switcherFrameEl.classList.add('ready');
-      else if (type === 'arcline:switcher-closed') closeTabSwitcher();
+      if (type === FRAME_MESSAGE.switcherReady) switcherFrameEl.classList.add('ready');
+      else if (type === FRAME_MESSAGE.switcherClosed) closeTabSwitcher();
       return;
     }
     const fromSidebar = Boolean(iframeEl?.contentWindow && e.source === iframeEl.contentWindow);
@@ -1334,16 +1335,16 @@ import type { Settings } from '../core/types';
           backdrop?: string;
         }
       | undefined;
-    if (fromCommandBar && msg?.type === 'arcline:command-bar-ready') {
+    if (fromCommandBar && msg?.type === FRAME_MESSAGE.commandBarReady) {
       revealCommandBarFrame();
       return;
     }
-    if (fromCommandBar && msg?.type === 'arcline:command-bar-close') {
+    if (fromCommandBar && msg?.type === FRAME_MESSAGE.commandBarClose) {
       closeCommandBarModal();
       return;
     }
     if (!fromSidebar) return;
-    if (msg?.type === 'arcline:overlay-auth-failed') {
+    if (msg?.type === FRAME_MESSAGE.overlayAuthFailed) {
       // Ephemeral token expired or was lost across a Service Worker restart: remount with a fresh token
       if (iframeEl) {
         iframeLoaded = false;
@@ -1356,15 +1357,15 @@ import type { Settings } from '../core/types';
       }
       return;
     }
-    if (msg?.type === 'arcline:overlay-lock') {
+    if (msg?.type === FRAME_MESSAGE.overlayLock) {
       machine.setLocked(Boolean(msg.locked));
-    } else if (msg?.type === 'arcline:overlay-stage') {
+    } else if (msg?.type === FRAME_MESSAGE.overlayStage) {
       setStageExpanded(Boolean(msg.expanded));
       // While the stage covered the page, the sidebar saw every pointer move. If the pointer rests
       // off the sidebar as the stage shrinks, no page event will follow until it moves again.
       if (!msg.expanded && msg.pointerOutside) machine.handlePointerLeavePanel();
     } else if (
-      msg?.type === 'arcline:overlay-scheme' &&
+      msg?.type === FRAME_MESSAGE.overlayScheme &&
       (msg.scheme === 'light' || msg.scheme === 'dark')
     ) {
       if (iframeEl) iframeEl.style.colorScheme = msg.scheme;
@@ -1377,16 +1378,16 @@ import type { Settings } from '../core/types';
       ) {
         glassBackdropEl.style.background = msg.backdrop;
       }
-    } else if (msg?.type === 'arcline:overlay-enter') {
+    } else if (msg?.type === FRAME_MESSAGE.overlayEnter) {
       sidebarToldPointerOutside = false;
       machine.handlePointerEnterPanel();
-    } else if (msg?.type === 'arcline:overlay-leave') {
+    } else if (msg?.type === FRAME_MESSAGE.overlayLeave) {
       if (Date.now() >= forceOpenGraceUntil) {
         machine.handlePointerLeavePanel();
       }
-    } else if (msg?.type === 'arcline:overlay-close') {
+    } else if (msg?.type === FRAME_MESSAGE.overlayClose) {
       machine.forceClose();
-    } else if (msg?.type === 'arcline:request-metrics') {
+    } else if (msg?.type === FRAME_MESSAGE.requestMetrics) {
       overlayAuthRetries = 0;
       postHostMetrics();
     }
@@ -1512,7 +1513,7 @@ import type { Settings } from '../core/types';
         location.pathname.endsWith('/empty-space.html');
       if (isEmptySpaceSelf) {
         window.dispatchEvent(
-          new CustomEvent('arcline:empty-space-command-bar', {
+          new CustomEvent(FRAME_MESSAGE.emptySpaceCommandBar, {
             detail: msg.arclineCommandBar,
           }),
         );

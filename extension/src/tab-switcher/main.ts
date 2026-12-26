@@ -1,3 +1,4 @@
+import { FRAME_MESSAGE } from '../core/frame-messages';
 import './style.css';
 import { resolveLanguage } from '../core/i18n';
 import { IS_MAC } from '../core/platform';
@@ -91,7 +92,9 @@ let rendered = false;
 let closed = false;
 
 /** Tells the page that mounted this frame to show or remove it. Never carries tab data. */
-function tellParent(type: 'arcline:switcher-ready' | 'arcline:switcher-closed'): void {
+function tellParent(
+  type: typeof FRAME_MESSAGE.switcherReady | typeof FRAME_MESSAGE.switcherClosed,
+): void {
   if (surface === 'frame' && window.parent !== window) window.parent.postMessage({ type }, '*');
 }
 
@@ -99,7 +102,7 @@ function close(): void {
   if (closed) return;
   closed = true;
   if (surface === 'window') window.close();
-  else tellParent('arcline:switcher-closed');
+  else tellParent(FRAME_MESSAGE.switcherClosed);
 }
 
 const port = chrome.runtime.connect({ name: TAB_SWITCHER_PORT });
@@ -343,7 +346,7 @@ port.onMessage.addListener((msg: SwitcherToView) => {
   render(msg.rows, msg.row, msg.col);
   if (!rendered) {
     rendered = true;
-    tellParent('arcline:switcher-ready');
+    tellParent(FRAME_MESSAGE.switcherReady);
   }
 });
 

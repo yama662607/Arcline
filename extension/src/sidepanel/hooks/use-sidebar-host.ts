@@ -1,3 +1,4 @@
+import { FRAME_MESSAGE } from '../../core/frame-messages';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isNeutralHue } from '../../core/colors';
 import { DEFAULT_SETTINGS } from '../../core/settings';
@@ -81,7 +82,7 @@ export function useSidebarHost({
   // Keep left-edge hover overlay open while interacting with menus, modals, inline rename, or drag
   useEffect(() => {
     if (!isOverlay || window.parent === window) return;
-    window.parent.postMessage({ type: 'arcline:overlay-lock', locked: overlayLocked }, '*');
+    window.parent.postMessage({ type: FRAME_MESSAGE.overlayLock, locked: overlayLocked }, '*');
   }, [isOverlay, overlayLocked]);
 
   // Expand overlay iframe transparently to full viewport when centered modals or overflowing menus open
@@ -110,7 +111,7 @@ export function useSidebarHost({
           point.y > shell.bottom),
     );
     window.parent.postMessage(
-      { type: 'arcline:overlay-stage', expanded: stageExpanded, pointerOutside },
+      { type: FRAME_MESSAGE.overlayStage, expanded: stageExpanded, pointerOutside },
       '*',
     );
   }, [isOverlay, stageExpanded]);
@@ -149,21 +150,21 @@ export function useSidebarHost({
   useEffect(() => {
     if (!isOverlay || window.parent === window) return;
     const notifyEnter = () => {
-      window.parent.postMessage({ type: 'arcline:overlay-enter' }, '*');
+      window.parent.postMessage({ type: FRAME_MESSAGE.overlayEnter }, '*');
     };
     const notifyLeave = (e: PointerEvent) => {
       if (e.relatedTarget !== null) return;
-      window.parent.postMessage({ type: 'arcline:overlay-leave' }, '*');
+      window.parent.postMessage({ type: FRAME_MESSAGE.overlayLeave }, '*');
     };
     const onHostMessage = (e: MessageEvent) => {
       if (!e.isTrusted || e.source !== window.parent) return;
       const msg = e.data as { type?: string; sidebarWidth?: number } | undefined;
-      if (msg?.type === 'arcline:host-pointer-outside') {
+      if (msg?.type === FRAME_MESSAGE.hostPointerOutside) {
         window.dispatchEvent(new Event(POINTER_LEFT_SIDEBAR_EVENT));
         return;
       }
       if (
-        msg?.type === 'arcline:host-metrics' &&
+        msg?.type === FRAME_MESSAGE.hostMetrics &&
         typeof msg.sidebarWidth === 'number' &&
         Number.isFinite(msg.sidebarWidth)
       ) {
@@ -173,7 +174,7 @@ export function useSidebarHost({
     const onDragStart = () => setIsDragging(true);
     const onDragEnd = () => setIsDragging(false);
 
-    window.parent.postMessage({ type: 'arcline:request-metrics' }, '*');
+    window.parent.postMessage({ type: FRAME_MESSAGE.requestMetrics }, '*');
     document.documentElement.addEventListener('pointerenter', notifyEnter);
     document.documentElement.addEventListener('pointerdown', notifyEnter, true);
     document.documentElement.addEventListener('pointerleave', notifyLeave);
@@ -218,7 +219,7 @@ export function useSidebarHost({
             ? `linear-gradient(175deg, oklch(0.205 0.028 ${hue} / 0.94), oklch(0.185 0.024 ${hue + 38} / 0.94))`
             : `linear-gradient(175deg, oklch(0.84 0.036 ${hue} / 0.94), oklch(0.79 0.044 ${hue + 52} / 0.94))`;
       window.parent.postMessage(
-        { type: 'arcline:overlay-scheme', scheme: resolvedScheme, backdrop },
+        { type: FRAME_MESSAGE.overlayScheme, scheme: resolvedScheme, backdrop },
         '*',
       );
     }

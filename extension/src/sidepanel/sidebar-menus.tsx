@@ -1,3 +1,4 @@
+import { FRAME_MESSAGE } from '../core/frame-messages';
 import {
   ArrowRightLeft,
   Copy,
@@ -150,7 +151,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
 
   const handleModalDismiss = (meta?: { backdropOutsideSidebar?: boolean }) => {
     if (isOverlay && meta?.backdropOutsideSidebar && window.parent !== window) {
-      window.parent.postMessage({ type: 'arcline:overlay-close' }, '*');
+      window.parent.postMessage({ type: FRAME_MESSAGE.overlayClose }, '*');
     }
   };
 

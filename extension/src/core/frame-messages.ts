@@ -1,0 +1,21 @@
+/** Names shared by the overlay and its embedded extension pages. */
+export const FRAME_MESSAGE = {
+  commandBarClose: 'arcline:command-bar-close',
+  commandBarEscape: 'arcline:command-bar-escape',
+  commandBarHide: 'arcline:command-bar-hide',
+  commandBarReady: 'arcline:command-bar-ready',
+  commandBarShow: 'arcline:command-bar-show',
+  emptySpaceCommandBar: 'arcline:empty-space-command-bar',
+  hostMetrics: 'arcline:host-metrics',
+  hostPointerOutside: 'arcline:host-pointer-outside',
+  overlayAuthFailed: 'arcline:overlay-auth-failed',
+  overlayClose: 'arcline:overlay-close',
+  overlayEnter: 'arcline:overlay-enter',
+  overlayLeave: 'arcline:overlay-leave',
+  overlayLock: 'arcline:overlay-lock',
+  overlayScheme: 'arcline:overlay-scheme',
+  overlayStage: 'arcline:overlay-stage',
+  requestMetrics: 'arcline:request-metrics',
+  switcherClosed: 'arcline:switcher-closed',
+  switcherReady: 'arcline:switcher-ready',
+} as const;

@@ -1,3 +1,4 @@
+import { FRAME_MESSAGE } from '../core/frame-messages';
 import { ImagePlus, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildSpaceBackgroundCss } from '../core/space-theme';
@@ -62,8 +63,8 @@ export function StartPage({ mode }: { mode: PageMode }) {
       if (action === 'close') setBarVisible(false);
       else setBarVisible((prev) => (action === 'toggle' ? !prev : true));
     };
-    window.addEventListener('arcline:empty-space-command-bar', onCommandBarEvent);
-    return () => window.removeEventListener('arcline:empty-space-command-bar', onCommandBarEvent);
+    window.addEventListener(FRAME_MESSAGE.emptySpaceCommandBar, onCommandBarEvent);
+    return () => window.removeEventListener(FRAME_MESSAGE.emptySpaceCommandBar, onCommandBarEvent);
   }, []);
 
   // Layers, topmost first (see the Escape priority table in use-dismiss.ts)

@@ -1,3 +1,4 @@
+import { FRAME_MESSAGE } from '../core/frame-messages';
 import {
   Archive,
   ArrowRight,
@@ -414,11 +415,11 @@ export function CommandBar({
     const onMessage = (event: MessageEvent) => {
       if (event.source !== window.parent) return;
       const type = (event.data as { type?: string } | null)?.type;
-      if (type === 'arcline:command-bar-escape') {
+      if (type === FRAME_MESSAGE.commandBarEscape) {
         applyEscape();
-      } else if (type === 'arcline:command-bar-show') {
+      } else if (type === FRAME_MESSAGE.commandBarShow) {
         inputRef.current?.focus({ preventScroll: true });
-      } else if (type === 'arcline:command-bar-hide') {
+      } else if (type === FRAME_MESSAGE.commandBarHide) {
         setHelpOpen(false);
         setQuery('');
         setActiveSiteSearchId(undefined);

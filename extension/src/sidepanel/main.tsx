@@ -1,3 +1,4 @@
+import { FRAME_MESSAGE } from '../core/frame-messages';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { verifyFramedAccess } from '../core/frame-auth';
@@ -23,7 +24,7 @@ if (root) {
       if (allowed) {
         mount();
       } else if (window.parent !== window) {
-        window.parent.postMessage({ type: 'arcline:overlay-auth-failed' }, '*');
+        window.parent.postMessage({ type: FRAME_MESSAGE.overlayAuthFailed }, '*');
       }
     });
   }
