@@ -45,46 +45,70 @@ test('host Escape cancels a slow first open and reaches the bar after it is read
   const page = await arcline.context.newPage();
   await page.goto(`${arcline.serverUrl}/page/slow-bar`);
   await page.locator('#arcline-overlay-host').waitFor();
-  // Hold just the first token write in this disposable extension worker.
-  const tabId = await arcline.worker.evaluate(async (url) => {
-    const tab = (await chrome.tabs.query({ url }))[0];
-    if (tab?.id === undefined) throw new Error('missing tab');
-    const store = chrome.storage.session;
-    const set = store.set.bind(store);
-    const state = globalThis as { releaseToken?: () => void };
-    Object.assign(store, {
-      set: async (items: Record<string, unknown>) => {
-        if ('arcline:frameTokens' in items) {
-          store.set = set;
-          await new Promise<void>((resolve) => {
-            state.releaseToken = resolve;
-          });
-        }
-        return set(items);
-      },
+  // Hold just the next token write in this disposable extension worker.
+  const holdToken = () =>
+    arcline.worker.evaluate(async (url) => {
+      const tab = (await chrome.tabs.query({ url }))[0];
+      if (tab?.id === undefined) throw new Error('missing tab');
+      const store = chrome.storage.session;
+      const set = store.set.bind(store);
+      const state = globalThis as { releaseToken?: () => void };
+      delete state.releaseToken;
+      Object.assign(store, {
+        set: async (items: Record<string, unknown>) => {
+          if ('arcline:frameTokens' in items) {
+            store.set = set;
+            await new Promise<void>((resolve) => {
+              state.releaseToken = resolve;
+            });
+          }
+          return set(items);
+        },
+      });
+      return tab.id;
+    }, page.url());
+  const tabId = await holdToken();
+  const waitForRequest = () =>
+    expect
+      .poll(() =>
+        arcline.worker.evaluate(
+          () => typeof (globalThis as { releaseToken?: unknown }).releaseToken,
+        ),
+      )
+      .toBe('function');
+  const releaseToken = () =>
+    arcline.worker.evaluate(() => {
+      (globalThis as { releaseToken?: () => void }).releaseToken?.();
     });
-    return tab.id;
-  }, page.url());
   const open = () =>
     arcline.worker.evaluate(
       (id) => chrome.tabs.sendMessage(id, { arclineCommandBar: 'open' }),
       tabId,
     );
   const frame = page.locator('#arcline-overlay-host iframe[title="Arcline Command Bar"]');
-  await open();
-  await expect
-    .poll(() =>
-      arcline.worker.evaluate(() => typeof (globalThis as { releaseToken?: unknown }).releaseToken),
-    )
-    .toBe('function');
-  await page.keyboard.press('Escape');
-  await arcline.worker.evaluate(() => {
-    (globalThis as { releaseToken?: () => void }).releaseToken?.();
+  await page.evaluate(() => {
+    const input = document.createElement('input');
+    input.id = 'behind-bar';
+    document.body.append(input);
+    input.focus();
+    window.addEventListener('keydown', () => {
+      input.dataset.received = 'yes';
+    });
   });
+  await open();
+  await waitForRequest();
+  await page.keyboard.type('query');
+  await expect.soft(page.locator('#behind-bar')).toHaveValue('', { timeout: 300 });
+  expect.soft(await page.locator('#behind-bar').getAttribute('data-received')).toBeNull();
+  await page.mouse.click(480, 200);
+  await page.keyboard.press('Escape');
+  await releaseToken();
   await expect(frame).toBeHidden({ timeout: 1500 });
+  await expect(page.locator('#behind-bar')).toBeFocused({ timeout: 1000 });
   await open();
   const input = frame.contentFrame().getByRole('combobox');
   await expect(frame).toHaveClass(/ready/);
+  await expect(input).toHaveValue('');
   await input.fill('draft');
   await page.evaluate(() => {
     const field = document.createElement('input');
@@ -96,4 +120,28 @@ test('host Escape cancels a slow first open and reaches the bar after it is read
   await expect(frame).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(frame).toBeHidden();
+
+  // A navigation of a hidden iframe must never give its new document the old frame's focus.
+  await frame.evaluate(async (el) => {
+    const loaded = new Promise<void>((resolve) =>
+      el.addEventListener('load', () => resolve(), { once: true }),
+    );
+    (el as HTMLIFrameElement).src = 'about:blank';
+    await loaded;
+  });
+  await holdToken();
+  await open();
+  await waitForRequest();
+  await page.keyboard.type('stax');
+  await page.keyboard.press('Backspace');
+  await releaseToken();
+  await expect(frame).toHaveClass(/ready/);
+  await expect(input).toBeFocused({ timeout: 1500 });
+  await expect(input).toHaveValue('sta');
+  await page.keyboard.press('Escape');
+  await expect(input).toHaveValue('');
+  await page.keyboard.press('Escape');
+  await expect(frame).toBeHidden();
+  await open();
+  await expect(input).toBeFocused({ timeout: 1500 });
 });

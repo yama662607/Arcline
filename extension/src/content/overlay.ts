@@ -64,6 +64,8 @@ import { createPageFit } from './page-fit';
   let stageExpanded = false;
   const framePorts = new WeakMap<HTMLIFrameElement, MessagePort>();
   let commandBarOpen = false;
+  let commandBarReturnFocus: HTMLElement | null = null;
+  let pendingCommandText = '';
   let previewRevision = 0;
   let commandBarOpenSeq = 0;
   let tabHidden = false;
@@ -429,6 +431,7 @@ import { createPageFit } from './page-fit';
         justify-content: center;
         pointer-events: auto;
         background: transparent;
+        outline: none;
       }
       .arcline-cmd-modal.open {
         display: flex;
@@ -443,9 +446,11 @@ import { createPageFit } from './page-fit';
         color-scheme: light;
         background: transparent;
         opacity: 0;
+        pointer-events: none;
       }
       .arcline-cmd-frame.ready {
         opacity: 1;
+        pointer-events: auto;
       }
       @media (prefers-reduced-motion: reduce) {
         .arcline-panel,
@@ -628,6 +633,8 @@ import { createPageFit } from './page-fit';
     const cmdModal = document.createElement('div');
     cmdModal.className = 'arcline-cmd-modal';
     cmdModal.setAttribute('data-arcline-command-modal', 'true');
+    cmdModal.tabIndex = -1;
+    cmdModal.addEventListener('pointerdown', (event) => event.preventDefault());
 
     panel.append(resize);
     panel.addEventListener(
@@ -1102,18 +1109,23 @@ import { createPageFit } from './page-fit';
       return;
     }
     cmdIframeEl.classList.add('ready');
+    postToCommandBar({ type: FRAME_MESSAGE.commandBarShow, initialText: pendingCommandText });
+    pendingCommandText = '';
     cmdIframeEl.focus();
   }
 
   let commandBarOpenGraceUntil = 0;
 
-  function postToCommandBar(message: { type: string }): void {
+  function postToCommandBar(message: { type: string; initialText?: string }): void {
     if (cmdIframeEl) framePorts.get(cmdIframeEl)?.postMessage(message);
   }
 
   function openCommandBarModal(): void {
     ensureHostMounted();
     if (!cmdBackdropEl || !COMMAND_BAR_MODAL_URL) return;
+    if (commandBarOpen) return;
+    const active = deepActiveElement();
+    commandBarReturnFocus = active instanceof HTMLElement ? active : null;
     const seq = ++commandBarOpenSeq;
     commandBarOpenGraceUntil = Date.now() + 450;
     if (cmdLoadTimer) {
@@ -1123,10 +1135,15 @@ import { createPageFit } from './page-fit';
     commandBarOpen = true;
     previewRevision += 1;
     cmdBackdropEl.classList.add('open');
+    // Move focus out of the page immediately, including while the first token is in flight.
+    cmdBackdropEl.focus({ preventScroll: true });
     // Reuse the iframe while this tab stays open so history and the sidebar snapshot are not
     // fetched again. A hidden tab drops the frame (see performTabHiddenUnload) to release RAM.
-    if (cmdIframeEl?.isConnected && framePorts.has(cmdIframeEl)) {
-      postToCommandBar({ type: FRAME_MESSAGE.commandBarShow });
+    if (
+      cmdIframeEl?.isConnected &&
+      cmdIframeEl.src === COMMAND_BAR_MODAL_URL &&
+      framePorts.has(cmdIframeEl)
+    ) {
       revealCommandBarFrame();
       return;
     }
@@ -1136,6 +1153,12 @@ import { createPageFit } from './page-fit';
     cmdFrame.style.colorScheme = 'light';
     cmdFrame.setAttribute('title', 'Arcline Command Bar');
     cmdFrame.setAttribute('allow', 'clipboard-write');
+    // A port authenticates one document. A navigation can reuse its iframe element.
+    let loaded = false;
+    cmdFrame.addEventListener('load', () => {
+      if (loaded && cmdFrame === cmdIframeEl) closeCommandBarModal(true);
+      loaded = true;
+    });
     cmdFrame.src = COMMAND_BAR_MODAL_URL;
     cmdBackdropEl.append(cmdFrame);
     cmdIframeEl = cmdFrame;
@@ -1272,7 +1295,10 @@ import { createPageFit } from './page-fit';
       cmdLoadTimer = undefined;
     }
     if (!commandBarOpen && !destroy) return;
+    const active = deepActiveElement();
+    const restoreFocus = active && (active === cmdBackdropEl || active === cmdIframeEl);
     commandBarOpen = false;
+    pendingCommandText = '';
     cmdBackdropEl?.classList.remove('open');
     cmdIframeEl?.classList.remove('ready');
     if (!destroy) postToCommandBar({ type: FRAME_MESSAGE.commandBarHide });
@@ -1281,6 +1307,8 @@ import { createPageFit } from './page-fit';
       cmdIframeEl.remove();
       cmdIframeEl = null;
     }
+    if (restoreFocus && !disposed) commandBarReturnFocus?.focus({ preventScroll: true });
+    commandBarReturnFocus = null;
   }
 
   function unloadIframeIfIdle(): void {
@@ -1573,14 +1601,17 @@ import { createPageFit } from './page-fit';
         return;
       }
     }
-    if (commandBarOpen && e.key === 'Escape') {
+    if (commandBarOpen) {
       e.preventDefault();
-      e.stopPropagation();
-      // The bar owns Escape priority. Forward the key into the iframe; close only if it is not up yet.
-      if (cmdIframeEl && framePorts.has(cmdIframeEl)) {
-        postToCommandBar({ type: FRAME_MESSAGE.commandBarEscape });
-      } else {
-        closeCommandBarModal(true);
+      e.stopImmediatePropagation();
+      const ready = cmdIframeEl && framePorts.has(cmdIframeEl);
+      if (e.key === 'Escape') {
+        if (ready) postToCommandBar({ type: FRAME_MESSAGE.commandBarEscape });
+        else closeCommandBarModal(true);
+      } else if (!ready && !e.isComposing && !e.altKey && !e.ctrlKey && !e.metaKey) {
+        // Preserve ordinary typing across a cold open, never replay shortcuts or actions.
+        if (e.key === 'Backspace') pendingCommandText = pendingCommandText.slice(0, -1);
+        else if (e.key.length === 1) pendingCommandText += e.key;
       }
       return;
     }
@@ -1624,6 +1655,7 @@ import { createPageFit } from './page-fit';
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
+    if (commandBarOpen && e.isTrusted) e.stopImmediatePropagation();
     if (!e.isTrusted || !switcherModifiersReleased(e)) return;
     hotkeyModifiers = 'released';
     sendSwitcherInput({ type: 'release' });

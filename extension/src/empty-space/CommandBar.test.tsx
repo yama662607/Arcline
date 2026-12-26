@@ -153,6 +153,39 @@ describe('CommandBar keyboard', () => {
     expect(container.textContent).not.toContain('gizmo');
   });
 
+  it('renders the input even if the first history request stalls', async () => {
+    vi.useFakeTimers();
+    try {
+      Object.assign(chrome.history, { search: () => new Promise(() => {}) });
+      await act(async () =>
+        root.render(
+          <CommandBar
+            key="cold"
+            windowId={1}
+            state={EMPTY_STATE}
+            space={undefined}
+            settings={DEFAULT_SETTINGS}
+            openTabs={TABS}
+            archived={[]}
+            cardRef={createRef<HTMLElement>()}
+            onCancel={onCancel}
+            onExecute={onExecute}
+            onNavigate={onNavigate}
+          />,
+        ),
+      );
+      expect(container.querySelector('input')).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(160);
+      });
+      await type('missing');
+      expect(input().value).toBe('missing');
+      expect(container.textContent).toContain('missing');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says "Switch to Tab" on every open-tab row, selected or not, as Arc does', async () => {
     // The tabs belong to a Space: its name used to stand in for "Switch to Tab" when unselected.
     await act(async () => {

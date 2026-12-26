@@ -230,7 +230,7 @@ export function CommandBar({
     };
   }, [historyText]);
 
-  const ready = history !== null;
+  const ready = history !== null || lateText !== null;
 
   useEffect(() => {
     if (!ready) return;
@@ -389,6 +389,9 @@ export function CommandBar({
       if (type === FRAME_MESSAGE.commandBarEscape) {
         applyEscape();
       } else if (type === FRAME_MESSAGE.commandBarShow) {
+        const initialText: unknown = event.data.initialText;
+        if (typeof initialText === 'string' && initialText)
+          setQuery((current) => initialText + current);
         inputRef.current?.focus({ preventScroll: true });
       } else if (type === FRAME_MESSAGE.commandBarHide) {
         setHelpOpen(false);
