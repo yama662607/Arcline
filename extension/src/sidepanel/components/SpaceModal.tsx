@@ -28,7 +28,6 @@ export function SpaceModal({ target, onClose, onSubmit, sidebarWidthPx }: SpaceM
   const { dialogRef, backdropCloseRef, dialogProps } = useSidebarDialog({
     sidebarWidthPx,
     onClose,
-    fallbackDismiss: true,
   });
   const nameInputRef = useRef<HTMLInputElement>(null);
   const [name, setName] = useState('');

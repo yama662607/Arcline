@@ -49,6 +49,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | --- | --- |
 | Spaces, pins, favorites derived from bookmarks | quick: `derive`, `engine` |
 | Move to another Space | quick: `sidebar-menus`, e2e: `edge-hover` (folder submenu) |
+| Sidebar dialogs (Settings, Theme, Space) | e2e: `sidebar-dialogs` (simulated missing `closedBy`), `edge-hover` (native dismiss), `sidebar-workflows` |
 | Arc import | quick: `arc-import`; e2e: `sidebar-workflows` |
 | Sidebar over the page (edge hover, resize, zoom, hostile CSS, bfcache) | quick: `edge-hover`; e2e: `edge-hover` |
 | Folder peek, favorite reorder, pin hover actions | e2e: `folder-peek*`, `favorites-reorder`, `pin-hover-action` |

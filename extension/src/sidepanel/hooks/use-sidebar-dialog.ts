@@ -3,21 +3,16 @@ import { useEffect, useRef } from 'react';
 interface DialogOptions {
   onClose: (meta: { backdropOutsideSidebar: boolean }) => void;
   sidebarWidthPx?: number;
-  fallbackDismiss?: boolean;
 }
 
-export function useSidebarDialog({
-  onClose,
-  sidebarWidthPx = 290,
-  fallbackDismiss = false,
-}: DialogOptions) {
+export function useSidebarDialog({ onClose, sidebarWidthPx = 290 }: DialogOptions) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const backdropCloseRef = useRef(false);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
-    const fallback = fallbackDismiss && !('closedBy' in HTMLDialogElement.prototype);
+    const fallback = !('closedBy' in HTMLDialogElement.prototype);
     let pressedOutside = false;
     const isOutside = (e: PointerEvent) => {
       const r = dialog.getBoundingClientRect();
@@ -44,7 +39,7 @@ export function useSidebarDialog({
       dialog.removeEventListener('pointerdown', onDown);
       if (fallback) dialog.removeEventListener('pointerup', onUp);
     };
-  }, [onClose, sidebarWidthPx, fallbackDismiss]);
+  }, [onClose, sidebarWidthPx]);
 
   return { dialogRef, backdropCloseRef, dialogProps: { ref: dialogRef, closedby: 'any' as const } };
 }
