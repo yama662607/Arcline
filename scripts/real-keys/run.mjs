@@ -303,7 +303,7 @@ const scenarios = [
 ];
 
 async function dockedInPage(ctx) {
-  return (await worker(ctx)).evaluate(async () => {
+  const { share, url } = await (await worker(ctx)).evaluate(async () => {
     const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
     const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
     const page = await chrome.tabs.sendMessage(
@@ -311,8 +311,15 @@ async function dockedInPage(ctx) {
       { arclinePreviewClear: true },
       { frameId: 0 },
     );
-    return page.dockedShare > 0;
+    return { share: page.dockedShare ?? 0, url: tab.url };
   });
+  if (share <= 0) return false;
+  const page = ctx.pages().find((p) => p.url() === url);
+  const frame = page?.frames().find((f) => f.url().includes('/sidepanel.html?mode=overlay'));
+  if (!frame) return false;
+  return frame
+    .evaluate(() => Boolean(document.querySelector('[data-arcline-ready="true"]')))
+    .catch(() => false);
 }
 
 async function activeSpaceTitle(ctx) {

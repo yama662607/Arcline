@@ -53,6 +53,7 @@ export function useSidebarHost({
   );
   /** In-page sidebar beside the page (not hovering over it): flush, opaque, no gap around it. */
   const [docked, setDocked] = useState(dockedWidthFromHash() !== null);
+  const sawDockedSettingRef = useRef(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const isOverlay = useMemo(
     () => new URLSearchParams(window.location.search).get('mode') === 'overlay',
@@ -70,6 +71,7 @@ export function useSidebarHost({
   useEffect(() => {
     if (!isStandaloneNativeSidePanel || !chrome.runtime?.connect) return;
     let port: chrome.runtime.Port | undefined;
+    let disposed = false;
     try {
       port = chrome.runtime.connect({ name: 'arcline:native-sidepanel' });
       port.onMessage.addListener((msg: unknown) => {
@@ -77,10 +79,19 @@ export function useSidebarHost({
         if (data?.type !== 'arcline:close-sidepanel') return;
         window.close();
       });
+      void chrome.windows
+        ?.getCurrent?.()
+        .then((win) => {
+          if (!disposed && typeof win?.id === 'number') {
+            port?.postMessage({ type: 'arcline:native-sidepanel-window', windowId: win.id });
+          }
+        })
+        .catch(() => undefined);
     } catch {
       return undefined;
     }
     return () => {
+      disposed = true;
       port?.disconnect();
     };
   }, [isStandaloneNativeSidePanel]);
@@ -89,6 +100,19 @@ export function useSidebarHost({
   useEffect(() => {
     document.documentElement.style.setProperty('--arcline-sidebar-w', `${hostSidebarWidth}px`);
   }, [hostSidebarWidth]);
+
+  const sidebarDockedRef = useRef(settings.sidebarDocked);
+  sidebarDockedRef.current = settings.sidebarDocked;
+  useEffect(() => {
+    if (!isOverlay) return;
+    if (settings.sidebarDocked) {
+      sawDockedSettingRef.current = true;
+      setDocked(true);
+    } else if (sawDockedSettingRef.current) {
+      // Only leave docked mode after observing settings.sidebarDocked=true, never on initial default.
+      setDocked(false);
+    }
+  }, [isOverlay, settings.sidebarDocked]);
 
   useEffect(() => {
     setHostSidebarWidth(settings.overlayWidthPx);
@@ -185,7 +209,10 @@ export function useSidebarHost({
         Number.isFinite(msg.sidebarWidth)
       ) {
         setHostSidebarWidth(Math.max(200, Math.min(600, Math.round(msg.sidebarWidth))));
-        if (typeof msg.docked === 'boolean') setDocked(msg.docked);
+        // Never let an untrusted parent postMessage turn off docked privacy mode.
+        if (typeof msg.docked === 'boolean' && (msg.docked || !sidebarDockedRef.current)) {
+          setDocked(msg.docked);
+        }
       }
     };
     const onDragStart = () => setIsDragging(true);
@@ -225,7 +252,8 @@ export function useSidebarHost({
       document.documentElement.setAttribute('data-theme', settings.theme);
     }
     // Docked, on every page unasked: posting colours or scheme would let the page fingerprint them.
-    if (isOverlay && !docked && window.parent !== window) {
+    // Check trusted extension setting directly so a spoofed hostMetrics message cannot leak scheme.
+    if (isOverlay && !docked && !settings.sidebarDocked && window.parent !== window) {
       const hue = spaceHue;
       const backdrop = activeTheme
         ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, true)
@@ -241,7 +269,15 @@ export function useSidebarHost({
         '*',
       );
     }
-  }, [settings.theme, activeTheme, spaceHue, isOverlay, docked, resolvedScheme]);
+  }, [
+    settings.theme,
+    settings.sidebarDocked,
+    activeTheme,
+    spaceHue,
+    isOverlay,
+    docked,
+    resolvedScheme,
+  ]);
 
   useEffect(() => {
     if (!isOverlay || !docked || !drawn || previewTheme || chrome.extension?.inIncognitoContext) {

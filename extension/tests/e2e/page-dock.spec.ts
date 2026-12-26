@@ -884,6 +884,86 @@ test.describe('Sidebar docked in the page', () => {
     await panel.setViewportSize({ width: 300, height: 800 });
     await expect.poll(async () => Math.round((await shell.boundingBox())?.width ?? 0)).toBe(300);
     await expect(helpBtn).toBeHidden();
+
+    // Clicking the resize handle without dragging must not overwrite a wider saved width.
+    await arcline.setSettings({ overlayWidthPx: 500 });
+    await panel.setViewportSize({ width: 440, height: 800 });
+    await expect.poll(async () => Math.round((await shell.boundingBox())?.width ?? 0)).toBe(440);
+    const clickBox = await handle.boundingBox();
+    expect(clickBox).not.toBeNull();
+    await panel.mouse.click(
+      (clickBox?.x ?? 436) + (clickBox?.width ?? 8) / 2,
+      (clickBox?.y ?? 0) + 200,
+    );
+    await panel.waitForTimeout(100);
+    expect((await arcline.getSettings()).overlayWidthPx).toBe(500);
     await panel.close();
+  });
+
+  test('ignores spoofed hostMetrics docked=false and never leaks scheme while docked', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR, theme: 'light' });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Privacy spoof</title><body style="margin:0">page</body>`,
+    );
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+
+    const leaked = await page.evaluate(async () => {
+      const seen: unknown[] = [];
+      window.addEventListener('message', (e) => {
+        if ((e.data as { type?: string } | null)?.type === 'arcline:overlay-scheme') {
+          seen.push(e.data);
+        }
+      });
+      const iframe = document
+        .getElementById('arcline-overlay-host')
+        ?.shadowRoot?.querySelector<HTMLIFrameElement>('iframe[title="Arcline Sidebar"]');
+      iframe?.contentWindow?.postMessage(
+        { type: 'arcline:host-metrics', sidebarWidth: 280, docked: false },
+        '*',
+      );
+      await new Promise((r) => setTimeout(r, 250));
+      return seen;
+    });
+    expect(leaked).toEqual([]);
+  });
+
+  test('toggling docked inside Settings keeps the Settings dialog open and wide', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Settings dock toggle</title><body style="margin:0">page</body>`,
+    );
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+
+    await sidebar.getByRole('button', { name: '設定・アーカイブ・Arcインポート' }).click();
+    const dialog = sidebar.locator('dialog.arcline-settings-dialog');
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.width ?? 0)
+      .toBeGreaterThanOrEqual(600);
+    await sidebar.getByRole('button', { name: /ホバー＆ジェスチャー|Hover & Gestures/ }).click();
+    const toggle = sidebar.getByRole('switch', { name: 'サイドバーを常に表示' });
+    await expect(toggle).toBeChecked();
+
+    await toggle.click();
+    await expect.poll(async () => (await arcline.getSettings()).sidebarDocked).toBe(false);
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(SIDEBAR + 100);
+
+    await toggle.click();
+    await expect.poll(async () => (await arcline.getSettings()).sidebarDocked).toBe(true);
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(async () => (await dialog.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(SIDEBAR + 100);
   });
 });

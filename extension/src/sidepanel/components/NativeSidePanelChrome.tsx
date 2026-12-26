@@ -86,23 +86,34 @@ export function NativeSidePanelChrome({
           startEvent.preventDefault();
           startEvent.stopPropagation();
           const startWidth = widthRef.current;
+          const startClientX = startEvent.clientX;
           let latest = clampWidth(startWidth);
-          setResizingWidth(latest);
+          let moved = false;
+          setResizingWidth(clampWidth(startWidth));
           const onMove = (ev: PointerEvent) => {
+            if (!moved && Math.abs(ev.clientX - startClientX) < 1) return;
+            moved = true;
             latest = clampWidth(ev.clientX);
             setResizingWidth(latest);
             onResizeWidth(latest);
           };
-          const finish = () => {
+          const cleanup = () => {
             window.removeEventListener('pointermove', onMove, true);
-            window.removeEventListener('pointerup', finish, true);
-            window.removeEventListener('pointercancel', finish, true);
+            window.removeEventListener('pointerup', onUp, true);
+            window.removeEventListener('pointercancel', onCancel, true);
             setResizingWidth(null);
-            if (latest !== startWidth) onCommitWidth(latest);
+          };
+          const onUp = () => {
+            cleanup();
+            if (moved && latest !== startWidth) onCommitWidth(latest);
+          };
+          const onCancel = () => {
+            cleanup();
+            if (moved) onResizeWidth(startWidth);
           };
           window.addEventListener('pointermove', onMove, true);
-          window.addEventListener('pointerup', finish, true);
-          window.addEventListener('pointercancel', finish, true);
+          window.addEventListener('pointerup', onUp, true);
+          window.addEventListener('pointercancel', onCancel, true);
         }}
       />
 

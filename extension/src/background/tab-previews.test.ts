@@ -91,4 +91,16 @@ describe('page pictures and the setting', () => {
     await settle();
     expect(pictures()).toEqual([]);
   });
+
+  it('drops a picture if the docked sidebar width changed during capture', async () => {
+    let calls = 0;
+    (chrome.tabs as { sendMessage: unknown }).sendMessage = vi.fn(async () => ({
+      clear: true,
+      dockedShare: calls++ === 0 ? 0.25 : 0,
+    }));
+    await make(async () => true).captureAtHotkey(1);
+    await settle();
+    expect(captureVisibleTab).toHaveBeenCalledOnce();
+    expect(pictures()).toEqual([]);
+  });
 });

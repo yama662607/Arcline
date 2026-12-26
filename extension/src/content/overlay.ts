@@ -104,6 +104,7 @@ import { createPageFit } from './page-fit';
   let forceOpenGraceUntil = 0;
   let lastKnownPointerX: number | null = null;
   let suppressStateReport = false;
+  let preserveStage = false;
   let observer: MutationObserver | null = null;
   let dialogObserver: MutationObserver | null = null;
 
@@ -759,12 +760,18 @@ import { createPageFit } from './page-fit';
     if (disposed) return;
     const next = settings.sidebarDocked && !nativeSidePanelOpen && canDockHere();
     if (next !== docked) {
+      const keepStage = stageExpanded;
       docked = next;
       // Closes the hover sidebar when docking, and turns the edge back on when undocking.
       suppressStateReport = docked;
-      machine.updateConfig(currentConfig());
-      suppressStateReport = false;
-      setStageExpanded(false);
+      preserveStage = keepStage;
+      try {
+        machine.updateConfig(currentConfig());
+      } finally {
+        suppressStateReport = false;
+        preserveStage = false;
+      }
+      if (!keepStage) setStageExpanded(false);
       panelEl?.classList.toggle('docked', docked);
       glassBackdropEl?.classList.toggle('docked', docked);
       clearInterval(updateCheck);
@@ -781,7 +788,13 @@ import { createPageFit } from './page-fit';
         ensureSidebarIframeMounted();
       } else {
         pageFit.hide();
-        unloadIframeIfIdle();
+        // If the user undocked from inside Settings/modal, keep the panel open so the dialog stays visible.
+        if (keepStage) {
+          machine.forceOpen();
+          machine.setLocked(true);
+        } else {
+          unloadIframeIfIdle();
+        }
       }
     }
     applyDimensions();
@@ -1038,7 +1051,7 @@ import { createPageFit } from './page-fit';
   function hidePanel(): void {
     // The pointer is no longer over the sidebar, wherever the iframe last saw it.
     tellSidebarPointerOutside();
-    setStageExpanded(false);
+    if (!preserveStage) setStageExpanded(false);
     panelEl?.classList.remove('open');
     reportOverlayState('closed');
   }

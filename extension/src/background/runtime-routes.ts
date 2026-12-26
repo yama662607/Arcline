@@ -32,7 +32,7 @@ export interface RuntimeRouteDeps {
   overlayContinuity: OverlayContinuityTracker;
   tabStateHydrated: Promise<void>;
   mruForWindow(windowId: number): readonly number[];
-  nativeSidePanelOpen(): boolean;
+  nativeSidePanelOpen(windowId?: number): boolean;
   setNativeSidePanelMode(mode: SidePanelMode): void;
   closeNativeSidePanel(): Promise<void>;
   notifyOverlayOpen(tabId: number): void;
@@ -157,7 +157,7 @@ async function initOrZoomResponse(
 ): Promise<{ zoom: number; autoOpen: boolean; nativeSidePanelOpen: boolean }> {
   const tabId = sender.tab?.id;
   const windowId = sender.tab?.windowId;
-  const nativeSidePanelOpen = deps.nativeSidePanelOpen();
+  const nativeSidePanelOpen = deps.nativeSidePanelOpen(windowId);
   const autoOpen =
     isInit && windowId !== undefined && !nativeSidePanelOpen
       ? deps.overlayContinuity.shouldAutoOpenOnInit(

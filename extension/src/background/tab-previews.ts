@@ -198,7 +198,8 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     ) {
       return;
     }
-    if ((await pageClear(tab.id)) === null) {
+    const beforeShare = await pageClear(tab.id);
+    if (beforeShare === null) {
       if (!atHotkey) schedule(windowId, SETTLE_MS * 3);
       return;
     }
@@ -207,13 +208,13 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
       .catch(() => null);
     taken();
     if (!shot) return;
-    // Still the same page in front, and nothing of Arcline drawn over it since.
+    // Still the same page in front, and nothing of Arcline drawn over it or resized since.
     const [after] = await chrome.tabs.query({ active: true, windowId });
     if (after?.id !== tab.id || after.url !== tab.url) return;
     if (!atHotkey && deps.isSwitcherOpen()) return;
-    const dockedShare = await pageClear(tab.id);
-    if (dockedShare === null) return;
-    await save(tab.id, tab.url ?? '', await shrink(shot, dockedShare));
+    const afterShare = await pageClear(tab.id);
+    if (afterShare === null || Math.abs(beforeShare - afterShare) > 0.001) return;
+    await save(tab.id, tab.url ?? '', await shrink(shot, beforeShare));
   }
 
   chrome.tabs.onActivated.addListener(({ windowId }) => schedule(windowId));
