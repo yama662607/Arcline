@@ -248,6 +248,62 @@ test.describe('folder peek inside the webpage overlay', () => {
     expect(offsets).toEqual([-10, -10, -10]);
   });
 
+  test('a wide sidebar releases the peek on shrink and keeps the folder clickable', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: 560 });
+    const page = await arcline.context.newPage();
+    await page.setViewportSize({ width: 760, height: 640 });
+    await page.goto(`${arcline.serverUrl}/page/peek-narrow`);
+    const panel = page.locator('#arcline-overlay-host .arcline-panel');
+    await panel.waitFor({ state: 'attached' });
+    await page.mouse.move(2, 320);
+    const frame = panel.frameLocator('iframe');
+    const row = frame.getByRole('button', { name: 'PeekA', exact: true });
+    await row.hover();
+    // Remain over the row longer than the hover dwell. There is no room for the card.
+    await page.waitForTimeout(400);
+    await expect(frame.locator('[data-folder-peek]')).toHaveCount(0);
+    await expect(panel).not.toHaveClass(/stage-expanded/);
+    await row.click();
+    await expect(frame.getByText('PeekA Pin 0')).toBeVisible();
+    await row.click();
+    await frame.getByRole('button', { name: 'Loose Pin' }).hover();
+    await page.setViewportSize({ width: 900, height: 640 });
+    await row.hover();
+    await expect(frame.locator('[data-folder-peek]')).toBeVisible();
+    await expect(panel).toHaveClass(/stage-expanded/);
+    await page.setViewportSize({ width: 760, height: 640 });
+    await expect(frame.locator('[data-folder-peek]')).toHaveCount(0);
+    await expect(panel).not.toHaveClass(/stage-expanded/);
+  });
+
+  test('the theme dialog stays inside a narrow stage beside a wide sidebar', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ overlayWidthPx: 540 });
+    const page = await arcline.context.newPage();
+    const frame = await openOverlay(page, arcline.serverUrl);
+    await frame.getByRole('button', { name: 'Edit theme color', exact: true }).click();
+    const dialog = frame.locator('dialog.arcline-theme-dialog[open]');
+    await expect(dialog).toBeVisible();
+    const bounds = () =>
+      dialog.evaluate((el) => {
+        const { left, right, width } = el.getBoundingClientRect();
+        return {
+          inside: left >= 0 && right <= innerWidth - 8,
+          full: Math.round(width) === 376,
+          beside: left >= 540,
+        };
+      });
+    await expect.poll(bounds).toEqual({ inside: true, full: true, beside: true });
+    await page.setViewportSize({ width: 700, height: 510 });
+    await expect.poll(() => frame.evaluate(() => innerWidth)).toBe(700);
+    await expect.poll(bounds).toEqual({ inside: true, full: true, beside: false });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+  });
+
   test('the peek closes when the sidebar list scrolls under it', async ({ arcline }) => {
     await arcline.worker.evaluate(async (rootId) => {
       const children = await chrome.bookmarks.getChildren(rootId);

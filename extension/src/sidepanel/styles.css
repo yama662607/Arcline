@@ -638,9 +638,11 @@ dialog.arcline-theme-dialog,
   margin: 0;
   inset: auto;
   padding: 5px;
-  min-width: 204px;
-  max-width: 268px;
-  overflow: visible;
+  min-width: min(204px, 100vw - 16px);
+  max-width: min(268px, 100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
   border-radius: 12px;
   border: 0.5px solid var(--rule);
   background: color-mix(in oklch, var(--menu) 94%, transparent);
@@ -676,6 +678,25 @@ dialog.arcline-theme-dialog,
       transform: translateY(-4px) scale(0.97);
     }
   }
+}
+
+.arcline-submenu[popover] {
+  position: fixed;
+  margin: 0;
+  inset: auto;
+  min-width: min(172px, 100vw - 16px);
+  max-width: min(220px, 100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.arcline-submenu:popover-open {
+  display: flex;
+}
+
+.arcline-submenu > button {
+  flex: none;
 }
 
 .arcline-menu-item {
@@ -883,7 +904,8 @@ dialog.arcline-theme-dialog::backdrop {
 /* In wide overlay stage mode, dock Theme Studio cleanly beside the left sidebar so live color updates stay unobstructed */
 @media (min-width: 680px) {
   .arcline-shell[data-stage-expanded="true"] dialog.arcline-theme-dialog {
-    margin: auto auto auto calc(var(--arcline-sidebar-w, 290px) + 20px);
+    margin: auto auto auto
+      min(calc(var(--arcline-sidebar-w, 290px) + 20px), calc(100vw - 376px - 12px));
   }
 }
 

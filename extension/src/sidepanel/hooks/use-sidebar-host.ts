@@ -54,6 +54,7 @@ export function useSidebarHost({
   );
   /** In-page sidebar beside the page (not hovering over it): flush, opaque, no gap around it. */
   const [docked, setDocked] = useState(dockedWidthFromHash() !== null);
+  const [stageWidth, setStageWidth] = useState(0);
   const [hostAllowsCache, setHostAllowsCache] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const isOverlay = useMemo(
@@ -98,7 +99,7 @@ export function useSidebarHost({
   }, [isStandaloneNativeSidePanel]);
 
   // Sync sidebar width CSS token with host overlay metrics
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.style.setProperty('--arcline-sidebar-w', `${hostSidebarWidth}px`);
   }, [hostSidebarWidth]);
 
@@ -167,11 +168,11 @@ export function useSidebarHost({
 
   const stageInset = isOverlay && !docked ? OVERLAY_STAGE_INSET_PX : 0;
   const flyoutLeft = stageInset + hostSidebarWidth + FLYOUT_GAP_PX;
-  // The overlay stage spans the page; the browser's Side Panel is only as wide as itself, so a
-  // preview beside the sidebar would be cut off there.
+  // The collapsed overlay cannot measure the space beside it. The host reports the width
+  // that expanding it would actually give us, including on a zoomed or very narrow page.
   const peekFits = useCallback(
-    () => isOverlay || window.innerWidth >= flyoutLeft + FOLDER_PEEK_WIDTH + 8,
-    [isOverlay, flyoutLeft],
+    () => (isOverlay ? stageWidth : window.innerWidth) >= flyoutLeft + FOLDER_PEEK_WIDTH + 8,
+    [isOverlay, stageWidth, flyoutLeft],
   );
 
   useEffect(() => {
@@ -185,7 +186,13 @@ export function useSidebarHost({
     };
     const onHostMessage = (e: MessageEvent) => {
       const msg = e.data as
-        | { type?: string; sidebarWidth?: number; docked?: boolean; incognito?: boolean }
+        | {
+            type?: string;
+            sidebarWidth?: number;
+            stageWidth?: number;
+            docked?: boolean;
+            incognito?: boolean;
+          }
         | undefined;
       if (msg?.type === FRAME_MESSAGE.hostPointerOutside) {
         window.dispatchEvent(new Event(POINTER_LEFT_SIDEBAR_EVENT));
@@ -197,6 +204,8 @@ export function useSidebarHost({
         Number.isFinite(msg.sidebarWidth)
       ) {
         setHostSidebarWidth(Math.max(200, Math.min(600, Math.round(msg.sidebarWidth))));
+        if (typeof msg.stageWidth === 'number' && Number.isFinite(msg.stageWidth))
+          setStageWidth(msg.stageWidth);
         if (typeof msg.docked === 'boolean') setDocked(msg.docked);
         setHostAllowsCache(msg.incognito === false);
       }

@@ -119,12 +119,12 @@ export function FolderPeek({
     setActiveIndex((cur) => (items.length === 0 ? 0 : Math.min(cur, items.length - 1)));
   }, [items.length, needle]);
 
-  const top = Math.min(Math.max(8, anchorTop - 10), Math.max(8, window.innerHeight - 160));
-  const maxHeight = Math.max(160, window.innerHeight - top - 12);
+  const top = `clamp(8px, ${anchorTop - 10}px, 100vh - 172px)`;
+  const maxHeight = `max(0px, 100vh - ${top} - 12px)`;
 
   const activateItem = (node: PinnedNode, rowTop?: number) => {
     if (node.kind === 'folder') {
-      onShowFolder(node, rowTop ?? top);
+      onShowFolder(node, rowTop ?? anchorTop);
       return;
     }
     onOpenPin(node.id);

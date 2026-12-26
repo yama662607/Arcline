@@ -506,6 +506,11 @@ import { createPageFit } from './page-fit';
       type: FRAME_MESSAGE.hostMetrics,
       incognito: chrome.extension?.inIncognitoContext === true,
       sidebarWidth: settings.overlayWidthPx,
+      stageWidth: Math.round(
+        toUnzoomedPx(
+          window.visualViewport?.scale === 1 ? window.visualViewport.width : window.innerWidth,
+        ),
+      ),
       docked,
     });
   }

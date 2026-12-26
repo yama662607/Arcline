@@ -1,5 +1,5 @@
 import { ChevronRight } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../../shared/i18n';
 import { menuShiftIntoView, shouldSubmenuOpenUp } from './menu-position';
 
@@ -48,9 +48,39 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
   onCloseRef.current = onClose;
 
   const [openSubId, setOpenSubId] = useState<string | null>(null);
-  const [subFlipLeft, setSubFlipLeft] = useState(false);
-  const [menuShift, setMenuShift] = useState(0);
-  const [subOpenUp, setSubOpenUp] = useState(false);
+  const submenuRef = useRef<HTMLDivElement>(null);
+  const focusSubmenu = useRef(false);
+
+  // A second top-layer popover can overlap its parent on a narrow screen and remains
+  // scrollable independently of a long main menu. It still belongs to the same DOM subtree.
+  useLayoutEffect(() => {
+    const sub = submenuRef.current;
+    const item = sub?.parentElement;
+    const parent = popoverRef.current;
+    if (!openSubId || !parent || !item || !sub) return;
+    sub.showPopover();
+    const place = () => {
+      const row = item.getBoundingClientRect();
+      const { offsetWidth: width, offsetHeight: height } = sub;
+      const x = row.right + width > innerWidth - 8 ? row.left - width + 1 : row.right - 1;
+      const up = shouldSubmenuOpenUp(row.bottom, sub.childElementCount, innerHeight);
+      const top = up ? row.bottom - height + 5 : row.top - 5;
+      sub.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`;
+      sub.style.top = `${top + menuShiftIntoView({ top, bottom: top + height }, innerHeight)}px`;
+    };
+    place();
+    if (focusSubmenu.current) {
+      sub.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+      focusSubmenu.current = false;
+    }
+    window.addEventListener('resize', place);
+    parent.addEventListener('scroll', place);
+    return () => {
+      window.removeEventListener('resize', place);
+      parent.removeEventListener('scroll', place);
+      if (sub.matches(':popover-open')) sub.hidePopover();
+    };
+  }, [openSubId]);
 
   useEffect(() => {
     const popover = popoverRef.current;
@@ -58,8 +88,6 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
     if (!popover || !anchor) return;
 
     setOpenSubId(null);
-    setSubOpenUp(false);
-    setMenuShift(0);
 
     if (!menu) {
       if (popover.matches(':popover-open')) {
@@ -95,15 +123,18 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
         }
       }
 
+      popover.style.translate = '';
       const rect = popover.getBoundingClientRect();
-      setMenuShift(menuShiftIntoView(rect, window.innerHeight));
-      setSubFlipLeft(rect.right + 190 > window.innerWidth);
-
-      const firstButton = popover.querySelector<HTMLButtonElement>('button:not(:disabled)');
-      firstButton?.focus();
+      const x = menuShiftIntoView({ top: rect.left, bottom: rect.right }, window.innerWidth);
+      const y = menuShiftIntoView(rect, window.innerHeight);
+      popover.style.translate = `${x}px ${y}px`;
+      if (!popover.contains(document.activeElement)) {
+        popover.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+      }
     };
 
     const raf = requestAnimationFrame(show);
+    window.addEventListener('resize', show);
 
     // Dismiss on subsequent pointerdown outside the menu or Escape.
     // Using popover="manual" + outside pointerdown avoids macOS right-click mouseup
@@ -141,6 +172,7 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
 
     return () => {
       cancelAnimationFrame(raf);
+      window.removeEventListener('resize', show);
       clearTimeout(armTimer);
       window.removeEventListener('pointerdown', onPointerDown, true);
       window.removeEventListener('keydown', onKeyDown, true);
@@ -159,6 +191,13 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
 
   const handleMenuKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const container = e.currentTarget;
+    if (container === submenuRef.current) e.stopPropagation();
+    if (container === submenuRef.current && e.key === 'ArrowLeft') {
+      e.preventDefault();
+      container.parentElement?.querySelector('button')?.focus();
+      setOpenSubId(null);
+      return;
+    }
     const items = Array.from(
       container.querySelectorAll<HTMLButtonElement>(
         ':scope > button:not(:disabled), :scope > div > button:not(:disabled)',
@@ -189,7 +228,6 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
         id={id}
         {...({ popover: 'manual' } as Record<string, string>)}
         className="arcline-menu"
-        style={{ marginTop: menuShift }}
       >
         <div
           role="menu"
@@ -223,37 +261,36 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
             }
             if (item.kind === 'submenu') {
               const isOpen = openSubId === item.id;
-              const openSubmenuFrom = (el: HTMLElement) => {
-                const rect = el.getBoundingClientRect();
-                setSubOpenUp(
-                  shouldSubmenuOpenUp(rect.bottom, item.items.length, window.innerHeight),
-                );
-                setOpenSubId(item.id);
-              };
               return (
                 <div
                   key={item.id}
                   role="none"
                   className="relative"
-                  onMouseEnter={(e) => openSubmenuFrom(e.currentTarget)}
-                  onMouseLeave={() => setOpenSubId((cur) => (cur === item.id ? null : cur))}
+                  onMouseEnter={() => setOpenSubId(item.id)}
                 >
                   <button
                     role="menuitem"
                     type="button"
                     aria-haspopup="menu"
                     aria-expanded={isOpen}
-                    onClick={(e) => {
+                    onClick={() => {
                       if (openSubId === item.id) {
                         setOpenSubId(null);
                       } else {
-                        openSubmenuFrom(e.currentTarget);
+                        setOpenSubId(item.id);
                       }
                     }}
                     onKeyDown={(e) => {
                       if (e.key === 'ArrowRight') {
                         e.preventDefault();
-                        openSubmenuFrom(e.currentTarget);
+                        if (isOpen)
+                          submenuRef.current
+                            ?.querySelector<HTMLButtonElement>('button:not(:disabled)')
+                            ?.focus();
+                        else {
+                          focusSubmenu.current = true;
+                          setOpenSubId(item.id);
+                        }
                       } else if (e.key === 'ArrowLeft') {
                         e.preventDefault();
                         setOpenSubId(null);
@@ -277,13 +314,12 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
                   {isOpen && (
                     <div
                       role="menu"
+                      ref={submenuRef}
+                      popover="manual"
+                      onKeyDown={handleMenuKeyDown}
                       aria-label={item.label}
-                      className="arcline-submenu absolute z-30 flex min-w-[172px] max-w-[220px] flex-col gap-0.5 rounded-xl border p-1.5"
+                      className="arcline-submenu flex-col gap-0.5 rounded-xl border p-1.5"
                       style={{
-                        top: subOpenUp ? 'auto' : -5,
-                        bottom: subOpenUp ? -5 : 'auto',
-                        left: subFlipLeft ? undefined : 'calc(100% + 4px)',
-                        right: subFlipLeft ? 'calc(100% + 4px)' : undefined,
                         borderColor: 'var(--rule)',
                         backgroundColor: 'var(--menu)',
                         boxShadow:
@@ -324,7 +360,10 @@ export function ContextMenu({ menu, onClose }: ContextMenuProps) {
                 role="menuitem"
                 type="button"
                 disabled={item.disabled}
-                onMouseEnter={() => setOpenSubId(null)}
+                onMouseMove={(event) => {
+                  // A resize can move a different row under a stationary pointer.
+                  if (event.movementX || event.movementY) setOpenSubId(null);
+                }}
                 onClick={() => {
                   closeMenu();
                   item.onSelect();

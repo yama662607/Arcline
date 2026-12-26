@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { PinnedFolder, PinnedNode } from '../../core/types';
 import { findPinnedFolder } from '../components/folder-peek';
 
@@ -148,7 +148,7 @@ export function useFolderPeek({
           { kind: current ? 'switch' : 'open', id },
           current ? SWITCH_DELAY_MS : OPEN_DELAY_MS,
           () => {
-            if (disabledRef.current || !row.isConnected) return;
+            if (disabledRef.current || !row.isConnected || canOpenRef.current?.() === false) return;
             // Measured when the preview opens, so a scroll during the delay cannot misplace it.
             const shell = row.closest('.arcline-shell');
             const top =
@@ -216,6 +216,15 @@ export function useFolderPeek({
       window.removeEventListener(POINTER_LEFT_SIDEBAR_EVENT, leave);
     };
   }, [onZone, closePeek]);
+
+  useLayoutEffect(() => {
+    const check = () => {
+      if ((peekRef.current || pendingRef.current) && canOpen?.() === false) closePeek();
+    };
+    check();
+    window.addEventListener('resize', check);
+    return () => window.removeEventListener('resize', check);
+  }, [canOpen, closePeek]);
 
   useEffect(() => {
     if (disabled) closePeek();
