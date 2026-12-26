@@ -255,15 +255,15 @@ const scenarios = [
   },
   {
     name: 'sidebar-toggle',
-    what: 'Toggle Sidebar (bound to ⌃⇧Y here) docks Arcline in the side panel, and again closes it',
+    what: 'Toggle Sidebar (its default ⌃G) docks Arcline beside the page, and again hides it',
     mru: 'ABCD',
-    keys: ['ctrl-down', 'shift-down', 'y', 'shift-up', 'ctrl-up', 'wait:900'],
+    keys: ['ctrl-down', 'g', 'ctrl-up', 'wait:900'],
     expect: 'D',
     surface: 'none',
-    check: async (ctx) => ((await sidePanelOpen(ctx)) ? [] : ['the side panel did not open']),
+    check: async (ctx) => ((await dockedInPage(ctx)) ? [] : ['the sidebar did not dock']),
     again: {
-      keys: ['ctrl-down', 'shift-down', 'y', 'shift-up', 'ctrl-up', 'wait:900'],
-      check: async (ctx) => ((await sidePanelOpen(ctx)) ? ['the side panel did not close'] : []),
+      keys: ['ctrl-down', 'g', 'ctrl-up', 'wait:900'],
+      check: async (ctx) => ((await dockedInPage(ctx)) ? ['the sidebar did not undock'] : []),
     },
   },
   {
@@ -302,10 +302,17 @@ const scenarios = [
   },
 ];
 
-async function sidePanelOpen(ctx) {
-  return (await worker(ctx)).evaluate(
-    async () => (await chrome.runtime.getContexts({ contextTypes: ['SIDE_PANEL'] })).length > 0,
-  );
+async function dockedInPage(ctx) {
+  return (await worker(ctx)).evaluate(async () => {
+    const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
+    const [tab] = await chrome.tabs.query({ active: true, windowId: win.id });
+    const page = await chrome.tabs.sendMessage(
+      tab.id,
+      { arclinePreviewClear: true },
+      { frameId: 0 },
+    );
+    return page.dockedShare > 0;
+  });
 }
 
 async function activeSpaceTitle(ctx) {
@@ -491,8 +498,7 @@ async function setUp() {
 
     // A fresh install must have the switcher on ⌃Q by itself. With --hotkey tab, give the two
     // switcher commands ⌃Tab and ⌃⇧Tab: the shortcuts page refuses Tab, but its API accepts it, and
-    // Brave on macOS then hands ⌃Tab to Arcline. Toggle Sidebar moves off its default ⌃G, which
-    // another app may own on the machine running this.
+    // Brave on macOS then hands ⌃Tab to Arcline.
     const suggested = await (await worker(ctx)).evaluate(
       async () =>
         (await chrome.commands.getAll()).find((c) => c.name === 'open-tab-switcher')?.shortcut,
@@ -518,7 +524,6 @@ async function setUp() {
                 await set('open-tab-switcher-back', 'Ctrl+Shift+Tab'),
               ]
             : []),
-          await set('toggle-sidebar', 'Ctrl+Shift+Y'),
         ];
       },
       [extId, hotkey === 'tab'],

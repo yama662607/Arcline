@@ -1,0 +1,844 @@
+import type { Page } from '@playwright/test';
+import { type ArclineFixture, expect, test } from './fixtures';
+
+const SIDEBAR = 280;
+const WINDOW = 1280;
+
+/** One box per way a page escapes the room it is given (`data-box`). */
+const EVERY_CAUSE = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><title>Every cause</title>
+<link rel="stylesheet" href="http://other-site.test/wide.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 2000px; font: 16px/1.5 system-ui; }
+  [data-box] { min-height: 20px; }
+  .header { position: fixed; top: 0; left: 0; right: 0; }
+  .nav { position: fixed; top: 60px; left: 16px; width: 120px; }
+  .auto-left { position: fixed; top: 90px; width: 100%; }
+  .right { position: fixed; top: 120px; right: 24px; width: 90px; }
+  .centered { position: fixed; top: 150px; left: 50%; width: 300px; transform: translateX(-50%); }
+  .column { position: fixed; top: 180px; left: 50%; width: 200px; margin-left: -400px; }
+  .app { position: absolute; top: 210px; left: 0; width: 100%; }
+  .flow { margin-top: 300px; }
+  .bleed { width: 100vw; }
+  .pulled { width: 100vw; margin-left: calc(50% - 50vw); }
+  .share { width: 25vw; margin-left: calc(50vw - 300px); }
+  .share-in-part { --gap: 12px; margin: var(--gap); margin-left: 10vw; }
+  .inside { position: relative; height: 40px; }
+  .inside > div { position: absolute; left: 10px; width: 50%; }
+  .caught { transform: translateZ(0); height: 40px; }
+  .caught > div { position: fixed; left: 0; width: 100%; }
+  .responsive { width: 200px; }
+  @media (min-width: 1100px) { .responsive { width: 700px; } }
+</style>
+</head>
+<body>
+  <header class="header" data-box="fixed bar">bar</header>
+  <nav class="nav" data-box="fixed at the left">nav</nav>
+  <div class="auto-left" data-box="fixed, full width, no left">notice</div>
+  <div class="right" data-box="fixed at the right">chat</div>
+  <div class="centered" data-box="fixed in the middle by transform">toast</div>
+  <div class="column" data-box="fixed in the middle by margin">column</div>
+  <div class="column" style="margin-left:0; transform: translateX(-350px); top: 195px"
+    data-box="fixed in the middle by an inline transform">column</div>
+  <div class="app" data-box="absolute against the window">app</div>
+  <main class="flow" data-box="normal flow">text</main>
+  <section class="bleed" data-box="as wide as the window">hero</section>
+  <div style="width: 600px; margin: 0 auto"><section class="pulled" data-box="pulled out to the window">hero</section></div>
+  <div class="share" data-box="a share of the window">aside</div>
+  <div class="share-in-part" data-box="a share of the window in one side of a var() shorthand">aside</div>
+  <div class="wide" data-box="held wide by a stylesheet of another site">feed</div>
+  <div class="inside"><div data-box="absolute in a box">badge</div></div>
+  <div class="caught"><div data-box="fixed in a transformed box">bar</div></div>
+  <div class="responsive" data-box="sized by a media query">cards</div>
+  <x-bar data-box="fixed in a closed shadow root"></x-bar>
+  <script>
+    customElements.define('x-bar', class extends HTMLElement {
+      connectedCallback() {
+        const shadow = this.attachShadow({ mode: 'closed' });
+        shadow.innerHTML =
+          '<div style="position:fixed;bottom:0;left:0;width:100%;height:24px">shadow bar</div>';
+        this.box = shadow.firstChild;
+      }
+    });
+  </script>
+</body>
+</html>`;
+
+async function openFixture(
+  arcline: ArclineFixture,
+  html: string,
+  width = WINDOW,
+): Promise<{ page: Page; errors: string[] }> {
+  const page = await arcline.context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.setViewportSize({ width, height: 800 });
+  await page.route('**/dock-fixture', (route) =>
+    route.fulfill({ contentType: 'text/html; charset=utf-8', body: html }),
+  );
+  // Without CORS headers the browser applies this stylesheet but lets nobody read it.
+  await page.route('http://other-site.test/wide.css', (route) =>
+    route.fulfill({
+      contentType: 'text/css',
+      body: '@media (min-width: 1100px) { .wide { min-width: 1200px; } } .hero { width: 100vw; }',
+    }),
+  );
+  await page.goto(`${arcline.serverUrl}/dock-fixture`);
+  return { page, errors };
+}
+
+const pageLeft = (page: Page) =>
+  page.evaluate(() => Math.round(document.body.getBoundingClientRect().left));
+
+const readBoxes = (page: Page): Promise<Record<string, { left: number; width: number }>> =>
+  page.evaluate(() =>
+    Object.fromEntries(
+      [...document.querySelectorAll<HTMLElement & { box?: Element }>('[data-box]')].map((el) => {
+        const { left, width } = (el.box ?? el).getBoundingClientRect();
+        return [el.dataset.box ?? '', { left: Math.round(left), width: Math.round(width) }];
+      }),
+    ),
+  );
+
+const sidebarRect = (page: Page) =>
+  page.evaluate(() => {
+    const rect = document
+      .querySelector('#arcline-overlay-host')
+      ?.shadowRoot?.querySelector('[data-arcline-panel]')
+      ?.getBoundingClientRect();
+    return rect ? { left: Math.round(rect.left), right: Math.round(rect.right) } : null;
+  });
+
+test.describe('Sidebar docked in the page', () => {
+  test('lays every kind of box out like a window that much narrower, and puts all of it back', async ({
+    arcline,
+  }) => {
+    const { page: narrow } = await openFixture(arcline, EVERY_CAUSE, WINDOW - SIDEBAR);
+    const expected = Object.fromEntries(
+      Object.entries(await readBoxes(narrow)).map(([name, box]) => [
+        name,
+        { left: box.left + SIDEBAR, width: box.width },
+      ]),
+    );
+    await narrow.close();
+
+    const { page, errors } = await openFixture(arcline, EVERY_CAUSE);
+    const markup = () =>
+      page.evaluate(() => {
+        const copy = document.documentElement.cloneNode(true) as HTMLElement;
+        copy.querySelector('#arcline-overlay-host')?.remove();
+        // The same declarations, however the attribute spells them.
+        for (const el of copy.querySelectorAll<HTMLElement>('[style]')) {
+          el.setAttribute('style', el.style.cssText);
+        }
+        return copy.outerHTML;
+      });
+    const boxesBefore = await readBoxes(page);
+    const markupBefore = await markup();
+
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    await expect.poll(() => readBoxes(page)).toEqual(expected);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(WINDOW);
+    await expect.poll(() => sidebarRect(page)).toEqual({ left: 0, right: SIDEBAR });
+
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect.poll(() => readBoxes(page)).toEqual(boxesBefore);
+    expect(await markup()).toBe(markupBefore);
+    expect(errors).toEqual([]);
+  });
+
+  test('a page whose script and stylesheet disagree about the width keeps its own layout', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Disagree</title>
+      <style>
+        body { margin: 0; }
+        nav { position: fixed; top: 0; left: 0; width: 64px; height: 100%; background: #eee; }
+        nav.wide { width: 256px; }
+        main { margin-left: 64px; }
+        @media (min-width: 1100px) { main { margin-left: 256px; } }
+      </style>
+      <nav data-box="nav">nav</nav>
+      <main data-box="main">${'<p>A line of text that starts where the content starts.</p>'.repeat(30)}</main>
+      <script>if (innerWidth >= 1100) document.querySelector('nav').classList.add('wide');</script>`,
+    );
+    await expect
+      .poll(() => readBoxes(page))
+      .toEqual({
+        nav: { left: SIDEBAR, width: 256 },
+        main: { left: SIDEBAR + 256, width: WINDOW - SIDEBAR - 256 },
+      });
+  });
+
+  test('what it corrected stays corrected when the page goes on changing', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><html id="top"><title>Alive</title>
+      <link rel="stylesheet" href="http://other-site.test/wide.css">
+      <style>
+        html#top { padding: 0 !important; }
+        body { margin: 0; }
+        div { height: 40px; }
+        .bar { position: fixed; top: 0; left: 10%; width: 80%; transition: all 0.1s; }
+        .bar.small { left: 20px; width: 60px; }
+        .fought { position: fixed; top: 60px; left: 0; width: 50px; }
+      </style>
+      <div class="bar" data-box="bar">bar</div>
+      <div class="fought">fought over</div>
+      <main style="margin-top: 200px">
+        <div data-box="sized by script" style="width: ${WINDOW}px">carousel</div>
+        <div data-box="sized by an unreadable stylesheet" class="hero">hero</div>
+        <p data-box="text">text</p>
+      </main>`,
+    );
+    const full = { left: SIDEBAR, width: WINDOW - SIDEBAR };
+    const expected = {
+      bar: { left: SIDEBAR + 100, width: 800 },
+      'sized by script': full,
+      'sized by an unreadable stylesheet': full,
+      text: full,
+    };
+    await expect.poll(() => readBoxes(page)).toEqual(expected);
+
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll<HTMLElement>('main > div')) {
+        el.style.transform = 'translateY(1px)';
+      }
+      document.documentElement.style.setProperty('--vh', '8px');
+      document.adoptedStyleSheets = [new CSSStyleSheet()];
+    });
+    await page.waitForTimeout(300);
+    expect(await readBoxes(page)).toEqual(expected);
+
+    await page.evaluate(() => {
+      document.querySelector('.bar')?.classList.add('small');
+      document.querySelector<HTMLElement>('main > div')?.style.setProperty('width', '1280px');
+    });
+    const small = { ...expected, bar: { left: SIDEBAR + 20, width: 60 } };
+    await expect.poll(() => readBoxes(page)).toEqual(small);
+
+    // A page that answers every correction with its own value must not hang the tab.
+    const answers = await page.evaluate(async () => {
+      const el = document.querySelector<HTMLElement>('.fought');
+      let count = 0;
+      const put = () => {
+        if (!el || el.style.left === '0px' || count >= 5000) return;
+        count += 1;
+        el.style.left = '0px';
+      };
+      new MutationObserver(put).observe(el as Node, { attributes: true });
+      put();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return count;
+    });
+    expect(answers).toBeLessThan(200);
+
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect
+      .poll(() => readBoxes(page))
+      .toEqual({
+        bar: { left: 20, width: 60 },
+        'sized by script': { left: 0, width: WINDOW },
+        'sized by an unreadable stylesheet': { left: 0, width: WINDOW },
+        text: { left: 0, width: WINDOW },
+      });
+  });
+
+  test('is there from the start on the next page, and follows its width', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(arcline, EVERY_CAUSE);
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+
+    await page.goto(`${arcline.serverUrl}/page/b`);
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+
+    await arcline.setSettings({ overlayWidthPx: 360 });
+    await expect.poll(() => pageLeft(page)).toBe(360);
+    await expect.poll(() => sidebarRect(page)).toEqual({ left: 0, right: 360 });
+  });
+
+  test('a new page never shows itself without the sidebar, and its scripts notice nothing', async ({
+    arcline,
+  }) => {
+    const html = `<!doctype html><title>First paint</title>
+      <style>body { margin: 0; background: #dfd; transition: all 1s; }</style>
+      <body><h1>Heading</h1><input>
+      <script>
+        const input = document.querySelector('input');
+        input.focus();
+        window.early = { focused: document.activeElement === input, text: document.body.innerText.trim() };
+        window.shown = [];
+        const end = performance.now() + 700;
+        (function sample() {
+          const { opacity } = getComputedStyle(document.body);
+          const { left } = document.body.getBoundingClientRect();
+          if (opacity !== '0') window.shown.push(opacity + ' at ' + Math.round(left));
+          if (performance.now() < end) requestAnimationFrame(sample);
+          else window.sampled = true;
+        })();
+      </script>`;
+    for (const [sidebarDocked, left] of [
+      [true, SIDEBAR],
+      [false, 0],
+    ] as const) {
+      await arcline.setSettings({ sidebarDocked, overlayWidthPx: SIDEBAR });
+      const { page } = await openFixture(arcline, html);
+      await page.waitForFunction(() => (window as { sampled?: boolean }).sampled);
+      const seen = await page.evaluate(() => {
+        const w = window as unknown as { shown: string[]; early: object };
+        return {
+          shown: [...new Set(w.shown)],
+          early: w.early,
+          sheets: document.adoptedStyleSheets.length,
+        };
+      });
+      expect(seen).toEqual({
+        shown: [`1 at ${left}`],
+        early: { focused: true, text: 'Heading' },
+        sheets: sidebarDocked ? 1 : 0,
+      });
+      await page.close();
+    }
+  });
+
+  test('a page keeps nothing of the user: neither the way in nor the colours', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    await arcline.worker.evaluate(() =>
+      chrome.storage.local.set({
+        'arcline:dockedBackground': 'linear-gradient(175deg, rgb(12, 34, 56), rgb(65, 43, 21))',
+      }),
+    );
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Curious</title><body><script>
+        window.heard = [];
+        addEventListener('message', (e) => {
+          heard.push(JSON.stringify(e.data));
+          // Try to kill the sidebar frame by winning the token postMessage race.
+          if (e.data && e.data.type === 'arcline:request-token' && e.source) {
+            e.source.postMessage({ arclineFrameToken: null }, '*');
+            e.source.postMessage({ arclineFrameToken: '0'.repeat(32) }, '*');
+          }
+        });
+      </script>`,
+    );
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+    const seen = await page.evaluate(async () => {
+      const root = document.querySelector('#arcline-overlay-host')?.shadowRoot;
+      const styles = [...(root?.querySelectorAll('*') ?? [])].map(
+        (el) => getComputedStyle(el).background,
+      );
+      const src = root?.querySelector('iframe')?.src ?? '';
+      const own = document.createElement('iframe');
+      own.id = 'own';
+      own.src = src;
+      document.body.append(own);
+      await new Promise((resolve) => own.addEventListener('load', resolve));
+      const { heard } = window as unknown as { heard: string[] };
+      return { text: [root?.innerHTML, ...styles, ...heard].join('\n'), src };
+    });
+    expect(seen.text).not.toMatch(/12, 34, 56|gradient|[0-9a-f]{32}|overlay-scheme/i);
+    expect(seen.src).toMatch(/sidepanel\.html\?mode=overlay#docked=280$/);
+    await page.waitForTimeout(800);
+    await expect(page.frameLocator('#own').locator('[data-arcline-ready="true"]')).toHaveCount(0);
+  });
+
+  test('an SVG file opened by itself is shown as always', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const page = await arcline.context.newPage();
+    const errors: string[] = [];
+    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+    await page.route('**/file.svg', (route) =>
+      route.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg"><rect width="400" height="300"/></svg>',
+      }),
+    );
+    await page.goto(`${arcline.serverUrl}/file.svg`);
+    await page.waitForTimeout(500);
+    expect(
+      await page.evaluate(
+        () => getComputedStyle(document.querySelector('rect') as Element).opacity,
+      ),
+    ).toBe('1');
+    expect(await page.evaluate(() => document.adoptedStyleSheets.length)).toBe(0);
+    expect(errors).toEqual([]);
+  });
+
+  test('keeps its size on a zoomed page', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(arcline, EVERY_CAUSE);
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    await page.bringToFront();
+    await arcline.worker.evaluate(async (url) => {
+      const tab = (await chrome.tabs.query({})).find((t) => t.url === url);
+      if (tab?.id !== undefined) await chrome.tabs.setZoom(tab.id, 1.25);
+    }, page.url());
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR / 1.25);
+    await expect.poll(async () => (await readBoxes(page))['fixed bar']?.left).toBe(SIDEBAR / 1.25);
+
+    // The next page is right from its first frame. At 250% there seems to be no room until the zoom is known.
+    await arcline.worker.evaluate(async (url) => {
+      const tab = (await chrome.tabs.query({})).find((t) => t.url === url);
+      if (tab?.id !== undefined) await chrome.tabs.setZoom(tab.id, 2.5);
+    }, page.url());
+    await page.route('**/zoomed-*', (route) =>
+      route.fulfill({
+        contentType: 'text/html',
+        body: `<!doctype html><title>Zoomed</title><body style="margin:0">text<script>
+          window.shown = [];
+          (function sample() {
+            const { left } = document.body.getBoundingClientRect();
+            if (getComputedStyle(document.body).opacity !== '0') shown.push(Math.round(left));
+            requestAnimationFrame(sample);
+          })();
+        </script>`,
+      }),
+    );
+    for (const n of [1, 2, 3]) {
+      await page.goto(`${arcline.serverUrl}/zoomed-${n}`);
+      await expect.poll(() => pageLeft(page)).toBe(SIDEBAR / 2.5);
+      const shown = () =>
+        page.evaluate(() => [...new Set((window as unknown as { shown: number[] }).shown)]);
+      await expect.poll(async () => (await shown()).length).toBeGreaterThan(0);
+      await page.waitForTimeout(200);
+      expect(await shown()).toEqual([SIDEBAR / 2.5]);
+    }
+  });
+
+  test('menus, drawers and dialogs opened later stay clear of it', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Later</title>
+      <style>
+        body { margin: 0; }
+        .drawer { position: fixed; top: 0; left: 0; width: 260px; height: 100%; transform: translateX(-100%); transition: transform 0.1s; }
+        .drawer.open { transform: none; }
+        dialog { width: 400px; }
+      </style>
+      <button id="menu-button" style="margin: 100px 0 0 40px">menu</button>
+      <div class="drawer" data-box="drawer">drawer</div>
+      <dialog data-box="dialog">dialog</dialog>
+      <script>
+        document.querySelector('#menu-button').onclick = (e) => {
+          const { left, bottom } = e.target.getBoundingClientRect();
+          const menu = document.createElement('div');
+          menu.dataset.box = 'menu';
+          menu.style.cssText = 'position:absolute;width:150px;left:' + left + 'px;top:' + bottom + 'px';
+          menu.textContent = 'menu';
+          document.body.append(menu);
+        };
+      </script>`,
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+
+    await page.click('#menu-button');
+    const button = await page.locator('#menu-button').boundingBox();
+    expect(Math.round(button?.x ?? 0)).toBe(SIDEBAR + 40);
+    await expect.poll(async () => (await readBoxes(page)).menu?.left).toBe(SIDEBAR + 40);
+
+    await page.evaluate(() => document.querySelector('.drawer')?.classList.add('open'));
+    await expect.poll(async () => (await readBoxes(page)).drawer?.left).toBe(SIDEBAR);
+
+    await page.evaluate(() => document.querySelector('dialog')?.showModal());
+    const middle = SIDEBAR + (WINDOW - SIDEBAR) / 2;
+    await expect
+      .poll(async () => {
+        const box = (await readBoxes(page)).dialog;
+        return box && box.left + box.width / 2;
+      })
+      .toBe(middle);
+    // Everything outside a modal dialog is dead to clicks; the sidebar must not be.
+    const atSidebar = () => page.evaluate(() => document.elementFromPoint(100, 300)?.id);
+    await expect.poll(atSidebar).toBe('arcline-overlay-host');
+
+    // Frameworks take an open dialog out of the document without closing it.
+    await page.evaluate(() => document.querySelector('dialog')?.remove());
+    await expect.poll(atSidebar).toBe('arcline-overlay-host');
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+  });
+
+  test('menus that libraries put in a layer over the window open at their button, and stay', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Layers</title>
+      <style>
+        body { margin: 0; }
+        button { margin: 100px 0 0 40px; }
+        .layer { position: fixed; inset: 0; }
+        .kept { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+        .empty { position: absolute; top: 0; left: 0; width: 100%; }
+        .menu { position: absolute; width: 150px; }
+        .middle { display: flex; justify-content: center; }
+      </style>
+      <div class="kept"></div>
+      <button data-into="layer">new layer</button>
+      <button data-into="kept">kept layer</button>
+      <button data-into="empty">layer without height</button>
+      <script>
+        const open = (into, left) => {
+          const old = into === 'kept' && document.querySelector('.kept');
+          const layer = old || document.createElement('div');
+          layer.classList.add(into);
+          const menu = document.createElement('div');
+          menu.className = 'menu';
+          menu.dataset.box = into;
+          menu.style.left = left + 'px';
+          menu.textContent = 'menu';
+          layer.append(menu);
+          if (!old) document.body.append(layer);
+          if (into === 'empty') return;
+          const middle = document.createElement('div');
+          middle.className = 'middle';
+          middle.innerHTML = '<div style="width:200px" data-box="' + into + ' middle">middle</div>';
+          layer.append(middle);
+        };
+        // As menus do that do not follow their button.
+        addEventListener('resize', () => document.querySelectorAll('.menu').forEach((m) => m.remove()));
+        document.onpointerdown = (e) =>
+          e.target.dataset.into && open(e.target.dataset.into, e.target.getBoundingClientRect().left);
+      </script>`,
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    // At once, while the page is still settling.
+    for (const into of ['kept', 'empty', 'layer']) {
+      const button = page.locator(`[data-into="${into}"]`);
+      const { x } = (await button.boundingBox()) ?? { x: 0 };
+      await button.dispatchEvent('pointerdown');
+      await button.dispatchEvent('click');
+      await expect
+        .poll(async () => (await readBoxes(page))[into])
+        .toEqual({ left: Math.round(x), width: 150 });
+      if (into === 'empty') continue;
+      const middle = SIDEBAR + (WINDOW - SIDEBAR) / 2;
+      expect((await readBoxes(page))[`${into} middle`]).toEqual({ left: middle - 100, width: 200 });
+    }
+    await page.waitForTimeout(4500);
+    expect(Object.keys(await readBoxes(page))).toHaveLength(5);
+  });
+
+  test('gives the page the whole window when there is no room, and in full screen', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Room</title><body style="margin:0">
+       <button onclick="document.querySelector('#video').requestFullscreen()">full</button>
+       <div id="video">video</div>`,
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+
+    await page.click('button');
+    await expect.poll(() => page.evaluate(() => Boolean(document.fullscreenElement))).toBe(true);
+    await expect.poll(() => pageLeft(page)).toBe(0);
+    await page.evaluate(() => document.exitFullscreen());
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+
+    await page.setViewportSize({ width: 600, height: 800 });
+    await expect.poll(() => pageLeft(page)).toBe(0);
+    await page.setViewportSize({ width: WINDOW, height: 800 });
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+  });
+
+  test('going back shows the page the way the setting is now', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(arcline, EVERY_CAUSE);
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    await page.goto(`${arcline.serverUrl}/page/b`);
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    await arcline.setSettings({ sidebarDocked: false });
+    await page.goBack();
+    await expect.poll(() => pageLeft(page)).toBe(0);
+    await arcline.setSettings({ sidebarDocked: true });
+    await page.goForward();
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+  });
+
+  test('after an update of the extension the page can have the whole window again', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(arcline, EVERY_CAUSE);
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+    await arcline.worker.evaluate(() => {
+      setTimeout(() => chrome.runtime.reload(), 50);
+    });
+    const close = page.locator('#arcline-overlay-host .arcline-reload-dismiss');
+    await expect(close).toBeVisible();
+    await close.click();
+    await expect.poll(() => pageLeft(page)).toBe(0);
+  });
+
+  test('its own button undocks it', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(arcline, EVERY_CAUSE);
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await sidebar.getByTitle('サイドバーを浮かせる (⌃G)').click();
+    await expect.poll(() => pageLeft(page)).toBe(0);
+    expect((await arcline.getSettings()).sidebarDocked).toBe(false);
+
+    // Also from the hover sidebar that stands in where there is no room.
+    await arcline.setSettings({ sidebarDocked: true });
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    await page.setViewportSize({ width: 600, height: 800 });
+    await expect.poll(() => pageLeft(page)).toBe(0);
+    await page.mouse.move(300, 300);
+    await page.mouse.move(2, 300);
+    // Not a mouse click: after `setViewportSize` the headless browser routes clicks near the bottom
+    // of the window past every frame.
+    await sidebar.getByTitle('サイドバーを浮かせる (⌃G)').dispatchEvent('click');
+    await expect.poll(async () => (await arcline.getSettings()).sidebarDocked).toBe(false);
+  });
+
+  test('rewrites var() shorthands with overriding longhands without clobbering either', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Shorthands</title>
+      <style>
+        :root { --gap: 12px; --pad: 8px; }
+        body { margin: 0; }
+        .m { margin: var(--gap) 10vw; margin-block-start: 20px; width: 100px; height: 20px; }
+        .p { padding: var(--pad) 10vw; padding-top: 5vw; width: 100px; height: 20px; box-sizing: border-box; }
+      </style>
+      <div class="m">m</div>
+      <div class="p">p</div>`,
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+
+    const docked = await page.evaluate(() => {
+      const m = getComputedStyle(document.querySelector('.m') as Element);
+      const p = getComputedStyle(document.querySelector('.p') as Element);
+      return {
+        marginRight: Number.parseFloat(m.marginRight),
+        marginTop: Number.parseFloat(m.marginTop),
+        marginBottom: Number.parseFloat(m.marginBottom),
+        paddingTop: Number.parseFloat(p.paddingTop),
+      };
+    });
+    const free = WINDOW - SIDEBAR;
+    expect(docked.marginRight).toBeCloseTo(free * 0.1, 1);
+    expect(docked.marginTop).toBeCloseTo(20, 1);
+    expect(docked.marginBottom).toBeCloseTo(12, 1);
+    expect(docked.paddingTop).toBeCloseTo(free * 0.05, 1);
+
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect.poll(() => pageLeft(page)).toBe(0);
+
+    const undocked = await page.evaluate(() => {
+      const m = getComputedStyle(document.querySelector('.m') as Element);
+      const p = getComputedStyle(document.querySelector('.p') as Element);
+      return {
+        marginRight: Number.parseFloat(m.marginRight),
+        marginTop: Number.parseFloat(m.marginTop),
+        marginBottom: Number.parseFloat(m.marginBottom),
+        paddingTop: Number.parseFloat(p.paddingTop),
+      };
+    });
+    expect(undocked.marginRight).toBeCloseTo(WINDOW * 0.1, 1);
+    expect(undocked.marginTop).toBeCloseTo(20, 1);
+    expect(undocked.marginBottom).toBeCloseTo(12, 1);
+    expect(undocked.paddingTop).toBeCloseTo(WINDOW * 0.05, 1);
+  });
+
+  test('re-evaluates a zero-height fixed box once it expands', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Expanding banner</title>
+      <style>
+        body { margin: 0; }
+        .banner { position: fixed; top: 0; left: 0; width: 100%; height: 0; background: #c00; }
+        .banner.open { height: 48px; }
+      </style>
+      <div class="banner" data-box="banner">banner</div>`,
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    await page.evaluate(() => {
+      document.querySelector('.banner')?.classList.add('open');
+    });
+    await expect
+      .poll(async () => (await readBoxes(page)).banner)
+      .toEqual({ left: SIDEBAR, width: WINDOW - SIDEBAR });
+  });
+
+  test('clears hover scheme and backdrop state when switching to docked', async ({ arcline }) => {
+    await arcline.setSettings({
+      sidebarDocked: false,
+      overlayWidthPx: SIDEBAR,
+      edgeHoverEnabled: true,
+      edgeOpenDelayMs: 30,
+    });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Scheme</title><body style="margin:0">page</body>`,
+    );
+    await page.mouse.move(2, 300);
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('.arcline-shell')).toBeVisible();
+
+    // Seed hover-era values that would otherwise leak the previous Space's scheme/color.
+    await page.evaluate(() => {
+      const root = document.getElementById('arcline-overlay-host')?.shadowRoot;
+      const backing = root?.querySelector<HTMLElement>('.arcline-glass-backing');
+      const badge = root?.querySelector<HTMLElement>('.arcline-resize-badge');
+      if (backing) backing.style.background = 'rgb(1, 2, 3)';
+      badge?.classList.add('light');
+    });
+
+    await arcline.setSettings({ sidebarDocked: true });
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+
+    const leaked = await page.evaluate(() => {
+      const root = document.getElementById('arcline-overlay-host')?.shadowRoot;
+      const backing = root?.querySelector<HTMLElement>('.arcline-glass-backing');
+      const badge = root?.querySelector<HTMLElement>('.arcline-resize-badge');
+      return {
+        background: backing?.style.background ?? '',
+        light: badge?.classList.contains('light') ?? false,
+      };
+    });
+    expect(leaked).toEqual({ background: '', light: false });
+  });
+
+  test('keeps square right corners and keeps the page visible when expanding the stage', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR, theme: 'light' });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Stage transparency</title>
+      <style>body { margin: 0; height: 2400px; background: rgb(255, 85, 0); }</style>
+      <div>page</div>`,
+    );
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+
+    const radiusCollapsed = await page.evaluate(() => {
+      const panel = document
+        .getElementById('arcline-overlay-host')
+        ?.shadowRoot?.querySelector<HTMLElement>('.arcline-panel');
+      return panel ? getComputedStyle(panel).borderRadius : '';
+    });
+    expect(radiusCollapsed).toBe('0px');
+
+    // Expand the stage under mismatched OS (dark) vs app theme (light).
+    const extFrame = page.frames().find((f) => f.url().includes('/sidepanel.html'));
+    expect(extFrame).toBeTruthy();
+    await extFrame?.evaluate(() => {
+      const shell = document.querySelector<HTMLElement>('.arcline-shell');
+      if (shell) shell.dataset.stageExpanded = 'true';
+    });
+    await page.evaluate(() => {
+      const panel = document
+        .getElementById('arcline-overlay-host')
+        ?.shadowRoot?.querySelector<HTMLElement>('.arcline-panel');
+      panel?.classList.add('stage-expanded');
+    });
+    await expect
+      .poll(() =>
+        extFrame?.evaluate(() => {
+          const shell = document.querySelector<HTMLElement>('.arcline-shell');
+          return shell ? getComputedStyle(shell).borderRadius : '';
+        }),
+      )
+      .toBe('0px');
+
+    const pixel = await page.screenshot().then((buf) =>
+      page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext('2d');
+        g?.drawImage(img, 0, 0);
+        return g ? [...g.getImageData(600, 200, 1, 1).data] : [];
+      }, buf.toString('base64')),
+    );
+    const closeToOrange = (rgb: number[]) =>
+      rgb.length === 3 &&
+      Math.abs((rgb[0] ?? 0) - 255) <= 2 &&
+      Math.abs((rgb[1] ?? 0) - 85) <= 2 &&
+      Math.abs((rgb[2] ?? 0) - 0) <= 2;
+    expect(closeToOrange(pixel.slice(0, 3)), `got rgb(${pixel.slice(0, 3).join(',')})`).toBe(true);
+    expect(
+      await extFrame?.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+    ).toBe('light dark');
+
+    // Also verify the opposite mismatch: OS light + app dark theme.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await arcline.setSettings({ theme: 'dark' });
+    await expect
+      .poll(() => extFrame?.evaluate(() => document.documentElement.getAttribute('data-theme')))
+      .toBe('dark');
+    const pixelDark = await page.screenshot().then((buf) =>
+      page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext('2d');
+        g?.drawImage(img, 0, 0);
+        return g ? [...g.getImageData(600, 200, 1, 1).data] : [];
+      }, buf.toString('base64')),
+    );
+    expect(
+      closeToOrange(pixelDark.slice(0, 3)),
+      `got rgb(${pixelDark.slice(0, 3).join(',')})`,
+    ).toBe(true);
+  });
+
+  test('scrolling inside the docked sidebar or resize edge never scrolls the page', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Scroll contain</title>
+      <style>body { margin: 0; height: 3000px; }</style>
+      <div>tall page</div>`,
+    );
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+
+    for (const [x, y, dy] of [
+      [140, 400, 500],
+      [140, 400, -500],
+      [140, 20, 500],
+      [140, 780, 500],
+      [SIDEBAR - 2, 400, 500],
+    ] as const) {
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, dy);
+      await page.waitForTimeout(100);
+      const sy = await page.evaluate(() => window.scrollY);
+      expect(sy, `wheel at (${x}, ${y}) dy=${dy}`).toBe(0);
+    }
+  });
+});

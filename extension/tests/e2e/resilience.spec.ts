@@ -33,7 +33,7 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
     await expect(panel.getByText('New Folder')).toBeVisible();
     await panel.close();
 
-    // 2. Expired/invalid frame token on overlay iframe self-recovers instead of rendering blank
+    // 2. Overlay iframe recovers from a failed frame auth handshake by remounting with a fresh token
     const page = await arcline.context.newPage();
     await page.goto(`${arcline.serverUrl}/normal`);
     await expect
@@ -48,11 +48,26 @@ test.describe('MV3 resilience, restart recovery & native Side Panel auto-fallbac
       const iframe = document
         .getElementById('arcline-overlay-host')
         ?.shadowRoot?.querySelector<HTMLIFrameElement>('iframe[title="Arcline Sidebar"]');
-      if (iframe) {
-        iframe.src = `${iframe.src.split('#')[0]}#arclineToken=00000000000000000000000000000000`;
-      }
+      if (iframe) (iframe as HTMLIFrameElement & { __arclineOld?: boolean }).__arclineOld = true;
+    });
+    const extFrame = page.frames().find((f) => f.url().includes('/sidepanel.html?mode=overlay'));
+    expect(extFrame).toBeTruthy();
+    await extFrame?.evaluate(() => {
+      window.parent.postMessage({ type: 'arcline:overlay-auth-failed' }, '*');
     });
 
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const iframe = document
+            .getElementById('arcline-overlay-host')
+            ?.shadowRoot?.querySelector<HTMLIFrameElement>('iframe[title="Arcline Sidebar"]');
+          return Boolean(
+            iframe && !(iframe as HTMLIFrameElement & { __arclineOld?: boolean }).__arclineOld,
+          );
+        }),
+      )
+      .toBe(true);
     await expect(sidebarFrame.locator('.arcline-shell')).toBeVisible({ timeout: 5000 });
   });
 

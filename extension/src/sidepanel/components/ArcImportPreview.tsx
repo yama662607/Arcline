@@ -252,7 +252,7 @@ export function ArcImportPreview({
         </div>
 
         <ul
-          className={`m-0 flex list-none flex-col gap-1.5 overflow-y-auto p-0 ${compact ? 'max-h-[190px]' : 'max-h-[240px]'}`}
+          className={`m-0 flex list-none flex-col gap-1.5 overflow-y-auto overscroll-contain p-0 ${compact ? 'max-h-[190px]' : 'max-h-[240px]'}`}
         >
           {parsed.spaces.map((space, idx) => {
             const counts = countImportedNodes(space.pinned);

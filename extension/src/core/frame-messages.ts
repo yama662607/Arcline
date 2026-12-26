@@ -1,5 +1,6 @@
 /** Names shared by the overlay and its embedded extension pages. */
 export const FRAME_MESSAGE = {
+  commandBarAuthFailed: 'arcline:command-bar-auth-failed',
   commandBarClose: 'arcline:command-bar-close',
   commandBarEscape: 'arcline:command-bar-escape',
   commandBarHide: 'arcline:command-bar-hide',
@@ -13,6 +14,7 @@ export const FRAME_MESSAGE = {
   overlayEnter: 'arcline:overlay-enter',
   overlayLeave: 'arcline:overlay-leave',
   overlayLock: 'arcline:overlay-lock',
+  overlayReady: 'arcline:overlay-ready',
   overlayScheme: 'arcline:overlay-scheme',
   overlayStage: 'arcline:overlay-stage',
   requestMetrics: 'arcline:request-metrics',

@@ -73,7 +73,9 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Command Bar, ⌘T, start page modes | quick: `command-bar`, `new-tab-routing`, `mode`; e2e: `sidebar-workflows` |
 | Site search starts with Tab only (a prefix and a space stay ordinary text), in the Command Bar and the Start Guide demo | quick: `command-bar`, `CommandBar`; e2e: `sidebar-workflows`; Raycast keeps prefix + space: manual |
 | Service Worker restart, native Side Panel fallback | e2e: `resilience` |
-| Toggle Sidebar shortcut (docks the side panel) | keys: `sidebar-toggle` |
+| Sidebar docked in the page: every way a box escapes its room (fixed, absolute, `vw`, media queries, closed shadow roots, unreadable stylesheets), undocking gives the page back unchanged, first paint never without the sidebar, script and stylesheet disagreeing on the width, zoom, width, later menus/drawers/dialogs and menus in a layer over the window, the page changing corrected boxes, Back, an extension update, SVG files, full screen, small windows, its own button, and that the page can read neither the frame token nor the Space colours | quick: `page-fit`, `tab-previews`; e2e: `page-dock` (compares with a real window that much narrower) |
+| Sidebar docked on real sites | manual: sites change; compare a page docked with the same page in a narrower window |
+| Toggle Sidebar shortcut (docks the sidebar beside the page) | keys: `sidebar-toggle`; on `brave://` pages, where the Side Panel stands in: manual |
 | Pin/Unpin shortcut | keys: `pin-toggle` |
 | Tab Switcher state (steps, rows, wrap, tap, digits, early input, clicks) | quick: `tab-switcher` |
 | Tab Switcher rows per Space, bound move keys, Space switch on release, unbound keys kept from the page | e2e: `tab-switcher`; keys: `letters-back`, `space-rows`, `space-arrows` |
@@ -129,6 +131,7 @@ To add a scenario, append to `scenarios` in `run.mjs`: `mru`, `keys` (steps of `
 
 Things that make results lie:
 
+- After `page.setViewportSize`, headless Brave sends real mouse input near the bottom of the window to the page instead of the sidebar's frame (old builds too), and on a busy machine now and then elsewhere. A click that no frame received is not a bug in the sidebar: log pointer events in both documents before looking for one.
 - Playwright switches on focus emulation while connected, so every page claims keyboard focus. The runner disconnects while keys are typed; keep it that way.
 - Brave keeps running an old Service Worker when the version number did not change. The runner uses a fresh profile each run; when checking by hand, restart with a new profile, not `chrome.runtime.reload()` (which disables a `--load-extension` extension in Brave).
 - A screenshot must be taken while ⌃ is still down. Adding steps before the keys (the pointer park) once pushed the capture past the release, and the pixel check then failed on a list that had already closed; scenarios with `screenshotAt` hold ⌃ for 1.4 s after the last Tab.
@@ -136,7 +139,9 @@ Things that make results lie:
 - Run the letter scenarios with the Mac's usual input source and with a plain layout (`--input-source com.apple.keylayout.US`; ABC is not enabled on every Mac): an input method could take ⌃+letter first. On this Mac ATOK did not (13/13 with both, 2026-12-21).
 - The runner brings Brave to the front and types into it, taking the keyboard from whoever uses the Mac. Run it only when the user says so (or is away). A person using the Mac meanwhile makes scenarios fail at random across a run: a scattered set of failures means the run is void, not the code broken. Playwright E2E runs headless and needs no window in front.
 - A run that crashed before cleanup can leave its Brave listening on the port; the next run would drive that one. The runner now refuses a busy port; `pgrep -fl arcline-real-keys` finds the leftover.
-- Keys go to the frontmost app. `keys.swift` stops (exit 3) when another app comes forward, and releases held modifiers. "No command reached Arcline" means macOS or another app owns that shortcut on this machine (seen on the maintainer's Mac: Raycast app hotkeys ⌃G ⌃M ⌃R ⌃S ⌃W ⌃X ⌃Z, BetterTouchTool ⌃1–⌃4 ⌃6; ⌃Q was freed for Arcline); bind the command to another key for the test instead of weakening the check.
+- Every scenario failing with "someone is using the Mac", or `keys.swift` naming the Accessibility permission, means the app that started the run may not post events: macOS drops them silently. Allow that app (the terminal, or the agent's own app) in System Settings › Privacy & Security › Accessibility. The run says nothing about Arcline.
+- In a visible Brave on a 2x display, Playwright's `viewport` option forces a pixel ratio of 1 on the page, and the docked sidebar's frame is then laid out twice as wide and cut off. Use `viewport: null` to look at the sidebar itself in a visible window; headless is not affected.
+- Keys go to the frontmost app. `keys.swift` stops (exit 3) when another app comes forward, and releases held modifiers. "No command reached Arcline" means macOS or another app owns that shortcut on this machine (seen on the maintainer's Mac: Raycast app hotkeys ⌃M ⌃R ⌃S ⌃W ⌃X ⌃Z, BetterTouchTool ⌃1–⌃4 ⌃6; ⌃Q and ⌃G were freed for Arcline); bind the command to another key for the test instead of weakening the check.
 - On `brave://` pages and in the address bar the switcher opens a window. It has focus ~25 ms after the hotkey, but its view script loads later; `public/tab-switcher-early.js` catches a release in between. Before it existed, a 40 ms tap always left the window open and a 120–200 ms tap did so about one time in ten, which a single passing run would not show: repeat window scenarios (`--only internal-tap --repeat 5`) after touching the view's loading. A release in the first ~25 ms is still unseen; the window then waits for Esc, Enter, a click or a mouse move.
 
 ## Before reporting

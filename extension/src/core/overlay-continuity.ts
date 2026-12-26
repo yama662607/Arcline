@@ -136,6 +136,10 @@ export class OverlayContinuityTracker {
     }
   }
 
+  clear(): void {
+    this.openByWindow.clear();
+  }
+
   onWindowRemoved(windowId: number): void {
     this.openByWindow.delete(windowId);
   }

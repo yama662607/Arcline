@@ -31,6 +31,7 @@ describe('completeSettings', () => {
       edgeOpenDelayMs: 0,
       edgeCloseDelayMs: 1200,
       overlayWidthPx: 220,
+      sidebarDocked: false,
       swipeToSwitchSpace: false,
       openEmptySpacePage: false,
       language: 'auto',
@@ -57,6 +58,11 @@ describe('completeSettings', () => {
       up: ['KeyK'],
     });
     expect(completeSettings({ switcherKeys: 'nonsense' as never }).switcherKeys).toBeNull();
+  });
+
+  it('docks the sidebar only when the user turned it on', () => {
+    expect(completeSettings({ sidebarDocked: true }).sidebarDocked).toBe(true);
+    expect(completeSettings({ sidebarDocked: 'yes' as never }).sidebarDocked).toBe(false);
   });
 
   it('drops the removed in-page Ctrl+Tab setting from older saves', () => {

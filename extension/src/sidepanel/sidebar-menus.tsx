@@ -56,6 +56,8 @@ function escapeMarkdownLinkTitle(title: string): string {
 
 export interface SidebarMenuContext {
   isOverlay: boolean;
+  /** Gap around the hover sidebar that disappears while its frame covers the window. */
+  stageInset: number;
   stageExpanded: boolean;
   showToast: (message: string) => void;
   t: Translator;
@@ -100,6 +102,7 @@ export function moveSpaceItems(
 export function buildSidebarMenus(ctx: SidebarMenuContext) {
   const {
     isOverlay,
+    stageInset,
     stageExpanded,
     showToast,
     t,
@@ -118,7 +121,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
   const menuPoint = (e: React.MouseEvent) => {
     // When overlay transitions from 6px-inset sidebar frame to 0-inset full viewport stage,
     // offset pointer coords by +6px so the menu pops at the exact right-clicked screen pixel.
-    const offset = isOverlay && !stageExpanded ? 6 : 0;
+    const offset = stageExpanded ? 0 : stageInset;
     return { x: e.clientX + offset, y: e.clientY + offset };
   };
 

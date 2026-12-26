@@ -23,6 +23,11 @@ guard let pid = Int32(args.first ?? ""), let app = NSRunningApplication(processI
   FileHandle.standardError.write("keys: no app with that pid\n".data(using: .utf8)!)
   exit(2)
 }
+// Without it macOS drops every event silently, and the pointer check below would blame a person.
+guard CGPreflightPostEventAccess() else {
+  FileHandle.standardError.write("keys: the app running this has no Accessibility permission (System Settings › Privacy & Security › Accessibility)\n".data(using: .utf8)!)
+  exit(2)
+}
 app.activate()
 usleep(400_000)
 

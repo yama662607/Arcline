@@ -54,13 +54,20 @@ export function previewMatches(previewUrl: string, tabUrl: string): boolean {
 
 /**
  * The part of a `width`×`height` capture to keep: the top of the page in the preview's 16:10
- * shape, full width (a tall page keeps its top, a wide one its middle).
+ * shape, full width (a tall page keeps its top, a wide one its middle). `dockedShare` is how much
+ * of the width, from the left, the docked sidebar takes; it is left out.
  */
 export function previewCrop(
   width: number,
   height: number,
+  dockedShare = 0,
 ): { sx: number; sy: number; sw: number; sh: number } {
   const ratio = PREVIEW_WIDTH / PREVIEW_HEIGHT;
+  const sidebar = Math.round(width * dockedShare);
+  if (sidebar > 0) {
+    const page = previewCrop(width - sidebar, height);
+    return { ...page, sx: page.sx + sidebar };
+  }
   if (width / height > ratio) {
     const sw = Math.round(height * ratio);
     return { sx: Math.round((width - sw) / 2), sy: 0, sw, sh: height };

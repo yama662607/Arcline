@@ -40,6 +40,7 @@ let nativeSidePanelConnections = 0;
 let nativeSidePanelMode: 'closed' | 'docked' | 'auto-fallback' = 'closed';
 let autoFallbackRequestedUntil = 0;
 let cachedCommandBarOpenMode: CommandBarOpenMode = 'popup';
+let cachedSidebarDocked = false;
 const commandBarTabs = createCommandBarTabController({
   getOpenMode: () => cachedCommandBarOpenMode,
   setOpenMode: (mode) => {
@@ -89,6 +90,7 @@ void storage
   .getSettings()
   .then((s) => {
     cachedCommandBarOpenMode = s.commandBarOpenMode;
+    cachedSidebarDocked = s.sidebarDocked;
   })
   .catch(debugWarn('index: hydrate command bar mode'));
 
@@ -211,7 +213,7 @@ function updateActionHintForTab(tabId: number, url?: string): void {
     .setTitle({
       tabId,
       title: capable
-        ? 'Open Arcline Side Panel (⌃G / Alt+Shift+B)'
+        ? 'Open Arcline in the browser’s Side Panel'
         : 'Arcline — Press ⌃G (Alt+Shift+B) or click to open Side Panel on internal pages',
     })
     .catch(debugWarn('index: action.setTitle'));
@@ -259,6 +261,9 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== 'local' || !(STORAGE_KEYS.settings in changes)) return;
   const next = completeSettings(changes[STORAGE_KEYS.settings]?.newValue as Partial<Settings>);
   cachedCommandBarOpenMode = next.commandBarOpenMode;
+  // The hover sidebar was closed when docking; do not bring it back on the next page.
+  if (next.sidebarDocked !== cachedSidebarDocked) overlayContinuity.clear();
+  cachedSidebarDocked = next.sidebarDocked;
   if (!next.switcherPreviews) tabPreviews.clear();
   void syncShortcutsToBookmarks(next);
 });
@@ -376,6 +381,47 @@ async function runSpaceOrPinCommand(
   }
 }
 
+async function setSidebarDocked(next: boolean | 'toggle'): Promise<void> {
+  const settings = await storage.getSettings();
+  const sidebarDocked = next === 'toggle' ? !settings.sidebarDocked : next;
+  if (sidebarDocked !== settings.sidebarDocked) {
+    await storage.setSettings({ ...settings, sidebarDocked });
+  }
+}
+
+/** Must reach `sidePanel.open()` synchronously: Chrome only allows it within the key press's turn. */
+function toggleSidebar(tab: chrome.tabs.Tab): void {
+  const { windowId } = tab;
+  const inPage = isOverlayCapableUrl(tab.url ?? tab.pendingUrl);
+
+  // 1. The browser's Side Panel is open -> close it. On a page Arcline cannot draw in it stands
+  //    in for the docked sidebar, so the setting goes off too.
+  if (nativeSidePanelConnections > 0) {
+    void closeNativeSidePanel();
+    if (!inPage) void setSidebarDocked(false);
+    return;
+  }
+
+  // 2. A page Arcline can draw in: dock beside it, or undock.
+  if (inPage) {
+    void setSidebarDocked('toggle');
+    return;
+  }
+
+  // 3. Any other page (brave://, the Web Store): the Side Panel stands in until the next ordinary
+  //    page docks the sidebar itself.
+  void setSidebarDocked(true);
+  setNativeSidePanelMode('auto-fallback');
+  overlayContinuity.setWindowOpen(windowId, false);
+  chrome.sidePanel
+    .open({ windowId })
+    .then(() => broadcastNativeSidePanelState(true))
+    .catch((err: unknown) => {
+      setNativeSidePanelMode('closed');
+      console.warn('[Arcline] sidePanel.open failed', err);
+    });
+}
+
 // NOTE: Do NOT mark this listener `async` before calling `chrome.sidePanel.open()` —
 // Chrome requires `sidePanel.open()` to be invoked synchronously within the user gesture turn.
 chrome.commands.onCommand.addListener((name, tab) => {
@@ -386,57 +432,16 @@ chrome.commands.onCommand.addListener((name, tab) => {
     return;
   }
   if (command === 'toggle-sidebar') {
-    const windowId = tab?.windowId;
-
-    // Arc-style toggle:
-    // 1. If the docked Side Panel is currently open -> close it (returns to floating-only mode).
-    if (nativeSidePanelConnections > 0) {
-      void closeNativeSidePanel();
+    if (tab) {
+      toggleSidebar(tab);
       return;
     }
-
-    // 2. Otherwise (whether floating overlay is open OR nothing is open):
-    //    Close any floating overlay and open the persistent docked Side Panel synchronously
-    //    within the user gesture turn.
-    setNativeSidePanelMode('docked');
-    if (tab?.id !== undefined) {
-      chrome.tabs
-        .sendMessage(tab.id, { arclineOverlay: 'close' })
-        .catch(debugWarn('index: tabs.sendMessage'));
-    }
-    if (windowId !== undefined) {
-      overlayContinuity.setWindowOpen(windowId, false);
-      chrome.sidePanel
-        .open({ windowId })
-        .then(() => {
-          broadcastNativeSidePanelState(true);
-        })
-        .catch((err) => {
-          setNativeSidePanelMode('closed');
-          console.warn('[Arcline] sidePanel.open failed', err);
-        });
-      return;
-    }
-
-    (async () => {
-      const targetTab =
-        tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
-      const winId = targetTab?.windowId;
-      if (winId === undefined) return;
-      if (targetTab?.id !== undefined) {
-        chrome.tabs
-          .sendMessage(targetTab.id, { arclineOverlay: 'close' })
-          .catch(debugWarn('index: tabs.sendMessage'));
-      }
-      overlayContinuity.setWindowOpen(winId, false);
-      await chrome.sidePanel
-        .open({ windowId: winId })
-        .then(() => broadcastNativeSidePanelState(true))
-        .catch((err: unknown) => {
-          debugWarn('index: sidePanel.open')(err);
-          setNativeSidePanelMode('closed');
-        });
-    })();
+    chrome.tabs
+      .query({ active: true, lastFocusedWindow: true })
+      .then(([active]) => {
+        if (active) toggleSidebar(active);
+      })
+      .catch(debugWarn('index: toggle sidebar'));
     return;
   }
 

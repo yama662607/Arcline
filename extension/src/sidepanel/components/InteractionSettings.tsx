@@ -130,6 +130,13 @@ export function InteractionSettings({
       />
 
       <SettingToggle
+        title={t('settings.sidebarDocked.title')}
+        description={t('settings.sidebarDocked.description')}
+        checked={settings.sidebarDocked}
+        onChange={(next) => onUpdateSettings({ ...settings, sidebarDocked: next })}
+      />
+
+      <SettingToggle
         title={t('settings.switcherPreviews.title')}
         description={t('settings.switcherPreviews.description')}
         checked={settings.switcherPreviews}

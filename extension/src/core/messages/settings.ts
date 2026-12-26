@@ -64,6 +64,9 @@ export const settingsEn = {
   'settings.autoArchive.hours24': 'After 24 hours',
   'settings.autoArchive.days7': 'After 7 days',
   'settings.autoArchive.description': 'Unused temporary tabs are closed and archived.',
+  'settings.sidebarDocked.title': 'Keep the sidebar open',
+  'settings.sidebarDocked.description':
+    'The sidebar stays beside every page, and the page makes room for it. Drag its edge to change the width.',
   'settings.switcherPreviews.title': 'Page pictures in the Tab Switcher',
   'settings.switcherPreviews.description':
     'Takes a small picture of each page you look at, for its card. Kept in memory only, never sent. Turning this off stops taking them and deletes the ones held.',
@@ -284,6 +287,9 @@ export const settingsJa: Record<keyof typeof settingsEn, string> = {
   'settings.autoArchive.hours24': '24時間後',
   'settings.autoArchive.days7': '7日後',
   'settings.autoArchive.description': '開いたままの一時タブを、アーカイブへ移します。',
+  'settings.sidebarDocked.title': 'サイドバーを常に表示',
+  'settings.sidebarDocked.description':
+    'どのページでも横に出したままにします。ページはその分だけ右に寄ります。端をドラッグすると幅を変えられます。',
   'settings.switcherPreviews.title': 'タブスイッチャーにページの画像を表示',
   'settings.switcherPreviews.description':
     '表示したページの小さな画像を撮り、カードに表示します。画像はメモリだけに置き、送信しません。オフにすると撮影をやめ、保存中の画像も消します。',

@@ -42,6 +42,14 @@ describe('tab previews', () => {
     expect(Math.abs(wide.sw / wide.sh - ratio)).toBeLessThan(0.01);
   });
 
+  it('leaves the docked sidebar out of the picture', () => {
+    const { sx, sw } = previewCrop(1600, 2400, 0.25);
+    expect([sx, sw]).toEqual([400, 1200]);
+    const wide = previewCrop(3200, 800, 0.25);
+    expect(wide.sx).toBeGreaterThanOrEqual(800);
+    expect(wide.sx + wide.sw / 2).toBe(2000);
+  });
+
   it('captures web pages and files, not browser or store pages', () => {
     expect(isCapturableUrl('https://a.test/')).toBe(true);
     expect(isCapturableUrl('http://127.0.0.1:3000/')).toBe(true);

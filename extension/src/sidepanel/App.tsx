@@ -13,7 +13,6 @@ import { useSidebarData } from '../shared/use-sidebar-data';
 import { saveSettings, sendCommand } from '../shared/api';
 import { ArchiveFan } from './components/ArchiveFan';
 import { ContextMenu, type ContextMenuState } from './components/ContextMenu';
-
 import { FavoritesGrid } from './components/FavoritesGrid';
 import { PinnedTree } from './components/PinnedTree';
 import { SettingsModal, type SettingsTabId } from './components/SettingsModal';
@@ -24,7 +23,6 @@ import { SpaceThemeModal } from './components/SpaceThemeModal';
 import { TemporaryTabs } from './components/TemporaryTabs';
 import { UpdateNotice } from './components/UpdateNotice';
 import { useScrollRestore } from './hooks/use-scroll-restore';
-
 import { useSpaceSwipe } from './hooks/use-space-swipe';
 import { useT } from '../shared/i18n';
 import { buildSidebarMenus, type DialogState } from './sidebar-menus';
@@ -55,7 +53,6 @@ export function App() {
 
   const [isDragging, setIsDragging] = useState(false);
   const [folderPeekOpen, setFolderPeekOpen] = useState(false);
-
   const [toast, setToast] = useState<string | null>(null);
   const [spaceAnimDir, setSpaceAnimDir] = useState<'left' | 'right' | null>(null);
 
@@ -127,6 +124,8 @@ export function App() {
   const {
     isOverlay,
     isStandaloneNativeSidePanel,
+    docked,
+    stageInset,
     stageExpanded,
     shellRef,
     hostSidebarWidth,
@@ -138,6 +137,8 @@ export function App() {
     settings,
     activeTheme,
     activeHue: activeSpace?.hue,
+    previewTheme,
+    drawn: activeSpace !== undefined,
     needsStage: Boolean(dialog || menu || folderPeekOpen),
     overlayLocked,
     setIsDragging,
@@ -249,19 +250,14 @@ export function App() {
   const handleToggleSidebarMode = useCallback(() => {
     if (windowId === null) return;
     if (isOverlay) {
-      // Dock floating overlay into persistent native Side Panel (user gesture preserved synchronously)
-      chrome.runtime
-        ?.sendMessage?.({ arclineSetSidePanelMode: 'docked' })
-        .catch(debugWarn('sidebar: set side panel mode'));
-      chrome.sidePanel?.open?.({ windowId }).catch(debugWarn('sidebar: sidePanel.open'));
-      window.parent.postMessage({ type: FRAME_MESSAGE.overlayClose }, '*');
+      void saveSettings({ ...settings, sidebarDocked: !settings.sidebarDocked });
       return;
     }
     // Brave collapses the native side panel. Leave the document painted until that finishes.
     chrome.runtime
       ?.sendMessage?.({ arclineCloseNativeSidePanel: true })
       .catch(debugWarn('sidebar: close side panel'));
-  }, [isOverlay, windowId]);
+  }, [isOverlay, settings, windowId]);
 
   const activateTabWithFallback = useCallback(
     (tabId: number, url?: string) => {
@@ -350,6 +346,7 @@ export function App() {
 
   const menus = buildSidebarMenus({
     isOverlay,
+    stageInset,
     stageExpanded,
     showToast,
     t,
@@ -381,7 +378,7 @@ export function App() {
   const activeTab = state.activeTabId !== undefined ? state.tabs.get(state.activeTabId) : undefined;
 
   const customBackground = activeTheme
-    ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, isOverlay)
+    ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, isOverlay && !docked)
     : undefined;
   const grainOpacity = activeTheme ? Math.min(0.32, (activeTheme.grain / 100) * 0.28) : 0;
 
@@ -395,7 +392,7 @@ export function App() {
       ref={shellRef}
       className="arcline-shell flex h-full flex-col"
       data-arcline-ready="true"
-      data-arcline-mode={isOverlay ? 'overlay' : 'sidepanel'}
+      data-arcline-mode={isOverlay ? (docked ? 'docked' : 'overlay') : 'sidepanel'}
       data-active-space={activeSpace.name}
       style={customBackground ? { backgroundImage: customBackground } : undefined}
     >
@@ -638,7 +635,7 @@ export function App() {
       <SpaceSwitcher
         spaces={state.spaces}
         activeSpaceId={activeSpace.id}
-        isOverlay={isOverlay}
+        docked={!isOverlay || settings.sidebarDocked}
         archiveFanOpen={archiveFanOpen}
         archivedCount={archivedTabs.length}
         onSelect={switchToSpace}

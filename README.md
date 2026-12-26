@@ -34,7 +34,7 @@ Arcline is an independent project and is not affiliated with The Browser Company
 
 Arcline is an Arc-like sidebar for Chrome, Brave, and other Chromium browsers. Pins live in your bookmarks. The extension does not send them anywhere.
 
-- **Sidebar (`⌃G`)**: Uses no width until the pointer rests on the left edge. A fast pass from another monitor does not open it, and page zoom does not resize it. Press `⌃G` to dock it in the browser Side Panel. On `chrome://` and `brave://` pages, it opens in the Side Panel (`Ctrl+B`) and closes again on a normal web page.
+- **Sidebar (`⌃G`)**: Uses no width until the pointer rests on the left edge. A fast pass from another monitor does not open it, and page zoom does not resize it. Press `⌃G` to keep it open beside every page; the page makes room for it. On `chrome://` and `brave://` pages, it opens in the Side Panel (`Ctrl+B`) and closes again on a normal web page.
 - **Command Bar (`⌘T`)**: New Tab is a search box for open tabs, Favorites, Space pins, history, archived tabs, and site search (`g`, `gh`, `yt`, `wiki`, `gpt`, `pplx`, then `Tab`).
 - **Spaces & Themes**: Favorites and Space folders are bookmarks under `Other Bookmarks / Arcline`. A two-finger horizontal swipe on the sidebar changes Spaces and does not trigger Back or Forward. Themes are OKLCH gradients (1–3 colors) with optional film grain.
 - **Arc Import**: Import `StorableSidebar.json` with Spaces, colors, grain, icons, pins, nested folders, and Top Apps.

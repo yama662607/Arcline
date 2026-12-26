@@ -1,7 +1,7 @@
 import { FRAME_MESSAGE } from '../../core/frame-messages';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isNeutralHue } from '../../core/colors';
-import { DEFAULT_SETTINGS } from '../../core/settings';
+import { DEFAULT_SETTINGS, DOCKED_BACKGROUND_KEY } from '../../core/settings';
 import { buildSpaceBackgroundCss } from '../../core/space-theme';
 import type { Settings, SpaceTheme } from '../../core/types';
 import {
@@ -10,6 +10,7 @@ import {
   useRootSpaceHue,
   useSystemDark,
 } from '../../shared/appearance';
+import { debugWarn } from '../../shared/debug-log';
 import { FOLDER_PEEK_WIDTH } from '../components/FolderPeek';
 import { POINTER_LEFT_SIDEBAR_EVENT } from './use-folder-peek';
 
@@ -20,10 +21,18 @@ const STAGE_MIN_EXTRA_PX = 24;
 /** Space between the sidebar's right edge and a folder preview. */
 const FLYOUT_GAP_PX = 12;
 
+/** The page tells a docked sidebar its width up front, so its first paint is already right. */
+function dockedWidthFromHash(): number | null {
+  const match = /^#docked=(\d{3})$/.exec(window.location.hash);
+  return match ? Number(match[1]) : null;
+}
+
 interface SidebarHostOptions {
   settings: Settings;
   activeTheme?: SpaceTheme;
   activeHue?: number;
+  previewTheme?: SpaceTheme | null;
+  drawn: boolean;
   needsStage: boolean;
   overlayLocked: boolean;
   setIsDragging: (dragging: boolean) => void;
@@ -33,11 +42,17 @@ export function useSidebarHost({
   settings,
   activeTheme,
   activeHue,
+  previewTheme,
+  drawn,
   needsStage,
   overlayLocked,
   setIsDragging,
 }: SidebarHostOptions) {
-  const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(DEFAULT_SETTINGS.overlayWidthPx);
+  const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(
+    dockedWidthFromHash() ?? DEFAULT_SETTINGS.overlayWidthPx,
+  );
+  /** In-page sidebar beside the page (not hovering over it): flush, opaque, no gap around it. */
+  const [docked, setDocked] = useState(dockedWidthFromHash() !== null);
   const shellRef = useRef<HTMLDivElement>(null);
   const isOverlay = useMemo(
     () => new URLSearchParams(window.location.search).get('mode') === 'overlay',
@@ -139,7 +154,8 @@ export function useSidebarHost({
     return () => window.removeEventListener('resize', syncStageLayout);
   }, [syncStageLayout]);
 
-  const flyoutLeft = (isOverlay ? OVERLAY_STAGE_INSET_PX : 0) + hostSidebarWidth + FLYOUT_GAP_PX;
+  const stageInset = isOverlay && !docked ? OVERLAY_STAGE_INSET_PX : 0;
+  const flyoutLeft = stageInset + hostSidebarWidth + FLYOUT_GAP_PX;
   // The overlay stage spans the page; the browser's Side Panel is only as wide as itself, so a
   // preview beside the sidebar would be cut off there.
   const peekFits = useCallback(
@@ -158,7 +174,7 @@ export function useSidebarHost({
     };
     const onHostMessage = (e: MessageEvent) => {
       if (!e.isTrusted || e.source !== window.parent) return;
-      const msg = e.data as { type?: string; sidebarWidth?: number } | undefined;
+      const msg = e.data as { type?: string; sidebarWidth?: number; docked?: boolean } | undefined;
       if (msg?.type === FRAME_MESSAGE.hostPointerOutside) {
         window.dispatchEvent(new Event(POINTER_LEFT_SIDEBAR_EVENT));
         return;
@@ -169,6 +185,7 @@ export function useSidebarHost({
         Number.isFinite(msg.sidebarWidth)
       ) {
         setHostSidebarWidth(Math.max(200, Math.min(600, Math.round(msg.sidebarWidth))));
+        if (typeof msg.docked === 'boolean') setDocked(msg.docked);
       }
     };
     const onDragStart = () => setIsDragging(true);
@@ -207,7 +224,8 @@ export function useSidebarHost({
     } else {
       document.documentElement.setAttribute('data-theme', settings.theme);
     }
-    if (isOverlay && window.parent !== window) {
+    // Docked, on every page unasked: posting colours or scheme would let the page fingerprint them.
+    if (isOverlay && !docked && window.parent !== window) {
       const hue = spaceHue;
       const backdrop = activeTheme
         ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, true)
@@ -223,16 +241,38 @@ export function useSidebarHost({
         '*',
       );
     }
-  }, [settings.theme, activeTheme, spaceHue, isOverlay, resolvedScheme]);
+  }, [settings.theme, activeTheme, spaceHue, isOverlay, docked, resolvedScheme]);
+
+  useEffect(() => {
+    if (!isOverlay || !docked || !drawn || previewTheme || chrome.extension?.inIncognitoContext) {
+      return;
+    }
+    // Once the colour has stopped changing: the next page paints it before this frame is there.
+    const timer = setTimeout(() => {
+      if (!shellRef.current) return;
+      const background = getComputedStyle(shellRef.current).backgroundImage;
+      chrome.storage.local
+        .set({ [DOCKED_BACKGROUND_KEY]: background })
+        .catch(debugWarn('sidebar: remember docked background'));
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [isOverlay, docked, drawn, previewTheme, activeTheme, spaceHue, resolvedScheme]);
+
+  useEffect(() => {
+    if (!isOverlay || !drawn || window.parent === window) return;
+    window.parent.postMessage({ type: FRAME_MESSAGE.overlayReady }, '*');
+  }, [isOverlay, drawn]);
 
   return {
     isOverlay,
     isStandaloneNativeSidePanel,
+    docked,
+    stageInset,
     stageExpanded,
     shellRef,
     hostSidebarWidth,
     flyoutLeft,
-    flyoutTop: isOverlay ? OVERLAY_STAGE_INSET_PX : 0,
+    flyoutTop: stageInset,
     peekFits,
     resolvedScheme,
   };

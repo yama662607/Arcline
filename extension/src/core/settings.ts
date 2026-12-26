@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   edgeOpenDelayMs: 90,
   edgeCloseDelayMs: 260,
   overlayWidthPx: 290,
+  sidebarDocked: false,
   swipeToSwitchSpace: true,
   openEmptySpacePage: true,
   language: 'auto',
@@ -39,6 +40,9 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   switcherKeys: null,
   switcherPreviews: true,
 });
+
+/** The docked sidebar's background (CSS), painted on the next page until its frame is there. */
+export const DOCKED_BACKGROUND_KEY = 'arcline:dockedBackground';
 
 const VALID_THEMES = new Set<ThemeMode>(['system', 'light', 'dark']);
 const VALID_LANGUAGES = new Set<LanguagePreference>(LANGUAGE_OPTIONS.map(({ value }) => value));
@@ -175,6 +179,7 @@ export function completeSettings(partial?: Partial<Settings> | null): Settings {
       DEFAULT_SETTINGS.edgeCloseDelayMs,
     ),
     overlayWidthPx: clampInt(partial?.overlayWidthPx, 220, 560, DEFAULT_SETTINGS.overlayWidthPx),
+    sidebarDocked: partial?.sidebarDocked === true,
     swipeToSwitchSpace,
     openEmptySpacePage,
     language,
