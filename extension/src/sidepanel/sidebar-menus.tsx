@@ -70,6 +70,32 @@ export interface SidebarMenuContext {
   openSettings: (tab: SettingsTabId) => void;
 }
 
+export function moveSpaceItems(
+  spaces: ReadonlyArray<Pick<Space, 'id' | 'name' | 'icon'>>,
+  activeId: string,
+  kind: 'pin' | 'folder' | 'tab',
+  label: string,
+  move: (spaceId: string) => void,
+): ContextMenuItem[] {
+  const others = spaces.filter((space) => space.id !== activeId);
+  if (!others.length) return [];
+  return [
+    {
+      kind: 'submenu',
+      id: kind === 'pin' ? 'move-space' : `move-${kind}-space`,
+      label,
+      icon: <ArrowRightLeft size={13.5} />,
+      items: others.map((space) => ({
+        kind: 'action',
+        id: kind === 'tab' ? `move-${space.id}` : `move-${kind}-${space.id}`,
+        label: space.name,
+        icon: <SpaceGlyph icon={space.icon} size={13} />,
+        onSelect: () => move(space.id),
+      })),
+    },
+  ];
+}
+
 export function buildSidebarMenus(ctx: SidebarMenuContext) {
   const {
     isOverlay,
@@ -183,6 +209,65 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
     }
   };
 
+  const liveActions = (tabId: number, muted: boolean): ContextMenuItem[] => [
+    {
+      kind: 'action',
+      id: 'reload',
+      label: t('sidebar.menu.reload'),
+      icon: <RefreshCw size={13.5} />,
+      onSelect: () => void runCmd({ type: 'reloadTab', tabId }),
+    },
+    {
+      kind: 'action',
+      id: 'mute',
+      label: muted ? t('sidebar.tab.unmute') : t('sidebar.menu.muteTab'),
+      icon: muted ? <Volume2 size={13.5} /> : <VolumeX size={13.5} />,
+      onSelect: () => void runCmd({ type: 'toggleMuteTab', tabId }),
+    },
+  ];
+  const copyActions = (url: string, title: string, Icon: typeof Copy): ContextMenuItem[] => [
+    {
+      kind: 'action',
+      id: 'copy',
+      label: t('sidebar.menu.copyUrl'),
+      icon: <Icon size={13.5} />,
+      onSelect: () => copyText(url, t('common.toast.urlCopied')),
+    },
+    {
+      kind: 'action',
+      id: 'copy-md',
+      label: t('sidebar.menu.copyMarkdown'),
+      icon: <FileCode2 size={13.5} />,
+      onSelect: () =>
+        copyText(`[${escapeMarkdownLinkTitle(title)}](${url})`, t('common.toast.markdownCopied')),
+    },
+  ];
+  const toggleFolder = (folderId: string) => {
+    // Optimistic folder toggle for 0ms latency
+    setState((prev) => {
+      const next = new Set(prev.openFolders);
+      if (next.has(folderId)) next.delete(folderId);
+      else next.add(folderId);
+      return { ...prev, openFolders: next };
+    });
+    void toggleFolderOpen(folderId);
+  };
+  const createFolder = (parentId: string) =>
+    void runCmd({ type: 'createFolder', parentId, title: 'New Folder' }).then((id) => {
+      if (typeof id === 'string') setRenamingId(id);
+    });
+  const editIcon = (space: Space) =>
+    setDialog({
+      kind: 'space',
+      target: {
+        mode: 'edit',
+        spaceId: space.id,
+        initialName: space.name,
+        initialHue: space.hue,
+        initialIcon: space.icon,
+        initialFocus: 'icon',
+      },
+    });
   const openFavoriteMenu = (e: React.MouseEvent, fav: Favorite) => {
     const live = fav.tabId !== undefined ? state.tabs.get(fav.tabId) : undefined;
     const isOpen = live !== undefined;
@@ -199,26 +284,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
       },
       ...(isOpen && fav.tabId !== undefined
         ? [
-            {
-              kind: 'action' as const,
-              id: 'reload',
-              label: t('sidebar.menu.reload'),
-              icon: <RefreshCw size={13.5} />,
-              onSelect: () => {
-                if (fav.tabId !== undefined) void runCmd({ type: 'reloadTab', tabId: fav.tabId });
-              },
-            },
-            {
-              kind: 'action' as const,
-              id: 'mute',
-              label: live.muted ? t('sidebar.tab.unmute') : t('sidebar.menu.muteTab'),
-              icon: live.muted ? <Volume2 size={13.5} /> : <VolumeX size={13.5} />,
-              onSelect: () => {
-                if (fav.tabId !== undefined) {
-                  void runCmd({ type: 'toggleMuteTab', tabId: fav.tabId });
-                }
-              },
-            },
+            ...liveActions(fav.tabId, live.muted),
             ...(navigatedAway
               ? [
                   {
@@ -253,24 +319,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
           ]
         : []),
       { kind: 'separator' },
-      {
-        kind: 'action',
-        id: 'copy',
-        label: t('sidebar.menu.copyUrl'),
-        icon: <Copy size={13.5} />,
-        onSelect: () => copyText(live?.url || fav.url, t('common.toast.urlCopied')),
-      },
-      {
-        kind: 'action',
-        id: 'copy-md',
-        label: t('sidebar.menu.copyMarkdown'),
-        icon: <FileCode2 size={13.5} />,
-        onSelect: () =>
-          copyText(
-            `[${escapeMarkdownLinkTitle(live?.title || fav.title)}](${live?.url || fav.url})`,
-            t('common.toast.markdownCopied'),
-          ),
-      },
+      ...copyActions(live?.url || fav.url, live?.title || fav.title, Copy),
       {
         kind: 'action',
         id: 'to-space',
@@ -299,7 +348,6 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
     const live = pin.tabId !== undefined ? state.tabs.get(pin.tabId) : undefined;
     const isOpen = live !== undefined;
     const navigatedAway = isOpen && Boolean(live.url && live.url !== pin.url);
-    const otherSpaces = state.spaces.filter((s) => s.id !== activeSpace.id);
     const pt = menuPoint(e);
 
     const items: ContextMenuItem[] = [
@@ -312,26 +360,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
       },
       ...(isOpen && pin.tabId !== undefined
         ? [
-            {
-              kind: 'action' as const,
-              id: 'reload',
-              label: t('sidebar.menu.reload'),
-              icon: <RefreshCw size={13.5} />,
-              onSelect: () => {
-                if (pin.tabId !== undefined) void runCmd({ type: 'reloadTab', tabId: pin.tabId });
-              },
-            },
-            {
-              kind: 'action' as const,
-              id: 'mute',
-              label: live.muted ? t('sidebar.tab.unmute') : t('sidebar.menu.muteTab'),
-              icon: live.muted ? <Volume2 size={13.5} /> : <VolumeX size={13.5} />,
-              onSelect: () => {
-                if (pin.tabId !== undefined) {
-                  void runCmd({ type: 'toggleMuteTab', tabId: pin.tabId });
-                }
-              },
-            },
+            ...liveActions(pin.tabId, live.muted),
             ...(navigatedAway
               ? [
                   {
@@ -383,44 +412,14 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
         icon: <Pencil size={13.5} />,
         onSelect: () => setRenamingId(pin.id),
       },
-      {
-        kind: 'action',
-        id: 'copy',
-        label: t('sidebar.menu.copyUrl'),
-        icon: <Copy size={13.5} />,
-        onSelect: () => copyText(live?.url || pin.url, t('common.toast.urlCopied')),
-      },
-      {
-        kind: 'action',
-        id: 'copy-md',
-        label: t('sidebar.menu.copyMarkdown'),
-        icon: <FileCode2 size={13.5} />,
-        onSelect: () =>
-          copyText(
-            `[${escapeMarkdownLinkTitle(pin.title)}](${live?.url || pin.url})`,
-            t('common.toast.markdownCopied'),
-          ),
-      },
-      ...(otherSpaces.length > 0
-        ? [
-            {
-              kind: 'submenu' as const,
-              id: 'move-space',
-              label: t('sidebar.menu.moveToOtherSpace'),
-              icon: <ArrowRightLeft size={13.5} />,
-              items: otherSpaces.map((sp) => ({
-                kind: 'action' as const,
-                id: `move-pin-${sp.id}`,
-                label: sp.name,
-                icon: <SpaceGlyph icon={sp.icon} size={13} />,
-                onSelect: () => {
-                  void runCmd({ type: 'moveNode', windowId, id: pin.id, parentId: sp.id });
-                  showToast(t('common.toast.movedTo', { name: sp.name }));
-                },
-              })),
-            },
-          ]
-        : []),
+      ...copyActions(live?.url || pin.url, pin.title, Copy),
+      ...moveSpaceItems(
+        state.spaces,
+        activeSpace.id,
+        'pin',
+        t('sidebar.menu.moveToOtherSpace'),
+        (spaceId) => handleDropOnSpace({ kind: 'pin', id: pin.id }, spaceId),
+      ),
       { kind: 'separator' },
       {
         kind: 'action',
@@ -445,7 +444,6 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
 
   const openFolderMenu = (e: React.MouseEvent, folder: PinnedFolder) => {
     const isOpen = state.openFolders.has(folder.id);
-    const otherSpaces = state.spaces.filter((s) => s.id !== activeSpace.id);
     const pt = menuPoint(e);
 
     const items: ContextMenuItem[] = [
@@ -454,15 +452,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
         id: 'toggle',
         label: isOpen ? t('sidebar.menu.folderCollapse') : t('sidebar.menu.folderExpand'),
         icon: <FolderOpen size={13.5} />,
-        onSelect: () => {
-          setState((prev) => {
-            const next = new Set(prev.openFolders);
-            if (next.has(folder.id)) next.delete(folder.id);
-            else next.add(folder.id);
-            return { ...prev, openFolders: next };
-          });
-          void toggleFolderOpen(folder.id);
-        },
+        onSelect: () => toggleFolder(folder.id),
       },
       {
         kind: 'action',
@@ -507,12 +497,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
         id: 'new-sub',
         label: t('sidebar.menu.newSubfolder'),
         icon: <FolderPlus size={13.5} />,
-        onSelect: () =>
-          void runCmd({ type: 'createFolder', parentId: folder.id, title: 'New Folder' }).then(
-            (id) => {
-              if (typeof id === 'string') setRenamingId(id);
-            },
-          ),
+        onSelect: () => createFolder(folder.id),
       },
       {
         kind: 'action',
@@ -521,26 +506,13 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
         icon: <Pencil size={13.5} />,
         onSelect: () => setRenamingId(folder.id),
       },
-      ...(otherSpaces.length > 0
-        ? [
-            {
-              kind: 'submenu' as const,
-              id: 'move-folder-space',
-              label: t('sidebar.menu.moveToOtherSpace'),
-              icon: <ArrowRightLeft size={13.5} />,
-              items: otherSpaces.map((sp) => ({
-                kind: 'action' as const,
-                id: `move-folder-${sp.id}`,
-                label: sp.name,
-                icon: <SpaceGlyph icon={sp.icon} size={13} />,
-                onSelect: () => {
-                  void runCmd({ type: 'moveNode', windowId, id: folder.id, parentId: sp.id });
-                  showToast(t('common.toast.movedTo', { name: sp.name }));
-                },
-              })),
-            },
-          ]
-        : []),
+      ...moveSpaceItems(
+        state.spaces,
+        activeSpace.id,
+        'folder',
+        t('sidebar.menu.moveToOtherSpace'),
+        (spaceId) => handleDropOnSpace({ kind: 'folder', id: folder.id }, spaceId),
+      ),
       { kind: 'separator' },
       {
         kind: 'action',
@@ -556,7 +528,6 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
   };
 
   const openTabMenu = (e: React.MouseEvent, tab: LiveTab) => {
-    const otherSpaces = state.spaces.filter((s) => s.id !== activeSpace.id);
     const hasOtherTempTabs = activeSpace.tabIds.filter((id) => id !== tab.id).length > 0;
     const pt = menuPoint(e);
 
@@ -587,20 +558,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
         },
       },
       { kind: 'separator' },
-      {
-        kind: 'action',
-        id: 'reload',
-        label: t('sidebar.menu.reload'),
-        icon: <RefreshCw size={13.5} />,
-        onSelect: () => void runCmd({ type: 'reloadTab', tabId: tab.id }),
-      },
-      {
-        kind: 'action',
-        id: 'mute',
-        label: tab.muted ? t('sidebar.tab.unmute') : t('sidebar.menu.muteTab'),
-        icon: tab.muted ? <Volume2 size={13.5} /> : <VolumeX size={13.5} />,
-        onSelect: () => void runCmd({ type: 'toggleMuteTab', tabId: tab.id }),
-      },
+      ...liveActions(tab.id, tab.muted),
       {
         kind: 'action',
         id: 'duplicate',
@@ -608,44 +566,14 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
         icon: <Copy size={13.5} />,
         onSelect: () => void runCmd({ type: 'duplicateTab', windowId, tabId: tab.id }),
       },
-      {
-        kind: 'action',
-        id: 'copy',
-        label: t('sidebar.menu.copyUrl'),
-        icon: <Link2 size={13.5} />,
-        onSelect: () => copyText(tab.url, t('common.toast.urlCopied')),
-      },
-      {
-        kind: 'action',
-        id: 'copy-md',
-        label: t('sidebar.menu.copyMarkdown'),
-        icon: <FileCode2 size={13.5} />,
-        onSelect: () =>
-          copyText(
-            `[${escapeMarkdownLinkTitle(tab.title)}](${tab.url})`,
-            t('common.toast.markdownCopied'),
-          ),
-      },
-      ...(otherSpaces.length > 0
-        ? [
-            {
-              kind: 'submenu' as const,
-              id: 'move-tab-space',
-              label: t('sidebar.menu.moveToOtherSpace'),
-              icon: <ArrowRightLeft size={13.5} />,
-              items: otherSpaces.map((sp) => ({
-                kind: 'action' as const,
-                id: `move-${sp.id}`,
-                label: sp.name,
-                icon: <SpaceGlyph icon={sp.icon} size={13} />,
-                onSelect: () => {
-                  void runCmd({ type: 'moveTab', windowId, tabId: tab.id, spaceId: sp.id });
-                  showToast(t('common.toast.movedTo', { name: sp.name }));
-                },
-              })),
-            },
-          ]
-        : []),
+      ...copyActions(tab.url, tab.title, Link2),
+      ...moveSpaceItems(
+        state.spaces,
+        activeSpace.id,
+        'tab',
+        t('sidebar.menu.moveToOtherSpace'),
+        (spaceId) => handleDropOnSpace({ kind: 'tab', tabId: tab.id }, spaceId),
+      ),
       { kind: 'separator' },
       ...(hasOtherTempTabs
         ? [
@@ -706,18 +634,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
           id: 'icon',
           label: t('sidebar.menu.changeSpaceIcon'),
           icon: <Smile size={13.5} />,
-          onSelect: () =>
-            setDialog({
-              kind: 'space',
-              target: {
-                mode: 'edit',
-                spaceId: space.id,
-                initialName: space.name,
-                initialHue: space.hue,
-                initialIcon: space.icon,
-                initialFocus: 'icon',
-              },
-            }),
+          onSelect: () => editIcon(space),
         },
         {
           kind: 'action',
@@ -747,12 +664,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
           id: 'new-folder',
           label: t('sidebar.menu.newFolderInSpace'),
           icon: <FolderPlus size={13.5} />,
-          onSelect: () =>
-            void runCmd({ type: 'createFolder', parentId: space.id, title: 'New Folder' }).then(
-              (id) => {
-                if (typeof id === 'string') setRenamingId(id);
-              },
-            ),
+          onSelect: () => createFolder(space.id),
         },
         {
           kind: 'action',
@@ -813,14 +725,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
           id: 'new-folder',
           label: t('sidebar.pinned.newFolder'),
           icon: <FolderPlus size={13.5} />,
-          onSelect: () =>
-            void runCmd({
-              type: 'createFolder',
-              parentId: activeSpace.id,
-              title: 'New Folder',
-            }).then((id) => {
-              if (typeof id === 'string') setRenamingId(id);
-            }),
+          onSelect: () => createFolder(activeSpace.id),
         },
         { kind: 'separator' },
         {
@@ -852,6 +757,9 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
   };
 
   return {
+    toggleFolder,
+    createFolder,
+    editIcon,
     handleModalDismiss,
     handleDropOnFavorites,
     handleDropOnPinnedParent,

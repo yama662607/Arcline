@@ -14,7 +14,7 @@ import {
   useSystemDark,
 } from '../shared/appearance';
 import { useSidebarData } from '../shared/use-sidebar-data';
-import { saveSettings, sendCommand, toggleFolderOpen } from '../shared/api';
+import { saveSettings, sendCommand } from '../shared/api';
 import { ArchiveFan } from './components/ArchiveFan';
 import { ContextMenu, type ContextMenuState } from './components/ContextMenu';
 import { Favicon } from '../shared/Favicon';
@@ -902,19 +902,7 @@ export function App() {
                   showToast(t('sidebar.toast.spaceRenamed', { name: nextName.trim() }));
                 }
               }}
-              onOpenIconPicker={() =>
-                setDialog({
-                  kind: 'space',
-                  target: {
-                    mode: 'edit',
-                    spaceId: activeSpace.id,
-                    initialName: activeSpace.name,
-                    initialHue: activeSpace.hue,
-                    initialIcon: activeSpace.icon,
-                    initialFocus: 'icon',
-                  },
-                })
-              }
+              onOpenIconPicker={() => menus.editIcon(activeSpace)}
               onSpaceHeaderContextMenu={(e) => openSpaceMenu(e, activeSpace)}
               onFinishRename={(id, nextTitle) => {
                 setRenamingId(null);
@@ -922,16 +910,7 @@ export function App() {
                   void runCmd({ type: 'renameBookmark', id, title: nextTitle.trim() });
                 }
               }}
-              onToggleFolder={(folderId) => {
-                // Optimistic folder toggle for 0ms latency
-                setState((prev) => {
-                  const next = new Set(prev.openFolders);
-                  if (next.has(folderId)) next.delete(folderId);
-                  else next.add(folderId);
-                  return { ...prev, openFolders: next };
-                });
-                void toggleFolderOpen(folderId);
-              }}
+              onToggleFolder={menus.toggleFolder}
               onOpenPin={(pinId) => {
                 const findPinUrl = (nodes: PinnedNode[]): string | undefined => {
                   for (const n of nodes) {
@@ -959,11 +938,7 @@ export function App() {
                 showToast(t('sidebar.toast.pinReset'));
               }}
               onToggleMute={(tabId) => void runCmd({ type: 'toggleMuteTab', tabId })}
-              onCreateFolder={(parentId) =>
-                void runCmd({ type: 'createFolder', parentId, title: 'New Folder' }).then((id) => {
-                  if (typeof id === 'string') setRenamingId(id);
-                })
-              }
+              onCreateFolder={menus.createFolder}
               onOpenTheme={() => setDialog({ kind: 'theme', space: activeSpace })}
               onPinActiveTab={(parentId) => {
                 if (state.activeTabId !== undefined) {
