@@ -93,19 +93,19 @@ Arcline/
         ├── core/                             # 純粋ロジック。Vitest は core/tests/
         │   ├── types.ts / settings.ts        # 共有型と Command、設定の既定値と clamp
         │   ├── derive.ts / snapshot.ts       # Snapshot -> SidebarState 派生
-        │   ├── colors.ts / space-theme.ts / space-icons.ts / wallpapers.ts
+        │   ├── colors.ts / space-theme.ts / space-icons.ts / space-update.ts
         │   ├── edge-hover.ts / overlay-continuity.ts / space-swipe.ts   # ホバーとスワイプのステートマシン
         │   ├── command-bar.ts / new-tab-routing.ts                     # 候補の収集と順位付け、⌘T の行き先
         │   ├── tab-switcher.ts / tab-previews.ts
         │   ├── shortcut-keys.ts / platform.ts / ime.ts
-        │   ├── archive.ts / arc-import.ts / update-notice.ts / debug-log.ts / frame-auth.ts
+        │   ├── archive.ts / arc-import.ts / update-notice.ts
         │   └── i18n.ts / messages/           # 英語と日本語の辞書
         ├── background/                       # 単一書き込み層（Service Worker）
         │   ├── index.ts                      # MV3 イベント登録
-        │   ├── engine.ts / queue.ts          # 全 Command の実行と直列化
+        │   ├── engine.ts / queue.ts / *-commands.ts  # Command の直列化と領域ごとの処理
         │   ├── reconcile.ts / groups.ts / context.ts
         │   ├── runtime-router.ts / runtime-routes.ts / frame-tokens.ts  # 拡張内メッセージの検査と処理
-        │   ├── native-bridge.ts              # CLI / Raycast からの Native Messaging
+        │   ├── native-bridge.ts / bridge-*.ts  # CLI / Raycast からの Native Messaging
         │   ├── command-bar-tabs.ts / shortcut-sync.ts
         │   └── tab-switcher-host.ts / tab-previews.ts
         ├── content/overlay.ts                # 全ページに入る Vanilla JS。サイドバー・Command Bar・Tab Switcher の枠
@@ -114,7 +114,7 @@ Arcline/
         ├── command-bar/                      # モーダル Command Bar の入口
         ├── tab-switcher/                     # Tab Switcher の表示（Vanilla JS）
         ├── onboarding/ / guide/              # Start Guide とガイドページ
-        └── shared/                           # 複数ページと Service Worker で使うもの（storage.ts、root.ts、api.ts、i18n.tsx など）
+        └── shared/                           # 複数ページと Service Worker で使うもの（storage.ts、root.ts、api.ts、i18n.tsx、debug-log.ts、frame-auth.ts、wallpapers.ts など）
 ```
 
 ---
@@ -122,7 +122,7 @@ Arcline/
 ## 4. ハマりポイント＆設計上の重要知見（必読）
 
 1. **MV3 `content_scripts` は ES `import` 不可**: `overlay.js` は必ず `extension/vite.overlay.config.ts` で独立 IIFE としてビルドする。`vite.config.ts` のマルチエントリに混ぜると Rollup が共有チャンク `import` を吐いて即 `SyntaxError` になる。
-2. **OOPIF（クロスオリジン拡張 iframe）ホバー境界**: `http(s)` ページ上の `.arcline-panel` から拡張オリジン `iframe` へマウスが入る際、Chromium は親側 `panel` で `pointerleave` を発火することがある。`App.tsx` からの `arcline:overlay-enter` / `leave` postMessage と左ガター許容の両方で防いでいる。
+2. **OOPIF（クロスオリジン拡張 iframe）ホバー境界**: `http(s)` ページ上の `.arcline-panel` から拡張オリジン `iframe` へマウスが入る際、Chromium は親側 `panel` で `pointerleave` を発火することがある。`use-sidebar-host.ts` からの `arcline:overlay-enter` / `leave` postMessage と左ガター許容の両方で防いでいる。
 3. **`.arcline-grain-layer` と `position: fixed` アンカー**: `.arcline-shell > *` に一括で `position: relative` を付けると、Native Popover コンテキストメニューの `.menu-anchor`（`position: fixed`）が上書きされて画面外へ飛び出す。粒子オーバーレイは `z-index: 20; pointer-events: none; mix-blend-mode: overlay` 単体で乗せること。
 4. **Brave `Preferences` の書き戻し**: Brave 起動中に `Default/Preferences` を書き換えても終了時に上書きされる。GUI（`brave://settings/appearance`）で変更するのが最も確実。
 5. **Arc `StorableSidebar.json` の実データ仕様**:

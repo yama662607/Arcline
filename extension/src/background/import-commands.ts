@@ -1,5 +1,5 @@
 import { resolveSpaceMeta, spaceMetaIdKey } from '../core/colors';
-import { debugFallback } from '../core/debug-log';
+import { debugFallback } from '../shared/debug-log';
 import { isSafeNavigableUrl } from '../core/snapshot';
 import type { CommandOf, ImportedNode } from '../core/types';
 import { loadContext } from './context';

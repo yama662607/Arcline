@@ -7,7 +7,7 @@ import {
   removeWallpaper,
   saveWallpaper,
   spaceWallpaperKey,
-} from '../core/wallpapers';
+} from './wallpapers';
 import { useT } from './i18n';
 
 interface WallpaperSettingsCardProps {

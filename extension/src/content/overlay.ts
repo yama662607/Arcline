@@ -1,9 +1,9 @@
 import { FRAME_MESSAGE } from '../core/frame-messages';
 import { CUSTOM_ACTION_COMMANDS, type TriggerCommand } from '../core/browser-commands';
-import { debugWarn, initDebugLogging } from '../core/debug-log';
+import { debugWarn, initDebugLogging } from '../shared/debug-log';
 import { EdgeHoverMachine } from '../core/edge-hover';
 import { IS_MAC } from '../core/platform';
-import { completeSettings, DEFAULT_SETTINGS } from '../core/settings';
+import { completeSettings, DEFAULT_SETTINGS, SETTINGS_KEY } from '../core/settings';
 import { matchCustomShortcut, matchFavoriteShortcut } from '../core/shortcut-keys';
 import {
   noHotkeyModifierHeld,
@@ -37,7 +37,6 @@ import type { Settings } from '../core/types';
   const HOST_ID = 'arcline-overlay-host';
   if (document.getElementById(HOST_ID)) return;
 
-  const SETTINGS_KEY = 'arcline:settings';
   const EXT_ORIGIN = chrome.runtime?.id ? `chrome-extension://${chrome.runtime.id}` : '';
   const PANEL_URL = chrome.runtime?.getURL?.('sidepanel.html?mode=overlay') ?? '';
   const COMMAND_BAR_MODAL_URL = chrome.runtime?.getURL?.('command-bar.html?mode=modal') ?? '';

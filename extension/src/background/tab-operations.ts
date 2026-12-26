@@ -1,4 +1,4 @@
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import { isSafeNavigableUrl } from '../core/snapshot';
 import type { TabInfo } from '../core/types';
 import { activeSpaceOf, reloadTabs, spaceTabs, temporaryTabs, type WindowContext } from './context';

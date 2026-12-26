@@ -1,6 +1,6 @@
 import { loadRoot } from './root';
 import { SNAPSHOT_STORAGE_KEYS, STORAGE_KEYS, storage } from './storage';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from './debug-log';
 import { deriveState } from '../core/derive';
 import type {
   ArchivedTab,

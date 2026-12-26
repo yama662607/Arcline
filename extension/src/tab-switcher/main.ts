@@ -2,7 +2,7 @@ import { FRAME_MESSAGE } from '../core/frame-messages';
 import './style.css';
 import { resolveLanguage } from '../core/i18n';
 import { IS_MAC } from '../core/platform';
-import { completeSettings } from '../core/settings';
+import { completeSettings, SETTINGS_KEY } from '../core/settings';
 import type { Settings } from '../core/types';
 import {
   PREVIEW_KEY_PREFIX,
@@ -73,9 +73,9 @@ let keys = defaultSwitcherKeys(IS_MAC);
 hintEl.textContent = hintText(keys);
 // The user's own keys, when they set any (Settings → Shortcuts).
 void chrome.storage.local
-  .get('arcline:settings')
+  .get(SETTINGS_KEY)
   .then((res) => {
-    const settings = completeSettings(res['arcline:settings'] as Partial<Settings> | undefined);
+    const settings = completeSettings(res[SETTINGS_KEY] as Partial<Settings> | undefined);
     keys = resolveSwitcherKeys(settings.switcherKeys, IS_MAC);
     ja = resolveLanguage(settings.language) === 'ja';
     hintEl.textContent = hintText(keys);

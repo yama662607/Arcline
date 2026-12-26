@@ -1,5 +1,5 @@
 import { SPACE_META_ID_PREFIX } from '../core/colors';
-import { completeSettings } from '../core/settings';
+import { completeSettings, SETTINGS_KEY } from '../core/settings';
 import type { ArchivedTab, Settings, SpaceMeta, TabBinding } from '../core/types';
 
 export const SPACE_META_SYNC_PREFIX = 'arcline:sm:';
@@ -18,7 +18,7 @@ export const STORAGE_KEYS = {
   spaceMeta: 'arcline:spaceMeta',
   openFolders: 'arcline:openFolders',
   lastPages: 'arcline:lastPages',
-  settings: 'arcline:settings',
+  settings: SETTINGS_KEY,
   archivedTabs: 'arcline:archivedTabs',
   bindings: 'arcline:bindings',
   groupSpaces: 'arcline:groupSpaces',

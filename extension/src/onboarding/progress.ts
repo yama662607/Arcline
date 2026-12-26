@@ -1,5 +1,5 @@
 import type { TriggerCommand } from '../core/browser-commands';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 
 export const ONBOARDING_COMPLETED_KEY = 'arcline:onboardingCompleted';
 /** Where the guide was left, so a reload or a reopened guide carries on there. */

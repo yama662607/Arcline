@@ -1,5 +1,5 @@
 import type { SpaceOrPinCommand, TriggerCommand } from '../core/browser-commands';
-import { debugFallback, debugWarn } from '../core/debug-log';
+import { debugFallback, debugWarn } from '../shared/debug-log';
 import { isOverlayCapableUrl, type OverlayContinuityTracker } from '../core/overlay-continuity';
 import { resolveSpaceMeta } from '../core/colors';
 import {
@@ -17,7 +17,7 @@ import {
   swResolveWallpaper,
   swSaveWallpaper,
   type WallpaperRpcMessage,
-} from '../core/wallpapers';
+} from '../shared/wallpapers';
 import { activeSpaceOf, hueOf, loadContext, spaceOfTab } from './context';
 import type { Engine } from './engine';
 import type { FrameKind } from './frame-tokens';

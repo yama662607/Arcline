@@ -1,4 +1,4 @@
-import { debugFallback } from '../core/debug-log';
+import { debugFallback } from '../shared/debug-log';
 import { findFavoriteUrlMatch } from '../core/shortcut-keys';
 import { findBookmark, isSafeNavigableUrl } from '../core/snapshot';
 import type { BookmarkNode } from '../core/types';

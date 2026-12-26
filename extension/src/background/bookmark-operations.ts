@@ -1,4 +1,4 @@
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import { findBookmark, isSafeNavigableUrl, pinsIn, tabUrl } from '../core/snapshot';
 import { boundTab, boundTabIds, loadContext } from './context';
 import { retry } from './queue';

@@ -1,7 +1,7 @@
 import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { STORAGE_KEYS, storage } from '../../shared/storage';
-import { debugWarn } from '../../core/debug-log';
+import { debugWarn } from '../../shared/debug-log';
 import { spaceFolders } from '../../core/snapshot';
 import { useT } from '../../shared/i18n';
 import { ONBOARDING_SPACES_KEY } from '../progress';

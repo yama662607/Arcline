@@ -1,4 +1,4 @@
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import {
   centerOver,
   initialSwitcherState,

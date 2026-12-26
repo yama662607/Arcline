@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { STORAGE_KEYS, storage } from './storage';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from './debug-log';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { ThemeMode } from '../core/types';
 import { resolveColorScheme, useRootSpaceHue, useSystemDark } from './appearance';

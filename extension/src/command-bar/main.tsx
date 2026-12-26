@@ -5,7 +5,7 @@
  */
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import { verifyFramedAccess } from '../core/frame-auth';
+import { verifyFramedAccess } from '../shared/frame-auth';
 import { ModalCommandBar } from '../empty-space/ModalCommandBar';
 import { I18nProvider } from '../shared/i18n';
 import '../sidepanel/styles.css';

@@ -1,7 +1,7 @@
 import { Folder, Search } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { debugFallback } from '../../core/debug-log';
+import { debugFallback } from '../../shared/debug-log';
 import type { MessageKey } from '../../core/i18n';
 import type { LiveTab, PinnedFolder, PinnedNode } from '../../core/types';
 import { useT } from '../../shared/i18n';

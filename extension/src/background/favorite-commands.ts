@@ -6,7 +6,7 @@ import {
   unloadBoundTab,
 } from './bookmark-operations';
 import { focusTab, openTabInSpace } from './tab-operations';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import { findFavoriteUrlMatch } from '../core/shortcut-keys';
 import { favoritesFolder, findBookmark, isSafeNavigableUrl, tabUrl } from '../core/snapshot';
 import type { CommandOf } from '../core/types';

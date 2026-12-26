@@ -1,6 +1,6 @@
 import { createSwitcherWindows } from './switcher-windows';
 import type { BrowserCommand, SpaceOrPinCommand } from '../core/browser-commands';
-import { debugFallback, debugWarn, initDebugLogging } from '../core/debug-log';
+import { debugFallback, debugWarn, initDebugLogging } from '../shared/debug-log';
 import { isOverlayCapableUrl, OverlayContinuityTracker } from '../core/overlay-continuity';
 import { completeSettings } from '../core/settings';
 import {

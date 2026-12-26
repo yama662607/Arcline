@@ -1,6 +1,6 @@
 import { Check, Plus, Settings2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { debugWarn } from '../../core/debug-log';
+import { debugWarn } from '../../shared/debug-log';
 import { useT } from '../../shared/i18n';
 import {
   BRAVE_EXT_SHORTCUTS_URL,

@@ -1,4 +1,4 @@
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import type { Settings } from '../core/types';
 import { ensureRoot } from '../shared/root';
 

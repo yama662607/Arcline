@@ -1,6 +1,6 @@
 import { Check, Link2, Search, X } from 'lucide-react';
 import { useState } from 'react';
-import { debugWarn } from '../../core/debug-log';
+import { debugWarn } from '../../shared/debug-log';
 import { isImeComposing } from '../../core/ime';
 import type { LiveTab } from '../../core/types';
 import { webHost } from '../../core/url-host';

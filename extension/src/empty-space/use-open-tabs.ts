@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { CommandBarTab } from '../core/command-bar';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 
 export function toCommandBarTab(tab: chrome.tabs.Tab): CommandBarTab | undefined {
   if (tab.id === undefined || tab.windowId === undefined) return undefined;

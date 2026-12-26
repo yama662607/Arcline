@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useEffect, useRef } from 'react';
-import { debugWarn } from '../../core/debug-log';
+import { debugWarn } from '../../shared/debug-log';
 
 const SIDEBAR_SCROLL_STORAGE_KEY = 'arcline:sidebarScroll';
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { debugFallback, debugWarn } from '../core/debug-log';
+import { debugFallback, debugWarn } from './debug-log';
 import { EMPTY_STATE, patchLiveTab } from '../core/derive';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { ArchivedTab, Settings, SidebarState } from '../core/types';

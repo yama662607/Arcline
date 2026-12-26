@@ -13,7 +13,7 @@ import {
 import { useEffect, useState } from 'react';
 import { type BrowserCommand, CUSTOM_ACTION_COMMANDS } from '../../core/browser-commands';
 import { SITE_SEARCHES } from '../../core/command-bar';
-import { debugWarn } from '../../core/debug-log';
+import { debugWarn } from '../../shared/debug-log';
 import type { MessageKey } from '../../core/i18n';
 import { IS_MAC } from '../../core/platform';
 import { sanitizeCustomSiteSearch } from '../../core/settings';

@@ -25,7 +25,7 @@ import {
   SEARCH_ENGINE_URLS,
   type SiteSearchId,
 } from '../core/command-bar';
-import { debugFallback } from '../core/debug-log';
+import { debugFallback } from '../shared/debug-log';
 import { IS_MAC } from '../core/platform';
 import { formatShortcutCombo } from '../core/shortcut-keys';
 import type { ArchivedTab, CustomSiteSearch, Settings, SidebarState, Space } from '../core/types';

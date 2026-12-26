@@ -14,6 +14,8 @@ import type {
   ThemeMode,
 } from './types';
 
+export const SETTINGS_KEY = 'arcline:settings';
+
 export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
   theme: 'system',
   showTopBar: false,

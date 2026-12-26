@@ -1,4 +1,4 @@
-import { debugFallback, debugWarn } from '../core/debug-log';
+import { debugFallback, debugWarn } from '../shared/debug-log';
 import { routeNewTabCommandBar } from '../core/new-tab-routing';
 import { isOverlayCapableUrl } from '../core/overlay-continuity';
 import type { CommandBarOpenMode, Settings } from '../core/types';

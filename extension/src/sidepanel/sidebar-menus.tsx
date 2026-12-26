@@ -26,7 +26,7 @@ import {
   X,
 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import type { Translator } from '../core/i18n';
 import type {
   Favorite,

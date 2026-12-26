@@ -1,4 +1,4 @@
-import { debugFallback, debugWarn } from '../core/debug-log';
+import { debugFallback, debugWarn } from '../shared/debug-log';
 import { spaceFolders } from '../core/snapshot';
 import type { BookmarkNode } from '../core/types';
 import { loadRoot } from '../shared/root';

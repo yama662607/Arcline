@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { BrowserCommand } from '../../core/browser-commands';
-import { debugWarn } from '../../core/debug-log';
+import { debugWarn } from '../../shared/debug-log';
 import { IS_MAC } from '../../core/platform';
 import { lostSpaceKeys, UPDATE_NOTICE_KEY } from '../../core/update-notice';
 import { useT } from '../../shared/i18n';

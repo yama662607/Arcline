@@ -1,4 +1,4 @@
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 
 const FRAME_TOKEN_TTL_MS = 10 * 60 * 1000;
 const FRAME_TOKENS_SESSION_KEY = 'arcline:frameTokens';

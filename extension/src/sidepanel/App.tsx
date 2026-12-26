@@ -2,7 +2,7 @@ import { FRAME_MESSAGE } from '../core/frame-messages';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSidebarHost } from './hooks/use-sidebar-host';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import { useQuickSearch, type QuickSearchHit } from './hooks/use-quick-search';
 import { matchFavoriteShortcut } from '../core/shortcut-keys';
 import { buildSpaceBackgroundCss, primaryHueFromTheme } from '../core/space-theme';

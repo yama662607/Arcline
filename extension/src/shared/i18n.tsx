@@ -8,7 +8,7 @@ import {
   useState,
 } from 'react';
 import { STORAGE_KEYS, storage } from './storage';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from './debug-log';
 import { createTranslator, resolveLanguage, type Translator } from '../core/i18n';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { Language, LanguagePreference } from '../core/types';

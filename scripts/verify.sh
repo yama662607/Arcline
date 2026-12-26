@@ -27,7 +27,11 @@ deps() {
 }
 
 lint() { step pnpm exec biome lint . --error-on-warnings; }
-types() { step pnpm --dir extension typecheck; }
+types() {
+  step pnpm --dir extension typecheck
+  # Keep extension APIs out of core, even when the main tsconfig provides Chrome globals.
+  step pnpm --dir extension exec tsc -p tsconfig.core.json --noEmit
+}
 unit() { step pnpm --dir extension run test "$@"; }
 cli() { step node --test packages/arcline-cli/test/*.test.mjs; }
 raycast() (

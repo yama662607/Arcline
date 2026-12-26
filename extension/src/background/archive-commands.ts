@@ -1,6 +1,6 @@
 import { openTabInSpace } from './tab-operations';
 import { mergeArchive, selectTabsToArchive } from '../core/archive';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import type { ArchivedTab, CommandOf } from '../core/types';
 import { findSpace, loadContext, spaceOfTab } from './context';
 import { retry } from './queue';

@@ -2,7 +2,7 @@ import { FRAME_MESSAGE } from '../core/frame-messages';
 import { ImagePlus, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { buildSpaceBackgroundCss } from '../core/space-theme';
-import { resolveEffectiveWallpaper, WALLPAPER_VERSION_KEY } from '../core/wallpapers';
+import { resolveEffectiveWallpaper, WALLPAPER_VERSION_KEY } from '../shared/wallpapers';
 import { WallpaperSettingsCard } from '../shared/WallpaperSettingsCard';
 import { useT } from '../shared/i18n';
 import { CommandBar } from './CommandBar';

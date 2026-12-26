@@ -1,7 +1,7 @@
 import { FRAME_MESSAGE } from '../core/frame-messages';
 import { useCallback, useEffect, useMemo } from 'react';
 import type { CommandBarItem, CommandBarTab } from '../core/command-bar';
-import { debugFallback, debugWarn } from '../core/debug-log';
+import { debugFallback, debugWarn } from '../shared/debug-log';
 import { isSafeNavigableUrl } from '../core/snapshot';
 import type { ArchivedTab, Settings, SidebarState, Space } from '../core/types';
 import {

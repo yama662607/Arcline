@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { debugFallback, debugWarn, setDebugLogging } from '../debug-log';
+import { debugFallback, debugWarn, setDebugLogging } from './debug-log';
 
 describe('debugWarn', () => {
   afterEach(() => {

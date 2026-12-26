@@ -6,7 +6,7 @@ import {
   openTabInSpace,
 } from './tab-operations';
 import { groupColorForHue, nextHue, spaceMetaIdKey } from '../core/colors';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import { isSpaceFolder, tabUrl, uniqueName } from '../core/snapshot';
 import type { CommandOf } from '../core/types';
 import {

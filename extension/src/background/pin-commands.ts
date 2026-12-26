@@ -6,7 +6,7 @@ import {
   unloadBoundTab,
 } from './bookmark-operations';
 import { focusTab, leaveFavorites, placeTab } from './tab-operations';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import {
   findBookmark,
   isSafeNavigableUrl,

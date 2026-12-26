@@ -7,7 +7,7 @@ import {
   openTabInSpace,
   placeTab,
 } from './tab-operations';
-import { debugWarn } from '../core/debug-log';
+import { debugWarn } from '../shared/debug-log';
 import { isOverlayCapableUrl } from '../core/overlay-continuity';
 import { tabUrl } from '../core/snapshot';
 import type { CommandOf } from '../core/types';
