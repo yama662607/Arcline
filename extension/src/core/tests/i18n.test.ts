@@ -1,3 +1,8 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import manifest from '../../../public/manifest.json';
+import { LANGUAGE_OPTIONS, LANGUAGES } from '../languages';
+import { completeSettings } from '../settings';
 import { describe, expect, it } from 'vitest';
 import { createTranslator, DICTIONARY, type MessageKey, resolveLanguage } from '../i18n';
 
@@ -17,34 +22,49 @@ describe('resolveLanguage', () => {
 });
 
 describe('dictionary', () => {
-  it('has identical key sets and no empty values in en and ja', () => {
-    const enKeys = Object.keys(DICTIONARY.en).sort();
-    const jaKeys = Object.keys(DICTIONARY.ja).sort();
-    expect(jaKeys).toEqual(enKeys);
-    for (const key of enKeys) {
-      const k = key as MessageKey;
-      if (key.endsWith('.placeholder')) continue;
-      expect(DICTIONARY.en[k], `en ${key}`).not.toBe('');
-      expect(DICTIONARY.ja[k], `ja ${key}`).not.toBe('');
-    }
-  });
-
-  it('keeps {placeholders} consistent between languages', () => {
-    const tokens = (s: string) => (s.match(/\{\w+\}/g) ?? []).sort().join(',');
-    for (const key of Object.keys(DICTIONARY.en) as MessageKey[]) {
-      expect(tokens(DICTIONARY.ja[key]), key).toBe(tokens(DICTIONARY.en[key]));
-    }
-  });
+  it.each(LANGUAGES)(
+    'matches the English key set, nonempty values and placeholders for %s',
+    (lang) => {
+      const keys = Object.keys(DICTIONARY.en).sort() as MessageKey[];
+      expect(Object.keys(DICTIONARY[lang]).sort()).toEqual(keys);
+      const tokens = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+      for (const key of keys) {
+        const message = DICTIONARY[lang][key];
+        if (!key.endsWith('.placeholder')) expect(message, key).not.toBe('');
+        expect(tokens(message), key).toEqual(tokens(DICTIONARY.en[key]));
+      }
+    },
+  );
 });
 
 describe('createTranslator', () => {
   it('interpolates params and leaves unknown placeholders alone', () => {
     const t = createTranslator('en');
-    const key = Object.keys(DICTIONARY.en).find((k) =>
-      DICTIONARY.en[k as MessageKey].includes('{'),
-    );
-    if (!key) return;
-    const out = t(key as MessageKey, { count: 3, name: 'X' });
-    expect(out).not.toContain('{count}');
+    expect(t('settings.nav.archive', { count: 3 })).toBe('Archive (3)');
+    expect(t('settings.nav.archive', { name: 'X' })).toBe('Archive ({count})');
   });
+});
+
+it('exposes exactly the available dictionaries, browser locales and saved preferences', () => {
+  const dir = join(import.meta.dirname, '../../../public/_locales');
+  const locales = readdirSync(dir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name);
+  expect([...LANGUAGES].sort()).toEqual(Object.keys(DICTIONARY).sort());
+  expect(locales.sort()).toEqual([...LANGUAGES].sort());
+  expect(manifest.default_locale).toBe('en');
+  for (const { value } of LANGUAGE_OPTIONS) {
+    expect(completeSettings({ language: value }).language).toBe(value);
+  }
+  const required = [...JSON.stringify(manifest).matchAll(/__MSG_(\w+?)__/g)].map(
+    ([, key]) => key ?? '',
+  );
+  expect(required).toContain('extName');
+  for (const language of LANGUAGES) {
+    expect(resolveLanguage('auto', `${language.toUpperCase()}-XX`)).toBe(language);
+    const messages = JSON.parse(readFileSync(join(dir, language, 'messages.json'), 'utf8'));
+    for (const key of required) {
+      expect(messages[key]?.message, `${language} ${key}`).toMatch(/\S/);
+    }
+  }
 });

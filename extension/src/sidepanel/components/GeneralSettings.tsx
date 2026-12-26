@@ -9,7 +9,7 @@ import type {
 } from '../../core/types';
 import { SettingToggle } from './SettingToggle';
 import { Monitor, Moon, Sun } from 'lucide-react';
-import { LANGUAGE_OPTIONS } from '../../core/i18n';
+import { LANGUAGE_OPTIONS } from '../../core/languages';
 import { SHORTCUTS_URL } from '../../shared/host-browser';
 import { useT } from '../../shared/i18n';
 import { WallpaperSettingsCard } from '../../shared/WallpaperSettingsCard';

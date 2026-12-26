@@ -1,3 +1,4 @@
+import { LANGUAGE_OPTIONS } from './languages';
 import { IS_MAC } from './platform';
 import { normalizeShortcutCombo } from './shortcut-keys';
 import { hasControlChar, isSafeNavigableUrl } from './snapshot';
@@ -40,7 +41,7 @@ export const DEFAULT_SETTINGS: Readonly<Settings> = Object.freeze({
 });
 
 const VALID_THEMES = new Set<ThemeMode>(['system', 'light', 'dark']);
-const VALID_LANGUAGES = new Set<LanguagePreference>(['auto', 'en', 'ja']);
+const VALID_LANGUAGES = new Set<LanguagePreference>(LANGUAGE_OPTIONS.map(({ value }) => value));
 const VALID_SEARCH_ENGINES = new Set<SearchEngine>(['google', 'duckduckgo', 'brave']);
 const VALID_COMMAND_BAR_MODES = new Set<CommandBarOpenMode>(['popup', 'newtab']);
 const VALID_CUSTOM_ACTIONS: readonly CustomCommandAction[] = [

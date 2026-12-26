@@ -5,7 +5,7 @@ import { onboardingEn, onboardingJa } from './messages/onboarding';
 import { settingsEn, settingsJa } from './messages/settings';
 import { sidebarEn, sidebarJa } from './messages/sidebar';
 import { spacesEn, spacesJa } from './messages/spaces';
-import type { Language, LanguagePreference } from './types';
+import { LANGUAGES, type Language, type LanguagePreference } from './languages';
 
 /**
  * Strongly-typed bilingual dictionary. English is the source of truth for the key set;
@@ -49,8 +49,9 @@ export function resolveLanguage(
     ? undefined
     : navigator.language,
 ): Language {
-  if (pref === 'en' || pref === 'ja') return pref;
-  return navigatorLanguage?.toLowerCase().startsWith('ja') ? 'ja' : 'en';
+  if (pref && pref !== 'auto' && LANGUAGES.includes(pref)) return pref;
+  const browser = navigatorLanguage?.toLowerCase();
+  return LANGUAGES.find((lang) => browser?.startsWith(lang)) ?? 'en';
 }
 
 /** Replaces `{name}` placeholders. Unknown placeholders are left untouched. */
@@ -65,9 +66,3 @@ export function createTranslator(lang: Language): Translator {
   const table = DICTIONARY[lang];
   return (key, params) => interpolate(table[key] ?? EN[key], params);
 }
-
-export const LANGUAGE_OPTIONS: ReadonlyArray<{ value: LanguagePreference; label: string }> = [
-  { value: 'auto', label: 'Auto' },
-  { value: 'en', label: 'English' },
-  { value: 'ja', label: '日本語' },
-];

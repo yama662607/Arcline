@@ -1,4 +1,4 @@
-import type { LanguagePreference } from '../core/types';
+import { LANGUAGE_OPTIONS, type LanguagePreference } from '../core/languages';
 import { useI18n } from './i18n';
 import { Segmented } from './ui';
 
@@ -36,11 +36,10 @@ export function GuideHeader({
         value={preference}
         onChange={(value) => void setPreference(value)}
         testId={languageTestId}
-        options={[
-          { value: 'auto', label: t('onboarding.language.auto') },
-          { value: 'en', label: t('onboarding.language.en') },
-          { value: 'ja', label: t('onboarding.language.ja') },
-        ]}
+        options={LANGUAGE_OPTIONS.map(({ value }) => ({
+          value,
+          label: t(`onboarding.language.${value}`),
+        }))}
       />
     </header>
   );

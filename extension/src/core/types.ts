@@ -1,3 +1,5 @@
+import type { LanguagePreference } from './languages';
+export type { Language, LanguagePreference } from './languages';
 import type { SwitcherKeyBindings } from './tab-switcher';
 export type TabGroupColor =
   | 'grey'
@@ -12,8 +14,7 @@ export type TabGroupColor =
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 export type AutoArchiveHours = 0 | 12 | 24 | 168;
-export type Language = 'en' | 'ja';
-export type LanguagePreference = 'auto' | Language;
+
 export type SearchEngine = 'google' | 'duckduckgo' | 'brave';
 export type CommandBarOpenMode = 'popup' | 'newtab';
 export type CustomCommandAction =
