@@ -40,7 +40,7 @@ grep -q 'unknown' "$scratch/result"
 if [[ "$(uname -s)" == Darwin ]]; then
   runner="$scratch/scripts/real-keys"
   mkdir -p "$runner/.bin" "$scratch/extension/scripts"
-  cp scripts/real-keys/run.mjs "$runner/"
+  cp scripts/real-keys/run.mjs scripts/real-keys/hold.mjs "$runner/"
   cp extension/scripts/browser.mjs "$scratch/extension/scripts/"
   touch "$runner/keys.swift"
   cat > "$runner/.bin/keys" <<'STUB'

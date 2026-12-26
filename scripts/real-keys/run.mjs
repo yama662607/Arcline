@@ -41,6 +41,7 @@ import {
   MAC_BRAVE_PATH,
   waitForArclineWorker,
 } from '../../extension/scripts/browser.mjs';
+import { captureDuringHold } from './hold.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -637,7 +638,8 @@ async function runKeys(steps) {
     child.stderr.on('data', (d) => {
       err += d;
     });
-    child.on('exit', (code) =>
+    child.once('error', rejectRun);
+    child.once('close', (code) =>
       code === 0 ? resolveRun() : rejectRun(new Error(err.trim() || `keys exited ${code}`)),
     );
   });
@@ -740,21 +742,23 @@ async function runScenario(s) {
     : [];
   const typing = runKeys([...park, ...s.keys]);
   if (s.screenshotAt && before.bounds) {
-    await sleep(s.screenshotAt + 400);
-    let file = join(outDir, `${s.name}.png`);
-    for (let n = 2; existsSync(file); n++) file = join(outDir, `${s.name}-${n}.png`);
-    execFileSync('screencapture', ['-x', `-R${before.bounds.join(',')}`, file]);
-    console.log(`   screenshot ${file}`);
-    if (s.surface === 'frame') {
-      const dark = darkShareNearCenter(file);
-      if (dark < 0.5) {
-        problems.push(
-          `the list was not on screen while ⌃ was held (${Math.round(dark * 100)}% dark near the middle of the page)`,
-        );
+    await captureDuringHold(typing, s.screenshotAt + 400, () => {
+      let file = join(outDir, `${s.name}.png`);
+      for (let n = 2; existsSync(file); n++) file = join(outDir, `${s.name}-${n}.png`);
+      execFileSync('screencapture', ['-x', `-R${before.bounds.join(',')}`, file]);
+      console.log(`   screenshot ${file}`);
+      if (s.surface === 'frame') {
+        const dark = darkShareNearCenter(file);
+        if (dark < 0.5) {
+          problems.push(
+            `the list was not on screen while ⌃ was held (${Math.round(dark * 100)}% dark near the middle of the page)`,
+          );
+        }
       }
-    }
+    });
+  } else {
+    await typing;
   }
-  await typing;
   await sleep(700);
 
   await withBrowser(async (ctx) => {
