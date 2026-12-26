@@ -1,7 +1,7 @@
 import { Archive, PanelLeft, PanelLeftClose, Plus, Settings as SettingsIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { Space } from '../../core/types';
-import { useT } from '../i18n';
+import { useT } from '../../shared/i18n';
 import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
 import { SpaceGlyph } from './SpaceGlyph';
 

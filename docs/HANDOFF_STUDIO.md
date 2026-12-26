@@ -105,18 +105,18 @@ Arcline/
         ├── background/                       # 単一書き込み層（Service Worker）
         │   ├── index.ts                      # MV3 イベント登録
         │   ├── engine.ts / queue.ts          # 全 Command の実行と直列化
-        │   ├── storage.ts / root.ts / reconcile.ts / groups.ts / context.ts
+        │   ├── reconcile.ts / groups.ts / context.ts
         │   ├── runtime-router.ts / runtime-routes.ts / frame-tokens.ts  # 拡張内メッセージの検査と処理
         │   ├── native-bridge.ts              # CLI / Raycast からの Native Messaging
         │   ├── command-bar-tabs.ts / shortcut-sync.ts
         │   └── tab-switcher-host.ts / tab-previews.ts
         ├── content/overlay.ts                # 全ページに入る Vanilla JS。サイドバー・Command Bar・Tab Switcher の枠
-        ├── sidepanel/                        # サイドバー本体（React + Tailwind）。api.ts、i18n.tsx、components/
+        ├── sidepanel/                        # サイドバー本体（React + Tailwind）。components/、hooks/
         ├── empty-space/                      # 新しいタブと Command Bar の UI
         ├── command-bar/                      # モーダル Command Bar の入口
         ├── tab-switcher/                     # Tab Switcher の表示（Vanilla JS）
         ├── onboarding/ / guide/              # Start Guide とガイドページ
-        └── shared/                           # 複数ページで使うもの
+        └── shared/                           # 複数ページと Service Worker で使うもの（storage.ts、root.ts、api.ts、i18n.tsx など）
 ```
 
 ---

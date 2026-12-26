@@ -1,8 +1,8 @@
 import { spaceHue } from '../core/colors';
 import { bookmarkIds, spaceFolders, spaceOfBookmark, spaceOfGroup } from '../core/snapshot';
 import type { BookmarkNode, SpaceMeta, TabBinding, TabGroupInfo, TabInfo } from '../core/types';
-import { loadRoot } from './root';
-import { type RootIds, storage } from './storage';
+import { loadRoot } from '../shared/root';
+import { type RootIds, storage } from '../shared/storage';
 
 export interface WindowContext {
   windowId: number;

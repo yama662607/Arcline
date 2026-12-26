@@ -1,7 +1,7 @@
 import { Check, Plus, Settings2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { debugWarn } from '../../core/debug-log';
-import { useT } from '../../sidepanel/i18n';
+import { useT } from '../../shared/i18n';
 import {
   BRAVE_EXT_SHORTCUTS_URL,
   getCommandKeys,
@@ -9,8 +9,8 @@ import {
   isMacPlatform,
   openBrowserPage,
   SHORTCUTS_URL,
-} from '../platform';
-import { Keycaps, StepLayout } from '../ui';
+} from '../../shared/host-browser';
+import { Keycaps, StepLayout } from '../../shared/ui';
 import { countSpaces } from './SpacesStep';
 import type { StepProps } from './types';
 

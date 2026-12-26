@@ -1,8 +1,8 @@
 import { ExternalLink, PanelRightClose } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
-import { useT } from '../../sidepanel/i18n';
-import { BRAVE_APPEARANCE_URL, copyText, openBrowserPage } from '../platform';
-import { StepLayout } from '../ui';
+import { useT } from '../../shared/i18n';
+import { BRAVE_APPEARANCE_URL, copyText, openBrowserPage } from '../../shared/host-browser';
+import { StepLayout } from '../../shared/ui';
 import type { StepProps } from './types';
 
 /** Brave only. A picture of the finished settings, so nothing has to be read or memorised. */

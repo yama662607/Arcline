@@ -3,8 +3,8 @@ import { deriveState } from '../core/derive';
 import { NO_GROUP } from '../core/snapshot';
 import type { BookmarkNode, TabGroupColor, TabGroupInfo, TabInfo } from '../core/types';
 import { Engine } from './engine';
-import { ensureRoot, loadRoot } from './root';
-import { storage } from './storage';
+import { ensureRoot, loadRoot } from '../shared/root';
+import { storage } from '../shared/storage';
 
 /**
  * Deterministic in-memory Chrome API harness for end-to-end Engine testing

@@ -1,14 +1,14 @@
 import { Image as ImageIcon, Trash2, Upload } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import type { Space } from '../../core/types';
+import type { Space } from '../core/types';
 import {
   GLOBAL_WALLPAPER_KEY,
   loadWallpaper,
   removeWallpaper,
   saveWallpaper,
   spaceWallpaperKey,
-} from '../../core/wallpapers';
-import { useT } from '../i18n';
+} from '../core/wallpapers';
+import { useT } from './i18n';
 
 interface WallpaperSettingsCardProps {
   spaces: readonly Space[];

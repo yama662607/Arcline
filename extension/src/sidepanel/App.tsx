@@ -14,10 +14,10 @@ import {
   useSystemDark,
 } from '../shared/appearance';
 import { useSidebarData } from '../shared/use-sidebar-data';
-import { saveSettings, sendCommand, toggleFolderOpen } from './api';
+import { saveSettings, sendCommand, toggleFolderOpen } from '../shared/api';
 import { ArchiveFan } from './components/ArchiveFan';
 import { ContextMenu, type ContextMenuState } from './components/ContextMenu';
-import { Favicon } from './components/Favicon';
+import { Favicon } from '../shared/Favicon';
 import { FOLDER_PEEK_WIDTH } from './components/FolderPeek';
 import { FavoritesGrid } from './components/FavoritesGrid';
 import { PinnedTree } from './components/PinnedTree';
@@ -31,7 +31,7 @@ import { UpdateNotice } from './components/UpdateNotice';
 import { useScrollRestore } from './hooks/use-scroll-restore';
 import { POINTER_LEFT_SIDEBAR_EVENT } from './hooks/use-folder-peek';
 import { useSpaceSwipe } from './hooks/use-space-swipe';
-import { useT } from './i18n';
+import { useT } from '../shared/i18n';
 import { buildSidebarMenus, type DialogState } from './sidebar-menus';
 import { isImeComposing } from '../core/ime';
 

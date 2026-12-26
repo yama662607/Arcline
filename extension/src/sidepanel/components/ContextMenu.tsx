@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { useT } from '../i18n';
+import { useT } from '../../shared/i18n';
 import { menuShiftIntoView, shouldSubmenuOpenUp } from './menu-position';
 
 export interface ContextMenuActionItem {

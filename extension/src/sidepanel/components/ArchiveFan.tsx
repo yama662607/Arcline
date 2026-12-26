@@ -2,8 +2,8 @@ import { Archive, RotateCcw, Settings2, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { ArchivedTab } from '../../core/types';
 import { hostOrUrl } from '../../core/url-host';
-import { useT } from '../i18n';
-import { Favicon } from './Favicon';
+import { useT } from '../../shared/i18n';
+import { Favicon } from '../../shared/Favicon';
 
 interface ArchiveFanProps {
   open: boolean;

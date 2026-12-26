@@ -37,9 +37,9 @@ import {
   openBrowserPage,
   SHORTCUTS_URL,
   shortcutToKeys,
-} from '../../onboarding/platform';
-import { useT } from '../i18n';
-import { Favicon } from './Favicon';
+} from '../../shared/host-browser';
+import { useT } from '../../shared/i18n';
+import { Favicon } from '../../shared/Favicon';
 import { SwitcherKeysEditor } from './SwitcherKeysEditor';
 
 const CUSTOM_ACTION_ROWS: ReadonlyArray<{

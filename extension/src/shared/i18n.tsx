@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from 'react';
-import { STORAGE_KEYS, storage } from '../background/storage';
+import { STORAGE_KEYS, storage } from './storage';
 import { debugWarn } from '../core/debug-log';
 import { createTranslator, resolveLanguage, type Translator } from '../core/i18n';
 import { DEFAULT_SETTINGS } from '../core/settings';

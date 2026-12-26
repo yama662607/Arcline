@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Engine } from './engine';
 import { startNativeBridge } from './native-bridge';
-import { STORAGE_KEYS } from './storage';
+import { STORAGE_KEYS } from '../shared/storage';
 
 interface Node {
   id: string;

@@ -1,10 +1,10 @@
 import { ArrowLeft, Check } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useT } from '../../sidepanel/i18n';
+import { useT } from '../../shared/i18n';
 import { EdgeMock } from '../EdgeMock';
-import { getCommandKeys, isMacPlatform } from '../platform';
-import { StepLayout } from '../ui';
+import { getCommandKeys, isMacPlatform } from '../../shared/host-browser';
+import { StepLayout } from '../../shared/ui';
 import type { StepProps } from './types';
 
 /**

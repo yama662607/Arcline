@@ -13,7 +13,7 @@ import {
   switcherKeyToken,
 } from '../../core/tab-switcher';
 import type { Settings } from '../../core/types';
-import { useT } from '../i18n';
+import { useT } from '../../shared/i18n';
 
 const NAV_LABEL: Record<SwitcherNav, MessageKey> = {
   next: 'settings.switcherKeys.next',

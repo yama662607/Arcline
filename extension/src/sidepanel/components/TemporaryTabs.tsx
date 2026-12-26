@@ -2,8 +2,8 @@ import { ArrowDown, Pin, Plus, VolumeX, X } from 'lucide-react';
 import { useState } from 'react';
 import type { LiveTab } from '../../core/types';
 import { webHost } from '../../core/url-host';
-import { useT } from '../i18n';
-import { Favicon } from './Favicon';
+import { useT } from '../../shared/i18n';
+import { Favicon } from '../../shared/Favicon';
 import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
 
 function isEmptySpaceCanvasTab(tab: LiveTab): boolean {

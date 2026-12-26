@@ -1,11 +1,11 @@
 import { Check } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
-import { STORAGE_KEYS, storage } from '../../background/storage';
+import { STORAGE_KEYS, storage } from '../../shared/storage';
 import { debugWarn } from '../../core/debug-log';
 import { spaceFolders } from '../../core/snapshot';
-import { useT } from '../../sidepanel/i18n';
-import { ONBOARDING_SPACES_KEY } from '../platform';
-import { StepLayout } from '../ui';
+import { useT } from '../../shared/i18n';
+import { ONBOARDING_SPACES_KEY } from '../progress';
+import { StepLayout } from '../../shared/ui';
 import type { StepProps } from './types';
 
 /** What was done, kept for this window across Back/Next and reloads (session storage). */

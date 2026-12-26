@@ -1,5 +1,5 @@
-import { loadRoot } from '../background/root';
-import { SNAPSHOT_STORAGE_KEYS, STORAGE_KEYS, storage } from '../background/storage';
+import { loadRoot } from './root';
+import { SNAPSHOT_STORAGE_KEYS, STORAGE_KEYS, storage } from './storage';
 import { debugWarn } from '../core/debug-log';
 import { deriveState } from '../core/derive';
 import type {

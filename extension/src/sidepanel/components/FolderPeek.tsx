@@ -4,9 +4,9 @@ import { createPortal } from 'react-dom';
 import { debugFallback } from '../../core/debug-log';
 import type { MessageKey } from '../../core/i18n';
 import type { LiveTab, PinnedFolder, PinnedNode } from '../../core/types';
-import { useT } from '../i18n';
+import { useT } from '../../shared/i18n';
 import { peekAge, type PeekAge } from './folder-peek';
-import { Favicon } from './Favicon';
+import { Favicon } from '../../shared/Favicon';
 import { isImeComposing } from '../../core/ime';
 
 /** Width of the preview card; callers use it to check the preview fits beside the sidebar. */

@@ -6,8 +6,8 @@ import { findFavoriteUrlMatch } from '../core/shortcut-keys';
 import { findBookmark, isSafeNavigableUrl, spaceFolders } from '../core/snapshot';
 import type { BookmarkNode, CustomSiteSearch } from '../core/types';
 import type { Engine } from './engine';
-import { ensureRoot, loadRoot } from './root';
-import { storage } from './storage';
+import { ensureRoot, loadRoot } from '../shared/root';
+import { storage } from '../shared/storage';
 
 const NATIVE_HOST_NAME = 'com.arcline.bridge';
 

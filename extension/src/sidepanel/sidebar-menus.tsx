@@ -35,8 +35,8 @@ import type {
   SidebarState,
   Space,
 } from '../core/types';
-import type { sendCommand } from './api';
-import { toggleFolderOpen } from './api';
+import type { sendCommand } from '../shared/api';
+import { toggleFolderOpen } from '../shared/api';
 import type { ContextMenuItem, ContextMenuState } from './components/ContextMenu';
 import type { DragPayload } from './components/FavoritesGrid';
 import type { SettingsTabId } from './components/SettingsModal';

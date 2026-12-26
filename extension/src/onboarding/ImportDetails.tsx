@@ -2,7 +2,7 @@ import { BookmarkPlus, ChevronRight, Folder, Link2, Star } from 'lucide-react';
 import { countImportedNodes } from '../core/arc-import';
 import type { ImportedNode, ImportedSidebar } from '../core/types';
 import { hostOrUrl } from '../core/url-host';
-import { useT } from '../sidepanel/i18n';
+import { useT } from '../shared/i18n';
 
 function Tree({ nodes, depth = 0 }: { nodes: ReadonlyArray<ImportedNode>; depth?: number }) {
   return (

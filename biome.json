@@ -38,7 +38,72 @@
   "overrides": [
     {
       "includes": ["extension/scripts/cws-submit.mjs"],
-      "linter": { "rules": { "performance": { "useDomNodeTextContent": "off" } } }
+      "linter": {
+        "rules": {
+          "performance": {
+            "useDomNodeTextContent": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["extension/src/shared/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**/background/**",
+                      "**/sidepanel/**",
+                      "**/onboarding/**",
+                      "**/guide/**",
+                      "**/empty-space/**",
+                      "**/command-bar/**",
+                      "**/tab-switcher/**",
+                      "**/content/**"
+                    ],
+                    "message": "core/ and shared/ are used by every page. Move what they need down instead of importing a page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["extension/src/core/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "**/background/**",
+                      "**/sidepanel/**",
+                      "**/onboarding/**",
+                      "**/guide/**",
+                      "**/empty-space/**",
+                      "**/command-bar/**",
+                      "**/tab-switcher/**",
+                      "**/content/**",
+                      "**/shared/**"
+                    ],
+                    "message": "core/ and shared/ are used by every page. Move what they need down instead of importing a page."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
     }
   ]
 }

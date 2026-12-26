@@ -17,10 +17,10 @@ import {
 } from './command-bar-tabs';
 import { Engine } from './engine';
 import { startNativeBridge } from './native-bridge';
-import { ensureRoot } from './root';
+import { ensureRoot } from '../shared/root';
 import { buildTabSwitcherList, listenToRuntimeRoutes } from './runtime-routes';
 import { syncShortcutsToBookmarks } from './shortcut-sync';
-import { SPACE_META_SYNC_PREFIX, STORAGE_KEYS, stampTabActivity, storage } from './storage';
+import { SPACE_META_SYNC_PREFIX, STORAGE_KEYS, stampTabActivity, storage } from '../shared/storage';
 import { createTabSwitcherHost } from './tab-switcher-host';
 import { createTabPreviews } from './tab-previews';
 import { needsUpdateNotice, UPDATE_NOTICE_KEY } from '../core/update-notice';

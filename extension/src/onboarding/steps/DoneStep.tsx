@@ -1,8 +1,8 @@
 import { ArrowUpRight, BookOpen, Bot, Command, PanelLeft } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useI18n } from '../../sidepanel/i18n';
-import { getCommandKeys, guideUrl, isMacPlatform, newTabKeys } from '../platform';
-import { Keycaps, StepLayout } from '../ui';
+import { useI18n } from '../../shared/i18n';
+import { getCommandKeys, guideUrl, isMacPlatform, newTabKeys } from '../../shared/host-browser';
+import { Keycaps, StepLayout } from '../../shared/ui';
 import type { StepProps } from './types';
 
 export function DoneStep({ headingRef }: StepProps) {

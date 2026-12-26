@@ -30,8 +30,8 @@ import { formatShortcutCombo } from '../core/shortcut-keys';
 import type { ArchivedTab, CustomSiteSearch, Settings, SidebarState, Space } from '../core/types';
 import { webHost } from '../core/url-host';
 import { spaceHueOf } from '../shared/appearance';
-import { Favicon } from '../sidepanel/components/Favicon';
-import { useT } from '../sidepanel/i18n';
+import { Favicon } from '../shared/Favicon';
+import { useT } from '../shared/i18n';
 import './command-bar.css';
 import { isImeComposing } from '../core/ime';
 

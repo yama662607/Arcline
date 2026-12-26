@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import { STORAGE_KEYS, storage } from '../background/storage';
+import { STORAGE_KEYS, storage } from './storage';
 import { debugWarn } from '../core/debug-log';
 import { DEFAULT_SETTINGS } from '../core/settings';
 import type { ThemeMode } from '../core/types';
-import { resolveColorScheme, useRootSpaceHue, useSystemDark } from '../shared/appearance';
+import { resolveColorScheme, useRootSpaceHue, useSystemDark } from './appearance';
 
 export type StepId =
   | 'welcome'

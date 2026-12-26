@@ -10,7 +10,7 @@ import {
   loadSidebarState,
   sendCommand,
   subscribeToWindowUpdates,
-} from '../sidepanel/api';
+} from './api';
 
 export interface SidebarDataOptions {
   /** Ask the background to reconcile (with pin recovery) before the first load. */

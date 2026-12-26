@@ -1,6 +1,6 @@
 import { ArrowRight, PackageOpen, Sparkles } from 'lucide-react';
-import { useT } from '../../sidepanel/i18n';
-import { StepLayout } from '../ui';
+import { useT } from '../../shared/i18n';
+import { StepLayout } from '../../shared/ui';
 import type { StepProps } from './types';
 
 interface WelcomeStepProps extends StepProps {

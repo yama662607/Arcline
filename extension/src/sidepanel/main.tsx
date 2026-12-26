@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { verifyFramedAccess } from '../core/frame-auth';
 import { App } from './App';
-import { I18nProvider } from './i18n';
+import { I18nProvider } from '../shared/i18n';
 import './styles.css';
 
 const root = document.getElementById('root');

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '../content/overlay';
-import { I18nProvider } from '../sidepanel/i18n';
+import { I18nProvider } from '../shared/i18n';
 import '../sidepanel/styles.css';
 import { parseStartPageMode } from './mode';
 import { StartPage } from './StartPage';

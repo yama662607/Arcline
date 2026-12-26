@@ -1,15 +1,15 @@
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { LanguagePreference } from '../core/types';
-import { useI18n } from '../sidepanel/i18n';
+import { useI18n } from '../shared/i18n';
 import {
-  detectBrave,
   finishOnboarding,
   ONBOARDING_PROGRESS_KEY,
   ONBOARDING_SPACES_KEY,
   readProgress,
   saveProgress,
-} from './platform';
+} from './progress';
+import { detectBrave } from '../shared/host-browser';
 import { BraveStep } from './steps/BraveStep';
 import { CommandStep } from './steps/CommandStep';
 import { DoneStep } from './steps/DoneStep';
@@ -19,8 +19,8 @@ import { ShortcutStep } from './steps/ShortcutStep';
 import { SpacesStep } from './steps/SpacesStep';
 import { SwitcherStep } from './steps/SwitcherStep';
 import { WelcomeStep } from './steps/WelcomeStep';
-import { Segmented } from './ui';
-import { type StepId, useAppearance } from './useAppearance';
+import { Segmented } from '../shared/ui';
+import { type StepId, useAppearance } from '../shared/use-appearance';
 import './onboarding.css';
 
 /** Only the steps this user needs: import only for Arc users, Brave tidy-up only on Brave. */

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { countImportedNodes, filterImportedSidebar } from '../../core/arc-import';
 import type { ImportedNode, ImportedSidebar } from '../../core/types';
 import { hostOrUrl } from '../../core/url-host';
-import { useT } from '../i18n';
+import { useT } from '../../shared/i18n';
 
 export interface CleanupOptionHandlers {
   skipEmpty: boolean;

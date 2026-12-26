@@ -32,10 +32,10 @@ import {
   newTabKeys,
   openBrowserPage,
   SHORTCUTS_URL,
-} from '../onboarding/platform';
-import { Keycaps, Segmented } from '../onboarding/ui';
-import { useAppearance } from '../onboarding/useAppearance';
-import { useI18n } from '../sidepanel/i18n';
+} from '../shared/host-browser';
+import { Keycaps, Segmented } from '../shared/ui';
+import { useAppearance } from '../shared/use-appearance';
+import { useI18n } from '../shared/i18n';
 import { cliSkillPrompt, extensionVersion, raycastPrompt } from './agentPrompt';
 import '../onboarding/onboarding.css';
 import './guide.css';

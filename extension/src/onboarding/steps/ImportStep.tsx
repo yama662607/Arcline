@@ -2,11 +2,11 @@ import { Check, FolderOpen } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { ArcImportError, filterImportedSidebar, parseArcSidebar } from '../../core/arc-import';
 import type { ImportedSidebar } from '../../core/types';
-import { getCurrentWindowId, sendCommand } from '../../sidepanel/api';
-import { useT } from '../../sidepanel/i18n';
+import { getCurrentWindowId, sendCommand } from '../../shared/api';
+import { useT } from '../../shared/i18n';
 import { ImportDetails } from '../ImportDetails';
-import { ARC_SIDEBAR_PATHS, copyText, defaultArcPathOs } from '../platform';
-import { Keycaps, StepLayout } from '../ui';
+import { ARC_SIDEBAR_PATHS, copyText, defaultArcPathOs } from '../../shared/host-browser';
+import { Keycaps, StepLayout } from '../../shared/ui';
 import type { StepProps } from './types';
 
 type ErrorKey =

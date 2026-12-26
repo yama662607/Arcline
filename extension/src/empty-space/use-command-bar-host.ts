@@ -10,7 +10,7 @@ import {
   useSystemDark,
 } from '../shared/appearance';
 import { useSidebarData } from '../shared/use-sidebar-data';
-import { saveSettings, sendCommand } from '../sidepanel/api';
+import { saveSettings, sendCommand } from '../shared/api';
 import { requestedSpaceIdOf, type StartPageMode } from './mode';
 import { useOpenTabs } from './use-open-tabs';
 

@@ -36,13 +36,13 @@ import {
   type ArcPathOs,
   defaultArcPathOs,
   SHORTCUTS_URL,
-} from '../../onboarding/platform';
+} from '../../shared/host-browser';
 import { downloadJson } from '../download-json';
-import { useT } from '../i18n';
+import { useT } from '../../shared/i18n';
 import { ArcImportPreview } from './ArcImportPreview';
-import { Favicon } from './Favicon';
+import { Favicon } from '../../shared/Favicon';
 import { ShortcutSettingsPanel } from './ShortcutSettingsPanel';
-import { WallpaperSettingsCard } from './WallpaperSettingsCard';
+import { WallpaperSettingsCard } from '../../shared/WallpaperSettingsCard';
 
 export type SettingsTabId = 'general' | 'interaction' | 'archive' | 'import' | 'shortcuts';
 

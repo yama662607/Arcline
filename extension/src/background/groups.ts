@@ -10,7 +10,7 @@ import {
   type WindowContext,
 } from './context';
 import { retry } from './queue';
-import { setGroupSpace, storage } from './storage';
+import { setGroupSpace, storage } from '../shared/storage';
 
 export async function groupTabs(
   ctx: WindowContext,

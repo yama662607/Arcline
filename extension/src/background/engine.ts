@@ -32,7 +32,7 @@ import {
 import { collapseOtherSpaces, groupTabs, updateSpaceGroups } from './groups';
 import { retry, SerialQueue } from './queue';
 import { reconcile } from './reconcile';
-import { ensureRoot } from './root';
+import { ensureRoot } from '../shared/root';
 import {
   dropTabActivity,
   getLastActiveTab,
@@ -46,7 +46,7 @@ import {
   stampTabActivity,
   storage,
   unparkTab,
-} from './storage';
+} from '../shared/storage';
 
 async function activateTab(tabId: number): Promise<void> {
   await retry(() => chrome.tabs.update(tabId, { active: true }));

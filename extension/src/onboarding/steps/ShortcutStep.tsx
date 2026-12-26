@@ -1,6 +1,6 @@
 import { Check, Settings2, Undo2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { useT } from '../../sidepanel/i18n';
+import { useT } from '../../shared/i18n';
 import {
   BRAVE_EXT_SHORTCUTS_URL,
   BRAVE_SHORTCUTS_URL,
@@ -8,8 +8,8 @@ import {
   isMacPlatform,
   newTabKeys,
   openBrowserPage,
-} from '../platform';
-import { StepLayout } from '../ui';
+} from '../../shared/host-browser';
+import { StepLayout } from '../../shared/ui';
 import type { StepProps } from './types';
 
 /**

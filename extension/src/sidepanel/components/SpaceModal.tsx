@@ -2,7 +2,7 @@ import { Ban, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SPACE_PRESETS } from '../../core/colors';
 import { ARC_SPACE_ICONS, CURATED_SPACE_EMOJIS } from '../../core/space-icons';
-import { useT } from '../i18n';
+import { useT } from '../../shared/i18n';
 import { SpaceGlyph } from './SpaceGlyph';
 
 export interface SpaceModalTarget {

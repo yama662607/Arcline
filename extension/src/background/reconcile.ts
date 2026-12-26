@@ -26,7 +26,7 @@ import {
 } from './context';
 import { collapseOtherSpaces, groupTabs } from './groups';
 import { retry } from './queue';
-import { getParkedTab, pruneLastPages, setActiveSpace, storage } from './storage';
+import { getParkedTab, pruneLastPages, setActiveSpace, storage } from '../shared/storage';
 
 /**
  * Idempotently aligns Chrome's window tabs & tab groups with the Arcline bookmark model.

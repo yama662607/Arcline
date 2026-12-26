@@ -2,8 +2,8 @@ import { Plus, VolumeX, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Favorite, LiveTab } from '../../core/types';
 import { useFavoriteReorder } from '../hooks/use-favorite-reorder';
-import { useT } from '../i18n';
-import { Favicon } from './Favicon';
+import { useT } from '../../shared/i18n';
+import { Favicon } from '../../shared/Favicon';
 
 export const DRAG_MIME = 'application/x-arcline-drag';
 

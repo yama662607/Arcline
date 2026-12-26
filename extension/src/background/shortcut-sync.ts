@@ -1,6 +1,6 @@
 import { debugWarn } from '../core/debug-log';
 import type { Settings } from '../core/types';
-import { ensureRoot } from './root';
+import { ensureRoot } from '../shared/root';
 
 export const SHORTCUT_CONFIG_BOOKMARK_TITLE = '__arcline_shortcuts_v1__';
 const SHORTCUT_CONFIG_URL_PREFIX = 'https://arcline.local/config#';

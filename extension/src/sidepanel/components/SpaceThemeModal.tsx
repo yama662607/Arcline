@@ -12,7 +12,7 @@ import {
   sanitizeSpaceTheme,
 } from '../../core/space-theme';
 import type { Space, SpaceAppearance, SpaceHarmonyMode, SpaceTheme } from '../../core/types';
-import { useT } from '../i18n';
+import { useT } from '../../shared/i18n';
 
 interface SpaceThemeModalProps {
   space: Space | null;

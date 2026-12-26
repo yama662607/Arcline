@@ -9,9 +9,10 @@ import {
 } from '../../core/command-bar';
 import { isImeComposing } from '../../core/ime';
 import type { Favorite } from '../../core/types';
-import { useT } from '../../sidepanel/i18n';
-import { guideUrl, isMacPlatform, newTabKeys, openRealCommandBar } from '../platform';
-import { StepLayout } from '../ui';
+import { useT } from '../../shared/i18n';
+import { openRealCommandBar } from '../progress';
+import { guideUrl, isMacPlatform, newTabKeys } from '../../shared/host-browser';
+import { StepLayout } from '../../shared/ui';
 import type { StepProps } from './types';
 
 const DEMO_TABS: readonly CommandBarTab[] = [
