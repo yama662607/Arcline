@@ -1254,6 +1254,20 @@ test.describe('Sidebar docked in the page', () => {
     await drag('touchStart', SIDEBAR - 4);
     await drag('touchMove', 365);
     await expect.poll(() => pageLeft(page), { timeout: 1500 }).toBe(365);
+    await page.evaluate(() => {
+      window.addEventListener(
+        'pointerup',
+        (event) => {
+          if (event.isTrusted && event.pointerType === 'mouse')
+            document.body.dataset.mouseUp = String(event.clientX);
+        },
+        { capture: true, once: true },
+      );
+    });
+    await page.mouse.click(512, 320);
+    expect(await page.locator('body').getAttribute('data-mouse-up')).toBe('512');
+    await drag('touchMove', 375);
+    await expect.poll(() => pageLeft(page), { timeout: 1500 }).toBe(375);
     expect((await arcline.getSettings()).overlayWidthPx).toBe(SIDEBAR);
     await drag('touchCancel');
     await expect.poll(() => pageLeft(page), { timeout: 1500 }).toBe(SIDEBAR);

@@ -72,15 +72,17 @@ async function main() {
 
   mkdirSync(OUT_DIR, { recursive: true });
   const userDataDir = mkdtempSync(join(tmpdir(), 'arcline-visual-arc-'));
-  const server = await startSampleSite();
-
-  const context = await chromium.launchPersistentContext(userDataDir, {
-    ...extensionContextOptions(DIST_DIR, { headed: process.env.ARCLINE_HEADED === '1' }),
-    viewport: { width: 1280, height: 820 },
-    deviceScaleFactor: 2,
-  });
-
+  let server;
+  let context;
   try {
+    server = await startSampleSite();
+
+    context = await chromium.launchPersistentContext(userDataDir, {
+      ...extensionContextOptions(DIST_DIR, { headed: process.env.ARCLINE_HEADED === '1' }),
+      viewport: { width: 1280, height: 820 },
+      deviceScaleFactor: 2,
+    });
+
     const worker = await waitForArclineWorker(context);
     const extensionId = new URL(worker.url()).host;
     const windowId = await worker.evaluate(
@@ -158,8 +160,8 @@ async function main() {
 
     console.log(`Captured real-data Arc comparison screenshots in ${OUT_DIR}`);
   } finally {
-    await context.close().catch(() => undefined);
-    await server.close().catch(() => undefined);
+    await context?.close().catch(() => undefined);
+    await server?.close().catch(() => undefined);
     rmSync(userDataDir, { recursive: true, force: true });
   }
 }

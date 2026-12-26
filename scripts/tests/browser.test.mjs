@@ -51,6 +51,27 @@ test('reload must replace the worker while keeping the extension ID', async () =
   );
 });
 
+test('an unresponsive worker cannot delay a later match or defeat the timeout', {
+  timeout: 1500,
+}, async () => {
+  let inspections = 0;
+  const stalled = worker('a', () => {
+    inspections++;
+    return new Promise(() => {});
+  });
+  const extension = worker('b', async () => true);
+  let reads = 0;
+  const context = {
+    serviceWorkers: () => (++reads === 1 ? [stalled] : [stalled, extension]),
+  };
+  assert.equal(await browser.waitForArclineWorker(context, { timeout: 500 }), extension);
+  assert.equal(inspections, 1);
+  await assert.rejects(
+    browser.waitForArclineWorker({ serviceWorkers: () => [stalled] }, { timeout: 80 }),
+    /missing at startup after 80ms \(1 candidates\)/,
+  );
+});
+
 test('explicit missing browser paths fail before launching a fallback', () => {
   const old = {
     ARCLINE_BROWSER: process.env.ARCLINE_BROWSER,

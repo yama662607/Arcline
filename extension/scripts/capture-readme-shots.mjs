@@ -677,18 +677,19 @@ async function captureLocale(lang, outDir, cwsDir) {
   const copy = copyFor(lang);
   const profileDir = mkdtempSync(join(tmpdir(), `arcline-shots-${lang}-`));
 
-  const context = await chromium.launchPersistentContext(profileDir, {
-    ...extensionContextOptions(DIST_DIR, {
-      extraArgs: [`--force-device-scale-factor=${SCALE}`],
-    }),
-    // Drawn at 2x, then halved to the store's 1280x800: sharper text and page pictures than a 1x
-    // capture. The browser needs the scale too: with Playwright's alone, Arcline's out-of-process
-    // frames were drawn at 1x inside a 2x page, a quarter of their box.
-    viewport: { width: 1280, height: 800 },
-    deviceScaleFactor: SCALE,
-  });
-
+  let context;
   try {
+    context = await chromium.launchPersistentContext(profileDir, {
+      ...extensionContextOptions(DIST_DIR, {
+        extraArgs: [`--force-device-scale-factor=${SCALE}`],
+      }),
+      // Drawn at 2x, then halved to the store's 1280x800: sharper text and page pictures than a 1x
+      // capture. The browser needs the scale too: with Playwright's alone, Arcline's out-of-process
+      // frames were drawn at 1x inside a 2x page, a quarter of their box.
+      viewport: { width: 1280, height: 800 },
+      deviceScaleFactor: SCALE,
+    });
+
     const worker = await waitForArclineWorker(context);
     const extensionId = new URL(worker.url()).host;
 
@@ -1031,7 +1032,7 @@ async function captureLocale(lang, outDir, cwsDir) {
 
     console.log(`Captured 5 CWS (1280x800) + Retina screenshots [${lang}] -> ${cwsDir}`);
   } finally {
-    await context.close().catch(() => undefined);
+    await context?.close().catch(() => undefined);
     rmSync(profileDir, { recursive: true, force: true });
   }
 }

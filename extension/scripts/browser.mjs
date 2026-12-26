@@ -30,33 +30,55 @@ export function resolveBrowserChoice() {
 
 /** Chromium components can also start a chrome-extension://…/background.js worker first. */
 export async function waitForArclineWorker(context, { previous, timeout = 15_000 } = {}) {
-  const end = Date.now() + timeout;
+  const pending = new Set();
   let candidates = 0;
-  do {
-    const workers = context.serviceWorkers().filter((worker) => {
-      if (previous && (worker === previous || worker.url() !== previous.url())) return false;
-      return /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(worker.url());
+  let interval;
+  let deadline;
+  try {
+    return await new Promise((resolve, reject) => {
+      const inspect = async (worker) => {
+        pending.add(worker);
+        try {
+          const matches = await worker.evaluate(() => {
+            const manifest = chrome.runtime?.getManifest?.();
+            return (
+              manifest?.name === 'Arcline' &&
+              manifest.background?.service_worker === 'background.js' &&
+              manifest.side_panel?.default_path === 'sidepanel.html' &&
+              Boolean(chrome.storage?.local)
+            );
+          });
+          if (matches) resolve(worker);
+        } catch {
+          // A worker can disappear during reload. Check its replacement on the next tick.
+        } finally {
+          pending.delete(worker);
+        }
+      };
+      const scan = () => {
+        const workers = context.serviceWorkers().filter((worker) => {
+          if (previous && (worker === previous || worker.url() !== previous.url())) return false;
+          return /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(worker.url());
+        });
+        candidates = Math.max(candidates, workers.length);
+        for (const worker of workers) {
+          if (!pending.has(worker)) void inspect(worker);
+        }
+      };
+      interval = setInterval(scan, 50);
+      deadline = setTimeout(() => {
+        reject(
+          new Error(
+            `Arcline service worker missing ${previous ? 'after reload' : 'at startup'} after ${timeout}ms (${candidates} candidates)`,
+          ),
+        );
+      }, timeout);
+      scan();
     });
-    candidates = Math.max(candidates, workers.length);
-    for (const worker of workers) {
-      const matches = await worker
-        .evaluate(() => {
-          const manifest = chrome.runtime?.getManifest?.();
-          return (
-            manifest?.name === 'Arcline' &&
-            manifest.background?.service_worker === 'background.js' &&
-            manifest.side_panel?.default_path === 'sidepanel.html' &&
-            Boolean(chrome.storage?.local)
-          );
-        })
-        .catch(() => false);
-      if (matches) return worker;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  } while (Date.now() < end);
-  throw new Error(
-    `Arcline service worker missing ${previous ? 'after reload' : 'at startup'} after ${timeout}ms (${candidates} candidates)`,
-  );
+  } finally {
+    clearInterval(interval);
+    clearTimeout(deadline);
+  }
 }
 
 /** Flags that load the extension in `distDir` into a clean profile. */
