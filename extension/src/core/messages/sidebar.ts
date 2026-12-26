@@ -14,6 +14,11 @@ export const sidebarEn = {
   'sidebar.switcher.archiveLabel': 'Open archive',
   'sidebar.switcher.dockTitle': 'Dock sidebar (⌃G)',
   'sidebar.switcher.floatTitle': 'Float sidebar (⌃G)',
+  'sidebar.nativeFallback.resizeLabel': 'Resize sidebar',
+  'sidebar.nativeFallback.helpButton': 'Why is there space on the right?',
+  'sidebar.nativeFallback.helpTitle': 'Why is there space on the right?',
+  'sidebar.nativeFallback.helpBody':
+    'Because of browser restrictions (brave://, chrome://, and the Chrome Web Store), Arcline cannot draw directly on this page, so it uses the browser’s built-in side panel. The sidebar keeps your usual width so buttons stay where you expect. Drag its edge to resize it.',
   'sidebar.archiveFan.title': 'Recently Archived',
   'sidebar.archiveFan.empty': 'No recently archived tabs',
   'sidebar.archiveFan.viewAll': 'Archive & settings',
@@ -154,6 +159,11 @@ export const sidebarJa: Record<keyof typeof sidebarEn, string> = {
   'sidebar.switcher.archiveLabel': 'アーカイブを開く',
   'sidebar.switcher.dockTitle': 'サイドバーを固定 (⌃G)',
   'sidebar.switcher.floatTitle': 'サイドバーを浮かせる (⌃G)',
+  'sidebar.nativeFallback.resizeLabel': 'サイドバーの幅を変更',
+  'sidebar.nativeFallback.helpButton': '右側に余白がある理由',
+  'sidebar.nativeFallback.helpTitle': 'このページだけ余白がある理由',
+  'sidebar.nativeFallback.helpBody':
+    'ブラウザの制限（brave://・chrome://・Chrome ウェブストアなど）により、このページでは通常の表示方式が使えないため、ブラウザ標準のサイドパネルで表示しています。押し間違いを防ぐため、普段と同じ幅に揃えています。境界線をドラッグして幅を変えられます。',
   'sidebar.archiveFan.title': '最近のアーカイブ',
   'sidebar.archiveFan.empty': 'アーカイブされたタブはありません',
   'sidebar.archiveFan.viewAll': 'アーカイブと設定',

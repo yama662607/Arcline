@@ -14,6 +14,7 @@ import { saveSettings, sendCommand } from '../shared/api';
 import { ArchiveFan } from './components/ArchiveFan';
 import { ContextMenu, type ContextMenuState } from './components/ContextMenu';
 import { FavoritesGrid } from './components/FavoritesGrid';
+import { NativeSidePanelChrome } from './components/NativeSidePanelChrome';
 import { PinnedTree } from './components/PinnedTree';
 import { SettingsModal, type SettingsTabId } from './components/SettingsModal';
 import { SpaceGlyph } from './components/SpaceGlyph';
@@ -129,6 +130,7 @@ export function App() {
     stageExpanded,
     shellRef,
     hostSidebarWidth,
+    setHostSidebarWidth,
     flyoutLeft,
     flyoutTop,
     peekFits,
@@ -387,7 +389,7 @@ export function App() {
       ? state.spaces[activeSpaceIndex + swipe.direction]
       : undefined;
 
-  return (
+  const shell = (
     <div
       ref={shellRef}
       className="arcline-shell flex h-full flex-col"
@@ -725,6 +727,22 @@ export function App() {
         onConfirmImport={async (data: ImportedSidebar) => {
           await runCmd({ type: 'importArc', windowId, data });
           showToast(t('sidebar.toast.arcImported'));
+        }}
+      />
+    </div>
+  );
+
+  if (!isStandaloneNativeSidePanel) return shell;
+  return (
+    <div className="arcline-native-frame">
+      {shell}
+      <NativeSidePanelChrome
+        widthPx={hostSidebarWidth}
+        onResizeWidth={setHostSidebarWidth}
+        onCommitWidth={(nextWidth) => {
+          const next = { ...settings, overlayWidthPx: nextWidth };
+          setSettings(next);
+          void saveSettings(next);
         }}
       />
     </div>

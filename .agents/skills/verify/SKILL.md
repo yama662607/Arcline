@@ -72,7 +72,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Space swipe | quick: `space-swipe`; e2e: `edge-hover`, `folder-peek-overlay` |
 | Command Bar, ⌘T, start page modes | quick: `command-bar`, `new-tab-routing`, `mode`; e2e: `sidebar-workflows` |
 | Site search starts with Tab only (a prefix and a space stay ordinary text), in the Command Bar and the Start Guide demo | quick: `command-bar`, `CommandBar`; e2e: `sidebar-workflows`; Raycast keeps prefix + space: manual |
-| Service Worker restart, native Side Panel fallback | e2e: `resilience` |
+| Service Worker restart, native Side Panel fallback (left-aligned width, resize, `?` explanation) | e2e: `resilience`, `page-dock` |
 | Sidebar docked in the page: every way a box escapes its room (fixed, absolute, `vw`, media queries, closed shadow roots, unreadable stylesheets), undocking gives the page back unchanged, first paint never without the sidebar, script and stylesheet disagreeing on the width, zoom, width, later menus/drawers/dialogs and menus in a layer over the window, the page changing corrected boxes, Back, an extension update, SVG files, full screen, small windows, its own button, and that the page can read neither the frame token nor the Space colours | quick: `page-fit`, `tab-previews`; e2e: `page-dock` (compares with a real window that much narrower) |
 | Sidebar docked on real sites | manual: sites change; compare a page docked with the same page in a narrower window |
 | Toggle Sidebar shortcut (docks the sidebar beside the page) | keys: `sidebar-toggle`; on `brave://` pages, where the Side Panel stands in: manual |

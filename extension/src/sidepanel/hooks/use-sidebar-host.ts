@@ -271,6 +271,7 @@ export function useSidebarHost({
     stageExpanded,
     shellRef,
     hostSidebarWidth,
+    setHostSidebarWidth,
     flyoutLeft,
     flyoutTop: stageInset,
     peekFits,

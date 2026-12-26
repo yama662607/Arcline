@@ -841,4 +841,49 @@ test.describe('Sidebar docked in the page', () => {
       expect(sy, `wheel at (${x}, ${y}) dy=${dy}`).toBe(0);
     }
   });
+
+  test('native side panel keeps the sidebar left-aligned, resizable, and explains the margin', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ overlayWidthPx: 290, theme: 'light' });
+    const panel = await arcline.context.newPage();
+    await panel.setViewportSize({ width: 440, height: 800 });
+    await panel.goto(`chrome-extension://${arcline.extensionId}/sidepanel.html`);
+    const shell = panel.locator('.arcline-shell[data-arcline-mode="sidepanel"]');
+    await expect(shell).toBeVisible();
+
+    const initialBox = await shell.boundingBox();
+    expect(initialBox?.x).toBe(0);
+    expect(Math.round(initialBox?.width ?? 0)).toBe(290);
+
+    // Bottom-right help button explains why the native side panel has a margin.
+    const helpBtn = panel.locator('[data-arcline-native-help="true"]');
+    await expect(helpBtn).toBeVisible();
+    await helpBtn.click();
+    const helpDialog = panel.locator('[data-arcline-native-help-dialog="true"]');
+    await expect(helpDialog).toBeVisible();
+    await expect(helpDialog).toContainText('brave://');
+    await panel.keyboard.press('Escape');
+    await expect(helpDialog).toBeHidden();
+
+    // Drag the right edge within the native side panel and confirm persistence.
+    const handle = panel.locator('[data-arcline-native-resize="true"]');
+    const handleBox = await handle.boundingBox();
+    expect(handleBox).not.toBeNull();
+    expect(handleBox?.height ?? 0).toBeGreaterThanOrEqual(700);
+    const hx = (handleBox?.x ?? 290) + (handleBox?.width ?? 8) / 2;
+    const hy = (handleBox?.y ?? 0) + (handleBox?.height ?? 800) / 2;
+    await panel.mouse.move(hx, hy);
+    await panel.mouse.down();
+    await panel.mouse.move(340, hy, { steps: 5 });
+    await panel.mouse.up();
+    await expect.poll(async () => Math.round((await shell.boundingBox())?.width ?? 0)).toBe(340);
+    await expect.poll(async () => (await arcline.getSettings()).overlayWidthPx).toBe(340);
+
+    // Narrower than the saved width: clamps cleanly and hides the help button so nothing overlaps.
+    await panel.setViewportSize({ width: 300, height: 800 });
+    await expect.poll(async () => Math.round((await shell.boundingBox())?.width ?? 0)).toBe(300);
+    await expect(helpBtn).toBeHidden();
+    await panel.close();
+  });
 });
