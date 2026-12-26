@@ -11,7 +11,8 @@ const DIST_DIR = resolve(EXTENSION_ROOT, 'dist');
 const OUT_DIR = resolve(EXTENSION_ROOT, 'test-results/arc-compare');
 const MAC_BRAVE_PATH = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const ARC_JSON_PATH =
-  process.env.ARC_SIDEBAR_JSON || join(homedir(), 'Library/Application Support/Arc/StorableSidebar.json');
+  process.env.ARC_SIDEBAR_JSON ||
+  join(homedir(), 'Library/Application Support/Arc/StorableSidebar.json');
 
 async function startSampleSite() {
   const server = createServer((_req, res) => {
@@ -96,7 +97,9 @@ async function main() {
     let [worker] = context.serviceWorkers();
     if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 15_000 });
     const extensionId = new URL(worker.url()).host;
-    const windowId = await worker.evaluate(async () => (await chrome.windows.getLastFocused()).id ?? 1);
+    const windowId = await worker.evaluate(
+      async () => (await chrome.windows.getLastFocused()).id ?? 1,
+    );
 
     // Open a realistic dark web page tab so the overlay & URL pill have an active web tab
     const webPage = await context.newPage();
@@ -115,7 +118,9 @@ async function main() {
     await panel.locator('input[type="file"]').setInputFiles(ARC_JSON_PATH);
     await panel.getByRole('button', { name: 'インポート実行' }).waitFor({ state: 'visible' });
     await panel.getByRole('button', { name: 'インポート実行' }).click();
-    await panel.getByRole('heading', { name: 'Arcline 設定' }).waitFor({ state: 'hidden', timeout: 25_000 });
+    await panel
+      .getByRole('heading', { name: 'Arcline 設定' })
+      .waitFor({ state: 'hidden', timeout: 25_000 });
     await panel.waitForTimeout(500);
 
     // 1. Main Space (Dark matte charcoal, 4x3 Favorites grid, real folders)

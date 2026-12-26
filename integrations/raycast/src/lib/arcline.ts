@@ -143,7 +143,10 @@ export const SITE_SEARCHES: readonly SiteSearchDef[] = [
   },
 ];
 
-export const SEARCH_ENGINE_TEMPLATES: Record<SearchEngineKind, { label: string; urlTemplate: string }> = {
+export const SEARCH_ENGINE_TEMPLATES: Record<
+  SearchEngineKind,
+  { label: string; urlTemplate: string }
+> = {
   google: { label: 'Google', urlTemplate: 'https://www.google.com/search?q=%s' },
   duckduckgo: { label: 'DuckDuckGo', urlTemplate: 'https://duckduckgo.com/?q=%s' },
   brave: { label: 'Brave Search', urlTemplate: 'https://search.brave.com/search?q=%s' },
@@ -166,7 +169,10 @@ export function normalizeUrlInput(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed || DANGEROUS_SCHEME.test(trimmed)) return null;
   if (/^https?:\/\//i.test(trimmed)) return isSafeNavigableUrl(trimmed) ? trimmed : null;
-  if (!/\s/.test(trimmed) && (/^localhost(?::\d+)?/i.test(trimmed) || /^[^./]+\.[^.]+/.test(trimmed))) {
+  if (
+    !/\s/.test(trimmed) &&
+    (/^localhost(?::\d+)?/i.test(trimmed) || /^[^./]+\.[^.]+/.test(trimmed))
+  ) {
     const prefix = /^localhost/i.test(trimmed) ? 'http' : 'https';
     const candidate = `${prefix}://${trimmed}`;
     return isSafeNavigableUrl(candidate) ? candidate : null;
@@ -202,7 +208,8 @@ export function getBrowserUserDataDir(browser: BrowserKind): string {
   const home = os.homedir();
   if (process.platform === 'win32') {
     const localAppData = process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local');
-    if (browser === 'brave') return path.join(localAppData, 'BraveSoftware', 'Brave-Browser', 'User Data');
+    if (browser === 'brave')
+      return path.join(localAppData, 'BraveSoftware', 'Brave-Browser', 'User Data');
     if (browser === 'chrome') return path.join(localAppData, 'Google', 'Chrome', 'User Data');
     return path.join(localAppData, 'Chromium', 'User Data');
   }
@@ -644,9 +651,7 @@ export function addPinToSpaceBookmarks(
   const raw = fs.readFileSync(realFile, 'utf8');
   const doc = JSON.parse(raw) as BookmarksDocument;
 
-  const root = doc.roots?.other?.children?.find(
-    (n) => n.type === 'folder' && n.name === 'Arcline',
-  );
+  const root = doc.roots?.other?.children?.find((n) => n.type === 'folder' && n.name === 'Arcline');
   if (!root) throw new Error('Other Bookmarks / Arcline folder was not found.');
 
   const spaceFolder = root.children?.find(

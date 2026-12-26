@@ -21,7 +21,15 @@
 // Exit status: 0 when every scenario passed, 1 when any failed, 2 when the setup failed.
 
 import { execFileSync, spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
@@ -151,7 +159,20 @@ const scenarios = [
     name: 'letters-back',
     what: 'Web page: hotkey three times, then ⌃A and ⌃B each move back one card',
     mru: 'ABCD',
-    keys: ['ctrl-down', HOT, 'wait:300', HOT, 'wait:300', HOT, 'wait:300', 'a', 'wait:300', 'b', 'wait:400', 'ctrl-up'],
+    keys: [
+      'ctrl-down',
+      HOT,
+      'wait:300',
+      HOT,
+      'wait:300',
+      HOT,
+      'wait:300',
+      'a',
+      'wait:300',
+      'b',
+      'wait:400',
+      'ctrl-up',
+    ],
     expect: 'C',
     surface: 'frame',
     session: { surface: 'frame', outcome: 'switch', reason: 'outcome', connected: true },
@@ -162,9 +183,22 @@ const scenarios = [
     // G is in Play, E and F in Work (see setUp); Play and Work are the last two rows.
     mru: 'EFG',
     keys: [
-      'ctrl-down', HOT, 'wait:300', 'p', 'wait:300', 'p', 'wait:300', 'n', 'wait:300', 'p', 'wait:300', 'f',
-      'wait:300', 'f',
-      'wait:2000', 'ctrl-up',
+      'ctrl-down',
+      HOT,
+      'wait:300',
+      'p',
+      'wait:300',
+      'p',
+      'wait:300',
+      'n',
+      'wait:300',
+      'p',
+      'wait:300',
+      'f',
+      'wait:300',
+      'f',
+      'wait:2000',
+      'ctrl-up',
     ],
     expect: 'E',
     surface: 'frame',
@@ -180,7 +214,18 @@ const scenarios = [
     what: 'Spaces: ⌃P wraps up to the last row, ↓ wraps back to the recent row, → one right',
     // Recent row: G (in front), F, E, … ↓ lands on F (the most recent card not in front), → on E.
     mru: 'EFG',
-    keys: ['ctrl-down', HOT, 'wait:300', 'p', 'wait:300', 'down', 'wait:300', 'right', 'wait:400', 'ctrl-up'],
+    keys: [
+      'ctrl-down',
+      HOT,
+      'wait:300',
+      'p',
+      'wait:300',
+      'down',
+      'wait:300',
+      'right',
+      'wait:400',
+      'ctrl-up',
+    ],
     expect: 'E',
     surface: 'frame',
     session: { surface: 'frame', outcome: 'switch', reason: 'outcome', connected: true },
@@ -288,25 +333,35 @@ if (!existsSync(keysBin) || statSync(keysBin).mtimeMs < statSync(keysSrc).mtimeM
   mkdirSync(dirname(keysBin), { recursive: true });
   execFileSync('swiftc', ['-O', keysSrc, '-o', keysBin], { stdio: 'inherit' });
 }
-if (!flag('--no-build')) execFileSync('pnpm', ['--dir', 'extension', 'build'], { cwd: root, stdio: 'ignore' });
+if (!flag('--no-build'))
+  execFileSync('pnpm', ['--dir', 'extension', 'build'], { cwd: root, stdio: 'ignore' });
 const dist = join(root, 'extension/dist');
-if (!existsSync(join(dist, 'manifest.json'))) fail('extension/dist is missing; run without --no-build.');
+if (!existsSync(join(dist, 'manifest.json')))
+  fail('extension/dist is missing; run without --no-build.');
 
 // The input source keys are typed with. A Japanese input method may take ⌃+letter itself.
 const inputSourceBin = join(here, '.bin/input-source');
 const inputSourceSrc = join(here, 'input-source.swift');
-if (!existsSync(inputSourceBin) || statSync(inputSourceBin).mtimeMs < statSync(inputSourceSrc).mtimeMs) {
+if (
+  !existsSync(inputSourceBin) ||
+  statSync(inputSourceBin).mtimeMs < statSync(inputSourceSrc).mtimeMs
+) {
   execFileSync('swiftc', ['-O', inputSourceSrc, '-o', inputSourceBin], { stdio: 'inherit' });
 }
 const inputSource = (id) =>
-  execFileSync(inputSourceBin, id ? [id] : [], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+  execFileSync(inputSourceBin, id ? [id] : [], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'pipe'],
+  }).trim();
 const originalInputSource = inputSource();
 const wantedInputSource = option('--input-source');
 if (wantedInputSource) {
   try {
     inputSource(wantedInputSource);
   } catch {
-    fail(`no enabled input source ${wantedInputSource} (System Settings › Keyboard › Input Sources)`);
+    fail(
+      `no enabled input source ${wantedInputSource} (System Settings › Keyboard › Input Sources)`,
+    );
   }
 }
 const restoreInputSource = () => {
@@ -393,7 +448,9 @@ async function withBrowser(fn) {
 
 async function worker(ctx) {
   const find = () =>
-    ctx.serviceWorkers().find((w) => /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(w.url()));
+    ctx
+      .serviceWorkers()
+      .find((w) => /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(w.url()));
   return find() ?? (await ctx.waitForEvent('serviceworker', { timeout: 10_000 }));
 }
 const pageOf = (ctx, name) => ctx.pages().find((p) => p.url() === `${base}/page/${name}`);
@@ -410,7 +467,8 @@ async function setUp() {
     // Brave on macOS then hands ⌃Tab to Arcline. Toggle Sidebar moves off its default ⌃G, which
     // another app may own on the machine running this.
     const suggested = await (await worker(ctx)).evaluate(
-      async () => (await chrome.commands.getAll()).find((c) => c.name === 'open-tab-switcher')?.shortcut,
+      async () =>
+        (await chrome.commands.getAll()).find((c) => c.name === 'open-tab-switcher')?.shortcut,
     );
     if (hotkey === 'q' && suggested !== '⌃Q') {
       throw new Error(`a fresh install has the Tab Switcher on "${suggested}", expected ⌃Q`);
@@ -421,13 +479,17 @@ async function setUp() {
       async ([id, tab]) => {
         const set = (commandName, keybinding) =>
           new Promise((r) =>
-            chrome.developerPrivate.updateExtensionCommand({ extensionId: id, commandName, keybinding }, () =>
-              r(chrome.runtime.lastError?.message ?? 'ok'),
+            chrome.developerPrivate.updateExtensionCommand(
+              { extensionId: id, commandName, keybinding },
+              () => r(chrome.runtime.lastError?.message ?? 'ok'),
             ),
           );
         return [
           ...(tab
-            ? [await set('open-tab-switcher', 'Ctrl+Tab'), await set('open-tab-switcher-back', 'Ctrl+Shift+Tab')]
+            ? [
+                await set('open-tab-switcher', 'Ctrl+Tab'),
+                await set('open-tab-switcher-back', 'Ctrl+Shift+Tab'),
+              ]
             : []),
           await set('toggle-sidebar', 'Ctrl+Shift+Y'),
         ];
@@ -435,23 +497,32 @@ async function setUp() {
       [extId, hotkey === 'tab'],
     );
     await page.close();
-    if (bound.some((r) => r !== 'ok')) throw new Error(`could not bind the shortcuts: ${bound.join(', ')}`);
+    if (bound.some((r) => r !== 'ok'))
+      throw new Error(`could not bind the shortcuts: ${bound.join(', ')}`);
 
     // Two more Spaces: Work with pages E and F, Play with G (created in that order, so they are the
     // last two rows of the switcher).
     const guide = await ctx.newPage();
     await guide.goto(`chrome-extension://${extId}/guide.html`);
-    await guide.evaluate(async (pages) => {
-      const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
-      const send = (cmd) => chrome.runtime.sendMessage({ arclineCommand: cmd });
-      const root = (await chrome.storage.local.get('arcline:root'))['arcline:root'];
-      for (const name of ['Work', 'Play']) await send({ type: 'createSpace', windowId: win.id, name });
-      const spaces = await chrome.bookmarks.getChildren(root.rootId);
-      const idOf = (name) => spaces.find((n) => n.title === name && !n.url)?.id;
-      for (const [space, url] of pages) {
-        await send({ type: 'openTab', windowId: win.id, spaceId: idOf(space), url });
-      }
-    }, [['Work', `${base}/page/E`], ['Work', `${base}/page/F`], ['Play', `${base}/page/G`]]);
+    await guide.evaluate(
+      async (pages) => {
+        const win = await chrome.windows.getLastFocused({ windowTypes: ['normal'] });
+        const send = (cmd) => chrome.runtime.sendMessage({ arclineCommand: cmd });
+        const root = (await chrome.storage.local.get('arcline:root'))['arcline:root'];
+        for (const name of ['Work', 'Play'])
+          await send({ type: 'createSpace', windowId: win.id, name });
+        const spaces = await chrome.bookmarks.getChildren(root.rootId);
+        const idOf = (name) => spaces.find((n) => n.title === name && !n.url)?.id;
+        for (const [space, url] of pages) {
+          await send({ type: 'openTab', windowId: win.id, spaceId: idOf(space), url });
+        }
+      },
+      [
+        ['Work', `${base}/page/E`],
+        ['Work', `${base}/page/F`],
+        ['Play', `${base}/page/G`],
+      ],
+    );
     await guide.close();
     await sleep(800);
     for (const name of 'EFG') {
@@ -465,23 +536,23 @@ async function setUp() {
 // Count the switcher windows and the hotkey commands the extension sees. The counters live in the
 // Service Worker, so a restart loses them: `__verifyBoot` tells the next snapshot it happened.
 async function instrument(ctx) {
-    await (await worker(ctx)).evaluate(() => {
-      globalThis.__verifyBoot = true;
-      chrome.windows.onCreated.addListener((w) => {
-        if (w.type !== 'popup') return;
-        globalThis.__verifyPopups = (globalThis.__verifyPopups ?? 0) + 1;
-        globalThis.__verifyPopupIds = [...(globalThis.__verifyPopupIds ?? []), w.id];
-      });
-      chrome.windows.onFocusChanged.addListener((id) => {
-        if (globalThis.__verifyPopupIds?.includes(id) && !globalThis.__verifyPopupFocusAt) {
-          globalThis.__verifyPopupFocusAt = Date.now();
-        }
-      });
-      chrome.commands.onCommand.addListener(() => {
-        globalThis.__verifyCommands = (globalThis.__verifyCommands ?? 0) + 1;
-        globalThis.__verifyCommandAt ??= Date.now();
-      });
+  await (await worker(ctx)).evaluate(() => {
+    globalThis.__verifyBoot = true;
+    chrome.windows.onCreated.addListener((w) => {
+      if (w.type !== 'popup') return;
+      globalThis.__verifyPopups = (globalThis.__verifyPopups ?? 0) + 1;
+      globalThis.__verifyPopupIds = [...(globalThis.__verifyPopupIds ?? []), w.id];
     });
+    chrome.windows.onFocusChanged.addListener((id) => {
+      if (globalThis.__verifyPopupIds?.includes(id) && !globalThis.__verifyPopupFocusAt) {
+        globalThis.__verifyPopupFocusAt = Date.now();
+      }
+    });
+    chrome.commands.onCommand.addListener(() => {
+      globalThis.__verifyCommands = (globalThis.__verifyCommands ?? 0) + 1;
+      globalThis.__verifyCommandAt ??= Date.now();
+    });
+  });
 }
 
 async function snapshot(ctx, reset = false) {
@@ -519,12 +590,16 @@ const label = (url) =>
 
 async function runKeys(steps) {
   await new Promise((resolveRun, rejectRun) => {
-    const child = spawn(keysBin, [String(brave.pid), ...steps], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const child = spawn(keysBin, [String(brave.pid), ...steps], {
+      stdio: ['ignore', 'ignore', 'pipe'],
+    });
     let err = '';
     child.stderr.on('data', (d) => {
       err += d;
     });
-    child.on('exit', (code) => (code === 0 ? resolveRun() : rejectRun(new Error(err.trim() || `keys exited ${code}`))));
+    child.on('exit', (code) =>
+      code === 0 ? resolveRun() : rejectRun(new Error(err.trim() || `keys exited ${code}`)),
+    );
   });
 }
 
@@ -567,10 +642,13 @@ async function runScenario(s) {
     if (s.internal) {
       // Opened the way a person would (a new active tab), not through CDP: a page brought to the
       // front over CDP can leave the browser's own focus, and so the hotkey, on the previous tab.
-      await (await worker(ctx)).evaluate(() => chrome.tabs.create({ url: 'chrome://settings', active: true }));
+      await (await worker(ctx)).evaluate(() =>
+        chrome.tabs.create({ url: 'chrome://settings', active: true }),
+      );
       await sleep(600);
     }
-    if (s.focusProbe) await pageOf(ctx, s.mru.at(-1))?.evaluate(() => document.getElementById('probe')?.focus());
+    if (s.focusProbe)
+      await pageOf(ctx, s.mru.at(-1))?.evaluate(() => document.getElementById('probe')?.focus());
     const state = await snapshot(ctx, true);
     if (!state.instrumented) await instrument(ctx);
     return state;
@@ -579,7 +657,9 @@ async function runScenario(s) {
   // Park the pointer in the middle of the window first: where it was left (the left edge opens
   // the sidebar on hover, and the sidebar takes focus) must not decide the result.
   const park = before.bounds
-    ? [`move:${before.bounds[0] + Math.round(before.bounds[2] / 2)},${before.bounds[1] + Math.round(before.bounds[3] / 2)}`]
+    ? [
+        `move:${before.bounds[0] + Math.round(before.bounds[2] / 2)},${before.bounds[1] + Math.round(before.bounds[3] / 2)}`,
+      ]
     : [];
   const typing = runKeys([...park, ...s.keys]);
   if (s.screenshotAt && before.bounds) {
@@ -591,7 +671,9 @@ async function runScenario(s) {
     if (s.surface === 'frame') {
       const dark = darkShareNearCenter(file);
       if (dark < 0.5) {
-        problems.push(`the list was not on screen while ⌃ was held (${Math.round(dark * 100)}% dark near the middle of the page)`);
+        problems.push(
+          `the list was not on screen while ⌃ was held (${Math.round(dark * 100)}% dark near the middle of the page)`,
+        );
       }
     }
   }
@@ -601,7 +683,9 @@ async function runScenario(s) {
   await withBrowser(async (ctx) => {
     const after = await snapshot(ctx);
     if (!after.instrumented) {
-      problems.push('the Service Worker restarted during the scenario, so its counters are gone; run it again');
+      problems.push(
+        'the Service Worker restarted during the scenario, so its counters are gone; run it again',
+      );
     }
     if (s.session) {
       const last = after.lastSession;
@@ -610,7 +694,8 @@ async function runScenario(s) {
       if (!seen) problems.push('the Tab Switcher never ran a session');
       else {
         for (const [key, want] of Object.entries(s.session)) {
-          if (seen[key] !== want) problems.push(`switcher session ${key} was ${seen[key]}, expected ${want}`);
+          if (seen[key] !== want)
+            problems.push(`switcher session ${key} was ${seen[key]}, expected ${want}`);
         }
       }
     }
@@ -625,10 +710,14 @@ async function runScenario(s) {
       );
     }
     if (s.surface === 'frame' && after.lastSession) {
-      console.log(`   ${s.name}: list connected ${after.lastSession.connectedMs ?? '-'} ms after the hotkey`);
+      console.log(
+        `   ${s.name}: list connected ${after.lastSession.connectedMs ?? '-'} ms after the hotkey`,
+      );
     }
     if (s.surface === 'window' && after.popupFocusMs !== null) {
-      console.log(`   ${s.name}: switcher window focused ${after.popupFocusMs} ms after the hotkey`);
+      console.log(
+        `   ${s.name}: switcher window focused ${after.popupFocusMs} ms after the hotkey`,
+      );
     }
     if (s.surface === 'window' && after.popupsCreated !== 1) {
       problems.push(`expected the switcher window, ${after.popupsCreated} opened`);
@@ -662,10 +751,14 @@ let failed = 0;
 try {
   await setUp();
   console.log(`Hotkey ⌃${hotkey === 'q' ? 'Q' : 'Tab'}, input source ${inputSource()}.`);
-  console.log(`Arcline real-key checks (${selected.length}). The test browser takes the keyboard; do not type.`);
+  console.log(
+    `Arcline real-key checks (${selected.length}). The test browser takes the keyboard; do not type.`,
+  );
   mkdirSync(outDir, { recursive: true });
   for (const s of selected) {
-    const problems = await runScenario(s).catch((err) => [String(err?.message ?? err).split('\n')[0]]);
+    const problems = await runScenario(s).catch((err) => [
+      String(err?.message ?? err).split('\n')[0],
+    ]);
     if (problems.length) failed += 1;
     console.log(`${problems.length ? 'FAIL' : 'PASS'} ${s.name.padEnd(16)} ${s.what}`);
     for (const p of problems) console.log(`     ${p}`);

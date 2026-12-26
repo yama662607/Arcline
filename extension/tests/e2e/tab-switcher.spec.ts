@@ -59,7 +59,9 @@ test.describe('Tab Switcher across Spaces', () => {
         arcline.worker.evaluate(
           async ([w, want]) => {
             const res = await chrome.storage.session.get('arcline:activeSpaces');
-            return (res['arcline:activeSpaces'] as Record<number, string> | undefined)?.[w] === want;
+            return (
+              (res['arcline:activeSpaces'] as Record<number, string> | undefined)?.[w] === want
+            );
           },
           [windowId, spaceIds.Play] as const,
         ),
@@ -113,7 +115,9 @@ test.describe('Tab Switcher across Spaces', () => {
     // A key the user did not bind (⌃K) neither moves the selection nor reaches the page.
     await play.evaluate(() => {
       (window as { sawKey?: string[] }).sawKey = [];
-      window.addEventListener('keydown', (e) => (window as { sawKey?: string[] }).sawKey?.push(e.code));
+      window.addEventListener('keydown', (e) =>
+        (window as { sawKey?: string[] }).sawKey?.push(e.code),
+      );
     });
     await play.keyboard.press('k');
     await play.waitForTimeout(150);
@@ -338,7 +342,9 @@ test.describe('Start Guide: Tab Switcher step', () => {
     await onb.bringToFront();
     await onb.evaluate(() => window.dispatchEvent(new Event('focus')));
     await expect(onb.getByTestId('onboarding-switcher-unbound')).toBeVisible();
-    await expect(onb.getByRole('heading', { level: 1 })).toHaveText('Switch tabs from the keyboard');
+    await expect(onb.getByRole('heading', { level: 1 })).toHaveText(
+      'Switch tabs from the keyboard',
+    );
     await expect(onb.getByTestId('onboarding-switcher-practice')).toHaveCount(0);
   });
 });
@@ -486,9 +492,17 @@ test('cards show a picture of each page seen, kept only in session memory', asyn
   const alpha = await open('alpha');
   const beta = await open('beta');
   const gamma = await open('gamma');
-  const ids = { alpha: await tabIdOf('alpha'), beta: await tabIdOf('beta'), gamma: await tabIdOf('gamma') };
+  const ids = {
+    alpha: await tabIdOf('alpha'),
+    beta: await tabIdOf('beta'),
+    gamma: await tabIdOf('gamma'),
+  };
   // Each page is captured once it has been in front for a moment.
-  for (const [name, page] of [['alpha', alpha], ['beta', beta], ['gamma', gamma]] as const) {
+  for (const [name, page] of [
+    ['alpha', alpha],
+    ['beta', beta],
+    ['gamma', gamma],
+  ] as const) {
     await arcline.worker.evaluate((id) => chrome.tabs.update(id, { active: true }), ids[name]);
     await page.bringToFront();
     await expect.poll(stored, { timeout: 5_000 }).toHaveProperty(String(ids[name]));
@@ -501,10 +515,10 @@ test('cards show a picture of each page seen, kept only in session memory', asyn
   ).toEqual([]);
 
   // Beta moves on to another page while in the background: its old picture is not shown.
-  await arcline.worker.evaluate(
-    ([id, url]) => chrome.tabs.update(id, { url }),
-    [ids.beta, `${arcline.serverUrl}/page/delta`] as const,
-  );
+  await arcline.worker.evaluate(([id, url]) => chrome.tabs.update(id, { url }), [
+    ids.beta,
+    `${arcline.serverUrl}/page/delta`,
+  ] as const);
   await expect.poll(() => tabIdOf('delta')).toBe(ids.beta);
 
   await gamma.bringToFront();
@@ -554,7 +568,10 @@ test('no picture is taken while Arcline’s sidebar covers the page', async ({ a
       async (key) => key in (await chrome.storage.session.get(key)),
       `arcline:preview:${id}`,
     );
-  await arcline.worker.evaluate((tabId) => chrome.tabs.sendMessage(tabId, { arclineOverlay: 'open' }), id);
+  await arcline.worker.evaluate(
+    (tabId) => chrome.tabs.sendMessage(tabId, { arclineOverlay: 'open' }),
+    id,
+  );
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -570,11 +587,16 @@ test('no picture is taken while Arcline’s sidebar covers the page', async ({ a
   await page.waitForTimeout(1500);
   expect(await hasPreview()).toBe(false);
   // Once it is out of the way, the page is taken.
-  await arcline.worker.evaluate((tabId) => chrome.tabs.sendMessage(tabId, { arclineOverlay: 'close' }), id);
+  await arcline.worker.evaluate(
+    (tabId) => chrome.tabs.sendMessage(tabId, { arclineOverlay: 'close' }),
+    id,
+  );
   await expect.poll(hasPreview, { timeout: 6_000 }).toBe(true);
 });
 
-test('the page left at the hotkey gets its picture while the switcher is open', async ({ arcline }) => {
+test('the page left at the hotkey gets its picture while the switcher is open', async ({
+  arcline,
+}) => {
   const first = await arcline.context.newPage();
   await first.goto(`${arcline.serverUrl}/page/alpha`);
   const page = await arcline.context.newPage();
@@ -591,16 +613,15 @@ test('the page left at the hotkey gets its picture while the switcher is open', 
   await arcline.pressSwitcherHotkey();
   const frame = () => page.frames().find((f) => f.url().includes('/tab-switcher.html'));
   await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
-  await expect(
-    frame()!.locator(`.row.recent .card[data-tab-id="${id}"] img.shot`),
-  ).toBeVisible();
+  await expect(frame()!.locator(`.row.recent .card[data-tab-id="${id}"] img.shot`)).toBeVisible();
   // A picture stored while the list is open shows up on its card without reopening.
   const alpha = await arcline.worker.evaluate(async (url) => {
     const [tab] = await chrome.tabs.query({ url });
-    const data =
-      'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
+    const data = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==';
     if (tab?.id !== undefined) {
-      await chrome.storage.session.set({ [`arcline:preview:${tab.id}`]: { url: tab.url, at: 1, data } });
+      await chrome.storage.session.set({
+        [`arcline:preview:${tab.id}`]: { url: tab.url, at: 1, data },
+      });
     }
     return { id: tab?.id ?? -1, data };
   }, `${arcline.serverUrl}/page/alpha`);
@@ -658,12 +679,16 @@ test('⌫ and Delete close the selected tab and keep the switcher open', async (
   await front.keyboard.up('Control');
   await expect
     .poll(() =>
-      arcline.worker.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id),
+      arcline.worker.evaluate(
+        async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]?.id,
+      ),
     )
     .toBe(ids.alpha);
 });
 
-test('⌫ on the tab the switcher is drawn in closes that tab and the switcher', async ({ arcline }) => {
+test('⌫ on the tab the switcher is drawn in closes that tab and the switcher', async ({
+  arcline,
+}) => {
   const other = await arcline.context.newPage();
   await other.goto(`${arcline.serverUrl}/page/alpha`);
   const front = await arcline.context.newPage();
@@ -682,7 +707,9 @@ test('⌫ on the tab the switcher is drawn in closes that tab and the switcher',
   // Back to the first card: the tab in front.
   await front.keyboard.press('ArrowLeft');
   await expect
-    .poll(async () => Number(await frame()?.locator('[aria-selected="true"]').getAttribute('data-tab-id')))
+    .poll(async () =>
+      Number(await frame()?.locator('[aria-selected="true"]').getAttribute('data-tab-id')),
+    )
     .toBe(frontId);
   await front.keyboard.press('Backspace');
   await expect
@@ -693,7 +720,9 @@ test('⌫ on the tab the switcher is drawn in closes that tab and the switcher',
   // The next press opens a new switcher: the old one did not stay open behind the closed tab.
   expect(
     await arcline.worker.evaluate(
-      () => (globalThis as { arclineTabSwitcherLast?: { reason?: string } }).arclineTabSwitcherLast?.reason,
+      () =>
+        (globalThis as { arclineTabSwitcherLast?: { reason?: string } }).arclineTabSwitcherLast
+          ?.reason,
     ),
   ).toBe('closed-origin');
 });

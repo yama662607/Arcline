@@ -12,7 +12,16 @@
 // The package is release/arcline-<manifest version>-cws.zip unless listing.json names another.
 
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { join, resolve } from 'node:path';
 
 export const DEFAULT_SETTINGS = {
@@ -31,9 +40,13 @@ const SCREENSHOT_SIZES = ['1280x800', '640x400'];
 const DESCRIPTION_LIMIT = 16000;
 
 function imageInfo(path) {
-  const out = execFileSync('sips', ['-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'hasAlpha', path], {
-    encoding: 'utf8',
-  });
+  const out = execFileSync(
+    'sips',
+    ['-g', 'pixelWidth', '-g', 'pixelHeight', '-g', 'hasAlpha', path],
+    {
+      encoding: 'utf8',
+    },
+  );
   const value = (key) => out.match(new RegExp(`${key}: (\\S+)`))?.[1];
   return {
     size: `${value('pixelWidth')}x${value('pixelHeight')}`,
@@ -73,11 +86,14 @@ export function loadListing({ repoRoot, dir, manifestVersion }) {
     repoRoot,
     settings.package ?? `release/arcline-${manifestVersion}-cws.zip`,
   );
-  if (!existsSync(packagePath)) problems.push(`Package not found: ${packagePath} (run just package)`);
+  if (!existsSync(packagePath))
+    problems.push(`Package not found: ${packagePath} (run just package)`);
 
   const languages = readdirSync(dir)
     .filter((name) => name !== 'global' && statSync(join(dir, name)).isDirectory())
-    .sort((a, b) => (a === settings.defaultLanguage ? -1 : b === settings.defaultLanguage ? 1 : a.localeCompare(b)))
+    .sort((a, b) =>
+      a === settings.defaultLanguage ? -1 : b === settings.defaultLanguage ? 1 : a.localeCompare(b),
+    )
     .map((lang) => {
       const descriptionPath = join(dir, lang, 'description.txt');
       const description = existsSync(descriptionPath)
@@ -85,17 +101,23 @@ export function loadListing({ repoRoot, dir, manifestVersion }) {
         : '';
       if (!description) problems.push(`${descriptionPath}: missing or empty`);
       if (description.length > DESCRIPTION_LIMIT) {
-        problems.push(`${descriptionPath}: ${description.length} chars, limit ${DESCRIPTION_LIMIT}`);
+        problems.push(
+          `${descriptionPath}: ${description.length} chars, limit ${DESCRIPTION_LIMIT}`,
+        );
       }
       // 1.0.4 was rejected for "excessive keywords" over a list like "gh, yt, wiki, gpt, pplx, g".
-      const keywordRun = description.match(/(?:\b[A-Za-z0-9][\w.+-]{0,5}(?:, |、)){4,}[A-Za-z0-9][\w.+-]{0,5}\b/);
+      const keywordRun = description.match(
+        /(?:\b[A-Za-z0-9][\w.+-]{0,5}(?:, |、)){4,}[A-Za-z0-9][\w.+-]{0,5}\b/,
+      );
       if (keywordRun) {
         problems.push(
           `${descriptionPath}: "${keywordRun[0]}" reads as a keyword list, which the store rejects as spam`,
         );
       }
       if (/`|\*\*/.test(description)) {
-        problems.push(`${descriptionPath}: contains Markdown (\` or **); the store shows it literally`);
+        problems.push(
+          `${descriptionPath}: contains Markdown (\` or **); the store shows it literally`,
+        );
       }
       const screenshots = listImages(join(dir, lang, 'screenshots'));
       if (screenshots.length === 0 || screenshots.length > 5) {
@@ -140,7 +162,12 @@ function tableImages(markdown, rowPattern, column) {
   return markdown
     .split('\n')
     .filter((line) => rowPattern.test(line))
-    .map((line) => line.split('|').map((cell) => cell.trim())[column + 1].replace(/`/g, ''));
+    .map((line) =>
+      line
+        .split('|')
+        .map((cell) => cell.trim())
+        [column + 1].replace(/`/g, ''),
+    );
 }
 
 /**
@@ -163,7 +190,10 @@ export function prepareFromDocs({ repoRoot, dir }) {
     mkdirSync(join(dir, lang, 'screenshots'), { recursive: true });
     writeFileSync(join(dir, lang, 'description.txt'), description);
     tableImages(markdown, /^\| Screenshot \d/, columns[lang]).forEach((rel, index) => {
-      const name = rel.split('/').pop().replace(/^arcline-/, '');
+      const name = rel
+        .split('/')
+        .pop()
+        .replace(/^arcline-/, '');
       copyFileSync(join(repoRoot, rel), join(dir, lang, 'screenshots', `${index + 1}-${name}`));
     });
   }

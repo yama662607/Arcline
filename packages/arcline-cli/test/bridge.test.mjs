@@ -63,7 +63,18 @@ test('arcline-bridge relays JSON-RPC over Unix socket and 4-byte Native Messagin
     let stderr = '';
     const code = await main(
       ['site-search', 'edit', '--prefix', 'docs', '--label', 'Internal Docs', '--json'],
-      { stdout: { write: (s) => { stdout += s; } }, stderr: { write: (s) => { stderr += s; } } },
+      {
+        stdout: {
+          write: (s) => {
+            stdout += s;
+          },
+        },
+        stderr: {
+          write: (s) => {
+            stderr += s;
+          },
+        },
+      },
     );
     assert.equal(code, 0, stderr);
     const envelope = JSON.parse(stdout);
@@ -138,11 +149,14 @@ test('write methods are never re-sent after the bridge drops a request mid-fligh
   await withFakeBridge(
     (_req, socket) => socket.end(),
     async (received) => {
-      await assert.rejects(callBridge('pin.add', { space: 'Main', url: 'https://example.com' }), (err) => {
-        assert.equal(err.code, 'BRIDGE_CLOSED');
-        assert.match(err.message, /may or may not have been applied/);
-        return true;
-      });
+      await assert.rejects(
+        callBridge('pin.add', { space: 'Main', url: 'https://example.com' }),
+        (err) => {
+          assert.equal(err.code, 'BRIDGE_CLOSED');
+          assert.match(err.message, /may or may not have been applied/);
+          return true;
+        },
+      );
       assert.deepEqual(received, ['pin.add']);
     },
   );

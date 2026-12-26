@@ -283,7 +283,11 @@ export default function SearchArclineCommand() {
               ]}
               actions={
                 <ActionPanel>
-                  <Action title="Switch to Tab" icon={Icon.ArrowRight} onAction={() => void focusTab(tab)} />
+                  <Action
+                    title="Switch to Tab"
+                    icon={Icon.ArrowRight}
+                    onAction={() => void focusTab(tab)}
+                  />
                   <Action
                     title="Add to Favorites"
                     icon={Icon.Star}
@@ -359,9 +363,7 @@ export default function SearchArclineCommand() {
               subtitle={pin.folderPath.length > 0 ? pin.folderPath.join(' / ') : pin.url}
               accessories={[
                 ...(isOpen ? [{ tag: { value: 'Open ↗', color: Color.Green } }] : []),
-                ...(pin.spaceName
-                  ? [{ tag: { value: pin.spaceName, color: Color.Purple } }]
-                  : []),
+                ...(pin.spaceName ? [{ tag: { value: pin.spaceName, color: Color.Purple } }] : []),
               ]}
               actions={
                 <ActionPanel>
@@ -431,7 +433,9 @@ export default function SearchArclineCommand() {
               <ActionPanel>
                 <Action
                   title="Search Web"
-                  onAction={() => void openTarget(buildWebSearchUrl(prefs.searchEngine, query), true)}
+                  onAction={() =>
+                    void openTarget(buildWebSearchUrl(prefs.searchEngine, query), true)
+                  }
                 />
               </ActionPanel>
             }

@@ -10,6 +10,7 @@ export default async function PinCurrentTabCommand() {
   await showToast({
     style: Toast.Style.Failure,
     title: 'Could not pin active tab',
-    message: 'Ensure Arcline Live Bridge is installed (`arcline bridge install`) and an http(s) tab is active.',
+    message:
+      'Ensure Arcline Live Bridge is installed (`arcline bridge install`) and an http(s) tab is active.',
   });
 }

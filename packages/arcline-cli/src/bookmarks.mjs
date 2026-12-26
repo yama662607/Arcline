@@ -5,21 +5,32 @@ import { CliError, countNodes, durableWrite, portable, readJson, sanitizeUrl } f
 import { browserRunning } from './profiles.mjs';
 
 export function arclineRoot(document) {
-  const matches = document?.roots?.other?.children?.filter(n => n.type === 'folder' && n.name === 'Arcline') ?? [];
-  if (matches.length > 1) throw new CliError('AMBIGUOUS_ROOT', 'Multiple Arcline folders exist in Other Bookmarks. Resolve the duplicate folders first.');
-  if (!matches.length) throw new CliError('NO_ARCLINE_ROOT', 'Other Bookmarks / Arcline is missing. Initialize Arcline in the browser first.');
+  const matches =
+    document?.roots?.other?.children?.filter((n) => n.type === 'folder' && n.name === 'Arcline') ??
+    [];
+  if (matches.length > 1)
+    throw new CliError(
+      'AMBIGUOUS_ROOT',
+      'Multiple Arcline folders exist in Other Bookmarks. Resolve the duplicate folders first.',
+    );
+  if (!matches.length)
+    throw new CliError(
+      'NO_ARCLINE_ROOT',
+      'Other Bookmarks / Arcline is missing. Initialize Arcline in the browser first.',
+    );
   return matches[0];
 }
 
 function cleanNode(node, includeIds = false) {
   const idPart = includeIds && node.id !== undefined ? { id: String(node.id) } : {};
-  if (node.type === 'url') return { ...idPart, kind: 'pin', title: node.name || node.url, url: node.url };
+  if (node.type === 'url')
+    return { ...idPart, kind: 'pin', title: node.name || node.url, url: node.url };
   if (node.type === 'folder') {
     return {
       ...idPart,
       kind: 'folder',
       title: node.name || '',
-      children: (node.children ?? []).map(child => cleanNode(child, includeIds)).filter(Boolean),
+      children: (node.children ?? []).map((child) => cleanNode(child, includeIds)).filter(Boolean),
     };
   }
   return null;
@@ -38,7 +49,7 @@ export function treeAllRoots(document, rootFilter = '') {
     if (filter && filter !== 'all' && filter !== key) continue;
     const node = document?.roots?.[prop];
     if (!node || typeof node !== 'object') continue;
-    const nodes = (node.children ?? []).map(child => cleanNode(child, true)).filter(Boolean);
+    const nodes = (node.children ?? []).map((child) => cleanNode(child, true)).filter(Boolean);
     roots.push({
       key,
       id: node.id !== undefined ? String(node.id) : null,
@@ -56,9 +67,9 @@ export function extractExternalRoots(document, { includeIds = false } = {}) {
     const node = document?.roots?.[prop];
     if (!node || typeof node !== 'object') continue;
     const rawChildren = (node.children ?? []).filter(
-      child => !(key === 'other' && child.type === 'folder' && child.name === 'Arcline'),
+      (child) => !(key === 'other' && child.type === 'folder' && child.name === 'Arcline'),
     );
-    const nodes = rawChildren.map(child => cleanNode(child, includeIds)).filter(Boolean);
+    const nodes = rawChildren.map((child) => cleanNode(child, includeIds)).filter(Boolean);
     roots.push({
       key,
       ...(includeIds && node.id !== undefined ? { id: String(node.id) } : {}),
@@ -76,9 +87,16 @@ export function exportBookmarks(document, { includeIds = false, allRoots = false
   const spaces = [];
   for (const node of root.children ?? []) {
     if (node.type !== 'folder') continue;
-    const children = (node.children ?? []).map(child => cleanNode(child, includeIds)).filter(Boolean);
+    const children = (node.children ?? [])
+      .map((child) => cleanNode(child, includeIds))
+      .filter(Boolean);
     if (node.name === 'Favorites') favorites.push(...children);
-    else spaces.push({ ...(includeIds && node.id !== undefined ? { id: String(node.id) } : {}), name: node.name, pinned: children });
+    else
+      spaces.push({
+        ...(includeIds && node.id !== undefined ? { id: String(node.id) } : {}),
+        name: node.name,
+        pinned: children,
+      });
   }
   const base = portable(favorites, spaces);
   if (!allRoots) return base;
@@ -90,7 +108,7 @@ export function listSpaces(document, { includeIds = false } = {}) {
   return {
     favorites: workspace.favorites,
     favoriteCounts: countNodes(workspace.favorites),
-    spaces: workspace.spaces.map(space => ({
+    spaces: workspace.spaces.map((space) => ({
       ...(includeIds && space.id !== undefined ? { id: space.id } : {}),
       name: space.name,
       ...countNodes(space.pinned),
@@ -106,7 +124,11 @@ export function searchBookmarks(document, query, { includeIds = false } = {}) {
   function walk(nodes, source, space, parents = []) {
     for (const node of nodes) {
       const location = [...parents, node.title];
-      if ([node.title, node.url, space, ...parents].filter(Boolean).some(s => s.toLowerCase().includes(needle))) {
+      if (
+        [node.title, node.url, space, ...parents]
+          .filter(Boolean)
+          .some((s) => s.toLowerCase().includes(needle))
+      ) {
         results.push({
           ...(includeIds && node.id !== undefined ? { id: node.id } : {}),
           source,
@@ -129,14 +151,17 @@ export function treeBookmarks(document, spaceRef) {
   const workspace = exportBookmarks(document, { includeIds: true });
   if (spaceRef) {
     const trimmed = spaceRef.trim();
-    const byId = workspace.spaces.find(s => s.id === trimmed);
-    const byName = workspace.spaces.filter(s => s.name === trimmed);
+    const byId = workspace.spaces.find((s) => s.id === trimmed);
+    const byName = workspace.spaces.filter((s) => s.name === trimmed);
     let target = byId;
     if (!target) {
       if (byName.length === 1) target = byName[0];
       else if (byName.length > 1) {
-        const ids = byName.map(s => s.id).join(', ');
-        throw new CliError('AMBIGUOUS_SPACE', `Multiple Spaces named ${JSON.stringify(trimmed)} (candidate IDs: ${ids}); specify the Space ID instead.`);
+        const ids = byName.map((s) => s.id).join(', ');
+        throw new CliError(
+          'AMBIGUOUS_SPACE',
+          `Multiple Spaces named ${JSON.stringify(trimmed)} (candidate IDs: ${ids}); specify the Space ID instead.`,
+        );
       } else {
         throw new CliError('INVALID_SPACE', `Space not found: ${JSON.stringify(trimmed)}.`);
       }
@@ -148,7 +173,7 @@ export function treeBookmarks(document, spaceRef) {
   }
   return {
     favorites: workspace.favorites,
-    spaces: workspace.spaces.map(s => ({
+    spaces: workspace.spaces.map((s) => ({
       id: s.id,
       name: s.name,
       ...countNodes(s.pinned),
@@ -173,12 +198,14 @@ export function lintWorkspace({ favorites = [], spaces = [], externalRoots = [] 
   for (const [name, list] of spaceByName.entries()) {
     if (list.length > 1) {
       const sigs = new Set(
-        list.map(s => folderSignature({ kind: 'folder', title: s.name, children: s.nodes ?? s.pinned ?? [] })),
+        list.map((s) =>
+          folderSignature({ kind: 'folder', title: s.name, children: s.nodes ?? s.pinned ?? [] }),
+        ),
       );
       duplicateSpaces.push({
         name,
         count: list.length,
-        ids: list.map(s => s.id ?? null),
+        ids: list.map((s) => s.id ?? null),
         identicalContent: sigs.size === 1,
       });
     }
@@ -204,7 +231,13 @@ export function lintWorkspace({ favorites = [], spaces = [], externalRoots = [] 
         }
       } else if (node.kind === 'pin' && node.url) {
         const occ = urlOccurrences.get(node.url) ?? [];
-        occ.push({ id: node.id ?? null, space: scopeName, inArcline, path: nodePath, title: node.title });
+        occ.push({
+          id: node.id ?? null,
+          space: scopeName,
+          inArcline,
+          path: nodePath,
+          title: node.title,
+        });
         urlOccurrences.set(node.url, occ);
         if (/^https?:\/\//i.test(node.title.trim())) {
           const titleNorm = node.title.trim().replace(/\/+$/, '');
@@ -230,7 +263,7 @@ export function lintWorkspace({ favorites = [], spaces = [], externalRoots = [] 
           parentPath,
           title,
           count: list.length,
-          ids: list.map(n => n.id ?? null),
+          ids: list.map((n) => n.id ?? null),
           identicalContent: sigs.size === 1,
         });
       }
@@ -244,7 +277,7 @@ export function lintWorkspace({ favorites = [], spaces = [], externalRoots = [] 
   for (const ext of externalRoots) {
     const label = ext.title || ext.key || 'External';
     const filteredNodes = (ext.nodes ?? []).filter(
-      n => !(ext.key === 'other' && n.kind === 'folder' && n.title === 'Arcline'),
+      (n) => !(ext.key === 'other' && n.kind === 'folder' && n.title === 'Arcline'),
     );
     checkSiblings(filteredNodes, label, [label], false);
   }
@@ -252,8 +285,8 @@ export function lintWorkspace({ favorites = [], spaces = [], externalRoots = [] 
   const duplicateUrls = [];
   for (const [url, occurrences] of urlOccurrences.entries()) {
     if (occurrences.length > 1) {
-      const hasArcline = occurrences.some(o => o.inArcline);
-      const hasExternal = occurrences.some(o => !o.inArcline);
+      const hasArcline = occurrences.some((o) => o.inArcline);
+      const hasExternal = occurrences.some((o) => !o.inArcline);
       duplicateUrls.push({
         url,
         count: occurrences.length,
@@ -268,11 +301,11 @@ export function lintWorkspace({ favorites = [], spaces = [], externalRoots = [] 
       duplicateSpaces: duplicateSpaces.length,
       duplicateFolders: duplicateFolders.length,
       duplicateUrls: duplicateUrls.length,
-      crossRootDuplicateUrls: duplicateUrls.filter(d => d.crossRoot).length,
+      crossRootDuplicateUrls: duplicateUrls.filter((d) => d.crossRoot).length,
       extraUrlCopies: duplicateUrls.reduce((sum, item) => sum + item.count - 1, 0),
       emptyFolders: emptyFolders.length,
       urlAsTitlePins: urlAsTitlePins.length,
-      mismatchedUrlTitlePins: urlAsTitlePins.filter(p => p.mismatchedUrl).length,
+      mismatchedUrlTitlePins: urlAsTitlePins.filter((p) => p.mismatchedUrl).length,
     },
     duplicateSpaces,
     duplicateFolders,
@@ -299,7 +332,8 @@ export function bookmarkChecksum(document, algorithm = 'md5') {
     if (node.type === 'url') hash.update(node.url);
     else for (const child of node.children ?? []) walk(child);
   }
-  for (const key of ['bookmark_bar', 'other', 'synced']) if (document.roots[key]) walk(document.roots[key]);
+  for (const key of ['bookmark_bar', 'other', 'synced'])
+    if (document.roots[key]) walk(document.roots[key]);
   return hash.digest('hex');
 }
 
@@ -307,30 +341,52 @@ export function addPinToDocument(document, { space, url, title, folder }) {
   const cleanUrl = sanitizeUrl(url);
   if (!space?.trim()) throw new CliError('INVALID_SPACE', '--space is required.');
   const root = arclineRoot(document);
-  const matches = (root.children ?? []).filter(n => n.type === 'folder' && n.name === space && n.name !== 'Favorites');
+  const matches = (root.children ?? []).filter(
+    (n) => n.type === 'folder' && n.name === space && n.name !== 'Favorites',
+  );
   if (matches.length !== 1) {
-    const extra = matches.length > 1 ? ` (candidate IDs: ${matches.map(m => m.id).join(', ')})` : '';
-    throw new CliError('INVALID_SPACE', `Expected one existing Space named ${JSON.stringify(space)}; found ${matches.length}${extra}.`);
+    const extra =
+      matches.length > 1 ? ` (candidate IDs: ${matches.map((m) => m.id).join(', ')})` : '';
+    throw new CliError(
+      'INVALID_SPACE',
+      `Expected one existing Space named ${JSON.stringify(space)}; found ${matches.length}${extra}.`,
+    );
   }
   let maxId = 0n;
   function scan(node) {
     if (/^\d+$/.test(String(node.id))) maxId = BigInt(node.id) > maxId ? BigInt(node.id) : maxId;
     for (const child of node.children ?? []) scan(child);
   }
-  for (const node of Object.values(document.roots)) if (node && typeof node === 'object') scan(node);
+  for (const node of Object.values(document.roots))
+    if (node && typeof node === 'object') scan(node);
   const timestamp = (BigInt(Date.now()) * 1000n + 11644473600000000n).toString();
-  const makeNode = (type, name) => ({ id: String(++maxId), guid: randomUUID(), type, name,
-    date_added: timestamp, date_last_used: '0', ...(type === 'folder' ? { date_modified: timestamp, children: [] } : {}) });
+  const makeNode = (type, name) => ({
+    id: String(++maxId),
+    guid: randomUUID(),
+    type,
+    name,
+    date_added: timestamp,
+    date_last_used: '0',
+    ...(type === 'folder' ? { date_modified: timestamp, children: [] } : {}),
+  });
   let parent = matches[0];
   const ancestors = [document.roots.other, root, parent];
   if (folder !== undefined) {
-    const parts = folder.split('/').map(s => s.trim());
-    if (parts.some(s => !s || s === '.' || s === '..')) throw new CliError('INVALID_FOLDER', '--folder must be a nonempty slash-separated folder path.');
+    const parts = folder.split('/').map((s) => s.trim());
+    if (parts.some((s) => !s || s === '.' || s === '..'))
+      throw new CliError(
+        'INVALID_FOLDER',
+        '--folder must be a nonempty slash-separated folder path.',
+      );
     for (const part of parts) {
-      const folders = (parent.children ?? []).filter(n => n.type === 'folder' && n.name === part);
-      if (folders.length > 1) throw new CliError('AMBIGUOUS_FOLDER', `Multiple folders named ${part}.`);
+      const folders = (parent.children ?? []).filter((n) => n.type === 'folder' && n.name === part);
+      if (folders.length > 1)
+        throw new CliError('AMBIGUOUS_FOLDER', `Multiple folders named ${part}.`);
       let child = folders[0];
-      if (!child) { child = makeNode('folder', part); (parent.children ??= []).push(child); }
+      if (!child) {
+        child = makeNode('folder', part);
+        (parent.children ??= []).push(child);
+      }
       parent = child;
       ancestors.push(parent);
     }
@@ -339,7 +395,8 @@ export function addPinToDocument(document, { space, url, title, folder }) {
   (parent.children ??= []).push(pin);
   for (const ancestor of ancestors) ancestor.date_modified = timestamp;
   document.checksum = bookmarkChecksum(document);
-  if ('checksum_sha256' in document) document.checksum_sha256 = bookmarkChecksum(document, 'sha256');
+  if ('checksum_sha256' in document)
+    document.checksum_sha256 = bookmarkChecksum(document, 'sha256');
   return pin;
 }
 
@@ -348,9 +405,14 @@ export function addPin(profile, options, { checkRunning = browserRunning } = {})
   const file = fs.realpathSync(profile.bookmarks);
   const lock = `${file}.arcline.lock`;
   let lockFd;
-  try { lockFd = fs.openSync(lock, 'wx', 0o600); }
-  catch (error) {
-    if (error.code === 'EEXIST') throw new CliError('WRITE_LOCKED', `Another writer may be active: ${lock}. Remove this lock only after confirming no arcline process is writing.`);
+  try {
+    lockFd = fs.openSync(lock, 'wx', 0o600);
+  } catch (error) {
+    if (error.code === 'EEXIST')
+      throw new CliError(
+        'WRITE_LOCKED',
+        `Another writer may be active: ${lock}. Remove this lock only after confirming no arcline process is writing.`,
+      );
     throw error;
   }
   const temporary = `${file}.arcline-${randomUUID()}.tmp`;
@@ -359,9 +421,10 @@ export function addPin(profile, options, { checkRunning = browserRunning } = {})
   function guardBrowser() {
     const running = checkRunning(profile.browser);
     if (running !== false) {
-      const message = running === true
-        ? 'Browser is running. It may overwrite bookmark edits. Quit it before writing, or explicitly use --force.'
-        : 'Could not verify whether the browser is running. Quit it and retry, or explicitly use --force.';
+      const message =
+        running === true
+          ? 'Browser is running. It may overwrite bookmark edits. Quit it before writing, or explicitly use --force.'
+          : 'Could not verify whether the browser is running. Quit it and retry, or explicitly use --force.';
       if (!options.force) throw new CliError('BROWSER_RUNNING', message);
       if (!warnings.includes(message)) warnings.push(message);
     }
@@ -377,15 +440,29 @@ export function addPin(profile, options, { checkRunning = browserRunning } = {})
     backup = `${file}.arcline-${Date.now()}-${randomUUID()}.bak`;
     durableWrite(backup, original);
     guardBrowser();
-    if (!fs.readFileSync(file).equals(original)) throw new CliError('CONCURRENT_CHANGE', 'Bookmarks changed while preparing the edit; no changes were written. Retry after closing the browser.');
+    if (!fs.readFileSync(file).equals(original))
+      throw new CliError(
+        'CONCURRENT_CHANGE',
+        'Bookmarks changed while preparing the edit; no changes were written. Retry after closing the browser.',
+      );
     fs.renameSync(temporary, file);
     // Windows does not support opening directories for fsync.
     if (process.platform !== 'win32') {
       const directory = fs.openSync(path.dirname(file), 'r');
-      try { fs.fsyncSync(directory); } finally { fs.closeSync(directory); }
+      try {
+        fs.fsyncSync(directory);
+      } finally {
+        fs.closeSync(directory);
+      }
     }
-    return { pin: { title: pin.name, url: pin.url, id: pin.id }, space: options.space,
-      folder: options.folder ?? null, bookmarks: file, backup, warnings };
+    return {
+      pin: { title: pin.name, url: pin.url, id: pin.id },
+      space: options.space,
+      folder: options.folder ?? null,
+      bookmarks: file,
+      backup,
+      warnings,
+    };
   } finally {
     fs.closeSync(lockFd);
     fs.rmSync(temporary, { force: true });
@@ -393,4 +470,4 @@ export function addPin(profile, options, { checkRunning = browserRunning } = {})
   }
 }
 
-export const readBookmarks = profile => readJson(profile.bookmarks);
+export const readBookmarks = (profile) => readJson(profile.bookmarks);

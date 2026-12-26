@@ -251,7 +251,9 @@ test.describe('folder peek inside the webpage overlay', () => {
   test('the peek closes when the sidebar list scrolls under it', async ({ arcline }) => {
     await arcline.worker.evaluate(async (rootId) => {
       const children = await chrome.bookmarks.getChildren(rootId);
-      const space = children.find((child) => child.title !== 'Favorites' && child.title !== 'TargetSpace');
+      const space = children.find(
+        (child) => child.title !== 'Favorites' && child.title !== 'TargetSpace',
+      );
       if (!space?.id) throw new Error('default Space missing');
       for (let i = 0; i < 24; i++) {
         await chrome.bookmarks.create({

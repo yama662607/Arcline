@@ -14,7 +14,11 @@ const bridgeDir = path.join(os.homedir(), '.arcline');
 const socketPath = process.env.ARCLINE_BRIDGE_SOCKET || path.join(bridgeDir, 'bridge.sock');
 
 fs.mkdirSync(path.dirname(socketPath), { recursive: true, mode: 0o700 });
-try { fs.unlinkSync(socketPath); } catch { /* ignore */ }
+try {
+  fs.unlinkSync(socketPath);
+} catch {
+  /* ignore */
+}
 
 /** @type {Map<string, net.Socket>} */
 const pending = new Map();
@@ -70,7 +74,9 @@ const server = net.createServer((socket) => {
     try {
       const req = JSON.parse(line);
       if (!req || typeof req.id !== 'string' || typeof req.method !== 'string') {
-        socket.write(`${JSON.stringify({ id: req?.id ?? '', ok: false, error: { code: 'INVALID_REQUEST', message: 'id and method required' } })}\n`);
+        socket.write(
+          `${JSON.stringify({ id: req?.id ?? '', ok: false, error: { code: 'INVALID_REQUEST', message: 'id and method required' } })}\n`,
+        );
         socket.end();
         return;
       }
@@ -78,7 +84,9 @@ const server = net.createServer((socket) => {
       socket.on('close', () => pending.delete(req.id));
       writeNativeMessage(req);
     } catch {
-      socket.write(`${JSON.stringify({ id: '', ok: false, error: { code: 'INVALID_JSON', message: 'Invalid JSON request' } })}\n`);
+      socket.write(
+        `${JSON.stringify({ id: '', ok: false, error: { code: 'INVALID_JSON', message: 'Invalid JSON request' } })}\n`,
+      );
       socket.end();
     }
   });
@@ -90,19 +98,29 @@ function cleanupAndExit(code = 0) {
   for (const [id, client] of pending.entries()) {
     if (!client.destroyed) {
       try {
-        client.write(`${JSON.stringify({ id, ok: false, error: { code: 'BRIDGE_RECONNECTING', message: 'Arcline bridge host is restarting.' } })}\n`);
+        client.write(
+          `${JSON.stringify({ id, ok: false, error: { code: 'BRIDGE_RECONNECTING', message: 'Arcline bridge host is restarting.' } })}\n`,
+        );
         client.end();
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     }
   }
   pending.clear();
-  try { server.close(); } catch { /* ignore */ }
+  try {
+    server.close();
+  } catch {
+    /* ignore */
+  }
   // Only unlink the socket if it is still OUR inode (never delete a newer host's socket during extension reload)
   try {
     if (mySocketIno !== null && fs.statSync(socketPath).ino === mySocketIno) {
       fs.unlinkSync(socketPath);
     }
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
   process.exit(code);
 }
 
@@ -110,7 +128,9 @@ server.listen(socketPath, () => {
   try {
     fs.chmodSync(socketPath, 0o600);
     mySocketIno = fs.statSync(socketPath).ino;
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 });
 
 server.on('error', () => cleanupAndExit(1));

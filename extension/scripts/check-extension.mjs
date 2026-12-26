@@ -24,7 +24,9 @@ function resolveBrowser() {
 async function startMiniServer() {
   const server = createServer((_req, res) => {
     res.setHeader('Content-Type', 'text/html; charset=utf-8');
-    res.end('<!doctype html><html><head><title>Arcline Check Page</title></head><body><h1>Check</h1></body></html>');
+    res.end(
+      '<!doctype html><html><head><title>Arcline Check Page</title></head><body><h1>Check</h1></body></html>',
+    );
   });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const addr = server.address();
@@ -100,11 +102,15 @@ async function main() {
     }, extensionId);
 
     // 2. Exercise Side Panel page
-    const winId = await worker.evaluate(async () => (await chrome.windows.getLastFocused()).id ?? 1);
+    const winId = await worker.evaluate(
+      async () => (await chrome.windows.getLastFocused()).id ?? 1,
+    );
     const panel = await context.newPage();
     attachLoggers(panel, 'sidepanel');
     await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?windowId=${winId}`);
-    await panel.locator('[data-arcline-ready="true"]').waitFor({ state: 'visible', timeout: 10_000 });
+    await panel
+      .locator('[data-arcline-ready="true"]')
+      .waitFor({ state: 'visible', timeout: 10_000 });
 
     // 3. Exercise left-edge hover overlay on real HTTP page
     const webPage = await context.newPage();

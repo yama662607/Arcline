@@ -22,10 +22,24 @@ export function sanitizeUrl(value) {
     throw new CliError('INVALID_URL', 'URL must be nonempty and contain no control characters.');
   }
   let url;
-  try { url = new URL(value.trim()); } catch {
+  try {
+    url = new URL(value.trim());
+  } catch {
     throw new CliError('INVALID_URL', 'Provide an absolute URL, such as https://example.com/.');
   }
-  if (!['https:', 'http:', 'file:', 'ftp:', 'mailto:', 'chrome:', 'brave:', 'arc:', 'about:'].includes(url.protocol)) {
+  if (
+    ![
+      'https:',
+      'http:',
+      'file:',
+      'ftp:',
+      'mailto:',
+      'chrome:',
+      'brave:',
+      'arc:',
+      'about:',
+    ].includes(url.protocol)
+  ) {
     throw new CliError('UNSAFE_URL', `URL scheme ${url.protocol} is not allowed.`);
   }
   return url.href;
@@ -45,19 +59,30 @@ export function countNodes(nodes) {
 }
 
 export function portable(favorites, spaces) {
-  const totals = spaces.reduce((sum, space) => {
-    const counts = countNodes(space.pinned);
-    return { pins: sum.pins + counts.pins, folders: sum.folders + counts.folders };
-  }, { pins: 0, folders: 0 });
+  const totals = spaces.reduce(
+    (sum, space) => {
+      const counts = countNodes(space.pinned);
+      return { pins: sum.pins + counts.pins, folders: sum.folders + counts.folders };
+    },
+    { pins: 0, folders: 0 },
+  );
   return {
-    format: 'arcline', version: '1.0.0', favorites, spaces,
+    format: 'arcline',
+    version: '1.0.0',
+    favorites,
+    spaces,
     stats: { spaces: spaces.length, favorites: countNodes(favorites).pins, ...totals },
   };
 }
 
 export function durableWrite(file, data, mode = 0o600) {
   const fd = fs.openSync(file, 'wx', mode);
-  try { fs.writeFileSync(fd, data); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+  try {
+    fs.writeFileSync(fd, data);
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
 }
 
 // Export files are created exclusively: an accidental --out must not overwrite browser data.

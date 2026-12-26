@@ -105,7 +105,10 @@ function hexToUnit(hex) {
 }
 
 /** Theme colors taken from the owner's live Spaces. Names and pins stay generic. */
-function arcGradient(hexes, { appearance = 'light', intensity = 56, grain = 0, harmony = 'analogous' } = {}) {
+function arcGradient(
+  hexes,
+  { appearance = 'light', intensity = 56, grain = 0, harmony = 'analogous' } = {},
+) {
   return {
     background: {
       single: {
@@ -245,7 +248,13 @@ function demoSidebar(copy) {
 }
 
 async function dismissBanners(page) {
-  const selectors = ['#sp-cc-accept', 'button:has-text("Accept")', 'button:has-text("Agree")', 'button:has-text("同意")', 'button:has-text("承諾")'];
+  const selectors = [
+    '#sp-cc-accept',
+    'button:has-text("Accept")',
+    'button:has-text("Agree")',
+    'button:has-text("同意")',
+    'button:has-text("承諾")',
+  ];
   for (const sel of selectors) {
     const button = page.locator(sel).first();
     if (await button.isVisible().catch(() => false)) {
@@ -759,10 +768,7 @@ function labelsFor(lang) {
 }
 
 function escapeHtml(value) {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
 function sceneHtml(scene, copy) {
@@ -848,7 +854,10 @@ async function captureLocale(lang, outDir, cwsDir) {
       '--no-first-run',
       '--no-default-browser-check',
       ...(useBrave
-        ? ['--disable-brave-update', '--disable-features=BraveRewards,BraveWallet,BraveNews,BraveVPN']
+        ? [
+            '--disable-brave-update',
+            '--disable-features=BraveRewards,BraveWallet,BraveNews,BraveVPN',
+          ]
         : []),
     ],
   });
@@ -878,14 +887,18 @@ async function captureLocale(lang, outDir, cwsDir) {
         },
       });
       const existing = await chrome.tabs.query({});
-      const onb = existing.filter((t) => t.id !== undefined && t.url?.includes('/onboarding.html')).map((t) => t.id);
+      const onb = existing
+        .filter((t) => t.id !== undefined && t.url?.includes('/onboarding.html'))
+        .map((t) => t.id);
       if (onb.length > 0) await chrome.tabs.remove(onb).catch(() => undefined);
     }, lang);
 
     await warmFavicons(context);
 
     // Seed a lived-in sidebar via the same Arc import a person would run.
-    const winId = await worker.evaluate(async () => (await chrome.windows.getLastFocused()).id ?? 1);
+    const winId = await worker.evaluate(
+      async () => (await chrome.windows.getLastFocused()).id ?? 1,
+    );
     const panel = await context.newPage();
     await panel.setViewportSize({ width: 320, height: 800 });
     await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?windowId=${winId}`);
@@ -924,7 +937,9 @@ async function captureLocale(lang, outDir, cwsDir) {
     for (const [name, url] of Object.entries(sites)) {
       const tab = await context.newPage();
       await tab.setViewportSize({ width: 1280, height: 800 });
-      await tab.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 }).catch(() => undefined);
+      await tab
+        .goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 })
+        .catch(() => undefined);
       await dismissBanners(tab);
       // Wikipedia's year-end donation banner, closed as a reader would: it covers half the page
       // and would sit in every preview of it.
@@ -959,7 +974,9 @@ async function captureLocale(lang, outDir, cwsDir) {
       await target.waitForTimeout(250);
       await target.mouse.move(2, 360);
       const frame = target.frameLocator('#arcline-overlay-host iframe');
-      await frame.locator('[data-arcline-ready="true"]').waitFor({ state: 'visible', timeout: 15_000 });
+      await frame
+        .locator('[data-arcline-ready="true"]')
+        .waitFor({ state: 'visible', timeout: 15_000 });
       await target.waitForTimeout(400);
       return frame;
     }
@@ -1050,7 +1067,9 @@ async function captureLocale(lang, outDir, cwsDir) {
       state: 'visible',
       timeout: 15_000,
     });
-    const cmdFrame = cmdHost.frameLocator('#arcline-overlay-host iframe[title="Arcline Command Bar"]');
+    const cmdFrame = cmdHost.frameLocator(
+      '#arcline-overlay-host iframe[title="Arcline Command Bar"]',
+    );
     await cmdFrame.locator('input[role="combobox"]').pressSequentially('JavaScript', { delay: 60 });
     await cmdHost.waitForTimeout(900);
     await cmdHost.screenshot({ path: join(outDir, 'arcline-command-bar.png') });
@@ -1074,7 +1093,12 @@ async function captureLocale(lang, outDir, cwsDir) {
       for (const t of await chrome.tabs.query({})) {
         if (t.id === undefined || !/wikipedia\.org|apple\.com/.test(t.url ?? '')) continue;
         await chrome.runtime.sendMessage({
-          arclineCommand: { type: 'moveTab', windowId: t.windowId, tabId: t.id, spaceId: target.id },
+          arclineCommand: {
+            type: 'moveTab',
+            windowId: t.windowId,
+            tabId: t.id,
+            spaceId: target.id,
+          },
         });
       }
     }, copy.reading);
@@ -1086,7 +1110,9 @@ async function captureLocale(lang, outDir, cwsDir) {
     }
     // The window's first, empty tab is not part of the story.
     await worker.evaluate(async () => {
-      const blank = (await chrome.tabs.query({})).filter((t) => t.url === 'about:blank' && t.id !== undefined);
+      const blank = (await chrome.tabs.query({})).filter(
+        (t) => t.url === 'about:blank' && t.id !== undefined,
+      );
       if (blank.length > 0) await chrome.tabs.remove(blank.map((t) => t.id));
     });
     const host = pages.docs;

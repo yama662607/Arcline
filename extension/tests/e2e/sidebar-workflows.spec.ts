@@ -313,9 +313,9 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     const modalIframe = tabA.locator('#arcline-overlay-host iframe[title="Arcline Command Bar"]');
     await expect(modalIframe).toBeVisible({ timeout: 5000 });
     await expect(modalIframe).toHaveClass(/ready/);
-    expect(
-      await arcline.worker.evaluate(async () => (await chrome.tabs.query({})).length),
-    ).toBe(tabsBeforePopup);
+    expect(await arcline.worker.evaluate(async () => (await chrome.tabs.query({})).length)).toBe(
+      tabsBeforePopup,
+    );
 
     const modalFrame = tabA.frameLocator(
       '#arcline-overlay-host iframe[title="Arcline Command Bar"]',
@@ -428,11 +428,15 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
 
     await pageInput.fill('gh ');
     await expect(pageInput).toHaveValue('gh ');
-    await expect(newTabPage!.getByRole('button', { name: /GitHub フィルターを解除/ })).toHaveCount(0);
+    await expect(newTabPage!.getByRole('button', { name: /GitHub フィルターを解除/ })).toHaveCount(
+      0,
+    );
     await pageInput.fill('gh');
     await pageInput.press('Tab');
     await pageInput.pressSequentially('react');
-    await expect(newTabPage!.getByRole('button', { name: /GitHub フィルターを解除/ })).toBeVisible();
+    await expect(
+      newTabPage!.getByRole('button', { name: /GitHub フィルターを解除/ }),
+    ).toBeVisible();
     await expect(
       newTabPage!.locator('[data-command-item-kind="siteSearch"]').first(),
     ).toBeVisible();
@@ -444,7 +448,9 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     await enInput.press('Escape'); // clears active query + site-search chip
     await enInput.press('Escape'); // closes empty New Tab and returns directly to tabA
     await expect
-      .poll(async () => (await arcline.worker.evaluate(async () => (await chrome.tabs.query({})).length)))
+      .poll(
+        async () => await arcline.worker.evaluate(async () => (await chrome.tabs.query({})).length),
+      )
       .toBe(tabsBeforeNewtab);
     await expect
       .poll(async () =>
@@ -478,7 +484,9 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     await origin.bringToFront();
     await arcline.setSettings({ commandBarOpenMode: 'newtab' });
     await origin.waitForTimeout(80);
-    const tabsBefore = await arcline.worker.evaluate(async () => (await chrome.tabs.query({})).length);
+    const tabsBefore = await arcline.worker.evaluate(
+      async () => (await chrome.tabs.query({})).length,
+    );
     await arcline.worker.evaluate(async () => {
       await chrome.tabs.create({ active: true });
     });

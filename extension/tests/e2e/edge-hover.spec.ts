@@ -118,9 +118,9 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     await page.mouse.down();
     await page.mouse.move(before.resizeX + 70, before.resizeY, { steps: 5 });
     await page.mouse.up();
-    await expect.poll(async () => (await readOverlayState(page)).panelWidth).toBeGreaterThanOrEqual(
-      340,
-    );
+    await expect
+      .poll(async () => (await readOverlayState(page)).panelWidth)
+      .toBeGreaterThanOrEqual(340);
     expect(Number((await arcline.getSettings()).overlayWidthPx)).toBeGreaterThanOrEqual(340);
 
     // 7. Move cursor back out to webpage -> auto-hides, then reload verifies persisted width
@@ -438,8 +438,9 @@ test.describe('Left-edge auto-hide hover overlay', () => {
           hostPresent: Boolean(host),
           hostShadow: host?.shadowRoot ?? null,
           overlayCards:
-            document.getElementById('arcline-overlay-host')?.shadowRoot?.querySelectorAll('[role="option"]')
-              .length ?? -1,
+            document
+              .getElementById('arcline-overlay-host')
+              ?.shadowRoot?.querySelectorAll('[role="option"]').length ?? -1,
           idInPerformance: performance.getEntries().some((e) => e.name.includes(id)),
           idInDom: document.documentElement.outerHTML.includes(id),
         };

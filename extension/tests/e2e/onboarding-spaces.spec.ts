@@ -88,12 +88,17 @@ test.describe('Start Guide: Spaces step', () => {
     await toStep(onb, 'spaces');
     const windowId = await onb.evaluate(async () => (await chrome.tabs.getCurrent())?.windowId);
     const start = await onb.evaluate(
-      async (w) => ((await chrome.storage.session.get('arcline:activeSpaces'))['arcline:activeSpaces'] ?? {})[w as number] as string,
+      async (w) =>
+        ((await chrome.storage.session.get('arcline:activeSpaces'))['arcline:activeSpaces'] ?? {})[
+          w as number
+        ] as string,
       windowId,
     );
     const spaces = await arcline.worker.evaluate(async (rootId) => {
       const nodes = await chrome.bookmarks.getChildren(rootId);
-      return nodes.filter((n) => !n.url && n.title !== 'Favorites').map((n) => ({ id: n.id, title: n.title }));
+      return nodes
+        .filter((n) => !n.url && n.title !== 'Favorites')
+        .map((n) => ({ id: n.id, title: n.title }));
     }, arcline.rootId);
     const home = spaces.find((s) => s.id === start) ?? spaces[0];
     const other = spaces.find((s) => s.id !== home?.id);

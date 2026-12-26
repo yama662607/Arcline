@@ -42,16 +42,32 @@ export function writeBridgeLauncher({
     '',
   ].join('\n');
   fs.writeFileSync(launcherPath, script, { mode: 0o755 });
-  try { fs.chmodSync(launcherPath, 0o755); } catch { /* ignore */ }
+  try {
+    fs.chmodSync(launcherPath, 0o755);
+  } catch {
+    /* ignore */
+  }
   return launcherPath;
 }
 
 export function nativeHostManifestPaths(browser = 'brave') {
   const home = os.homedir();
   if (process.platform === 'darwin') {
-    const bravePath = path.join(home, 'Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts', `${BRIDGE_HOST_NAME}.json`);
-    const chromePath = path.join(home, 'Library/Application Support/Google/Chrome/NativeMessagingHosts', `${BRIDGE_HOST_NAME}.json`);
-    const chromiumPath = path.join(home, 'Library/Application Support/Chromium/NativeMessagingHosts', `${BRIDGE_HOST_NAME}.json`);
+    const bravePath = path.join(
+      home,
+      'Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts',
+      `${BRIDGE_HOST_NAME}.json`,
+    );
+    const chromePath = path.join(
+      home,
+      'Library/Application Support/Google/Chrome/NativeMessagingHosts',
+      `${BRIDGE_HOST_NAME}.json`,
+    );
+    const chromiumPath = path.join(
+      home,
+      'Library/Application Support/Chromium/NativeMessagingHosts',
+      `${BRIDGE_HOST_NAME}.json`,
+    );
     const map = {
       // macOS Brave Browser resolves NativeMessagingHosts from Google/Chrome/NativeMessagingHosts
       // (inherited from Chromium/Brave branding); write both paths so all Brave builds find it.
@@ -59,22 +75,45 @@ export function nativeHostManifestPaths(browser = 'brave') {
       chrome: [chromePath],
       chromium: [chromiumPath],
     };
-    if (!map[browser]) throw new CliError('INVALID_BROWSER', `Native bridge is not supported for browser: ${browser}`);
+    if (!map[browser])
+      throw new CliError(
+        'INVALID_BROWSER',
+        `Native bridge is not supported for browser: ${browser}`,
+      );
     return map[browser];
   }
   if (process.platform === 'linux') {
-    const bravePath = path.join(home, '.config/BraveSoftware/Brave-Browser/NativeMessagingHosts', `${BRIDGE_HOST_NAME}.json`);
-    const chromePath = path.join(home, '.config/google-chrome/NativeMessagingHosts', `${BRIDGE_HOST_NAME}.json`);
-    const chromiumPath = path.join(home, '.config/chromium/NativeMessagingHosts', `${BRIDGE_HOST_NAME}.json`);
+    const bravePath = path.join(
+      home,
+      '.config/BraveSoftware/Brave-Browser/NativeMessagingHosts',
+      `${BRIDGE_HOST_NAME}.json`,
+    );
+    const chromePath = path.join(
+      home,
+      '.config/google-chrome/NativeMessagingHosts',
+      `${BRIDGE_HOST_NAME}.json`,
+    );
+    const chromiumPath = path.join(
+      home,
+      '.config/chromium/NativeMessagingHosts',
+      `${BRIDGE_HOST_NAME}.json`,
+    );
     const map = {
       brave: [bravePath, chromePath],
       chrome: [chromePath],
       chromium: [chromiumPath],
     };
-    if (!map[browser]) throw new CliError('INVALID_BROWSER', `Native bridge is not supported for browser: ${browser}`);
+    if (!map[browser])
+      throw new CliError(
+        'INVALID_BROWSER',
+        `Native bridge is not supported for browser: ${browser}`,
+      );
     return map[browser];
   }
-  throw new CliError('UNSUPPORTED_PLATFORM', `Native bridge install currently supports macOS and Linux (got ${process.platform}).`);
+  throw new CliError(
+    'UNSUPPORTED_PLATFORM',
+    `Native bridge install currently supports macOS and Linux (got ${process.platform}).`,
+  );
 }
 
 function browserDataDir(browser) {
@@ -101,7 +140,11 @@ export function detectArclineExtensionIds(browser = 'brave') {
   const dir = browserDataDir(browser);
   if (!dir || !fs.existsSync(dir)) return [...ids];
   let entries = [];
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return [...ids]; }
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch {
+    return [...ids];
+  }
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
     for (const prefName of ['Preferences', 'Secure Preferences']) {
@@ -132,7 +175,11 @@ export function installBridge({ browser = 'brave', extensionId } = {}) {
   if (!fs.existsSync(hostScriptPath)) {
     throw new CliError('MISSING_BRIDGE_BIN', `Bridge host script not found at ${hostScriptPath}`);
   }
-  try { fs.chmodSync(hostScriptPath, 0o755); } catch { /* ignore */ }
+  try {
+    fs.chmodSync(hostScriptPath, 0o755);
+  } catch {
+    /* ignore */
+  }
   const hostPath = writeBridgeLauncher({ hostScriptPath });
   const manifestPaths = nativeHostManifestPaths(browser);
   const ids = new Set(detectArclineExtensionIds(browser));
@@ -161,7 +208,8 @@ export function installBridge({ browser = 'brave', extensionId } = {}) {
     hostScriptPath,
     nodeExecPath: process.execPath,
     allowedOrigins: manifest.allowed_origins,
-    nextStep: 'Reload Arcline in brave://extensions (or restart the browser) to connect the live bridge.',
+    nextStep:
+      'Reload Arcline in brave://extensions (or restart the browser) to connect the live bridge.',
   };
 }
 
@@ -174,7 +222,12 @@ export function uninstallBridge({ browser = 'brave' } = {}) {
       removedPaths.push(manifestPath);
     }
   }
-  return { browser, manifestPath: manifestPaths[0], removedPaths, removed: removedPaths.length > 0 };
+  return {
+    browser,
+    manifestPath: manifestPaths[0],
+    removedPaths,
+    removed: removedPaths.length > 0,
+  };
 }
 
 function callBridgeOnce(method, params = {}, { timeoutMs = 8000 } = {}) {
@@ -213,7 +266,13 @@ function callBridgeOnce(method, params = {}, { timeoutMs = 8000 } = {}) {
         // A successful void result is still a success: never turn it into a retryable error,
         // or a write that already ran would be re-sent.
         if (resp.ok) finish(null, resp.data ?? null);
-        else finish(new CliError(resp.error?.code || 'BRIDGE_ERROR', resp.error?.message || `Bridge error on ${method}`));
+        else
+          finish(
+            new CliError(
+              resp.error?.code || 'BRIDGE_ERROR',
+              resp.error?.message || `Bridge error on ${method}`,
+            ),
+          );
       } catch (e) {
         finish(new CliError('BRIDGE_PROTOCOL', `Invalid bridge response: ${e.message}`));
       }

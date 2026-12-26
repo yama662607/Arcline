@@ -23,7 +23,8 @@ import { loadListing, prepareFromDocs } from './cws-listing.mjs';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const DEFAULT_DIR = join(REPO_ROOT, 'release/cws-listing');
-const PROFILE_DIR = process.env.CWS_PROFILE ?? join(homedir(), '.local/share/cws-publisher/browser-profile');
+const PROFILE_DIR =
+  process.env.CWS_PROFILE ?? join(homedir(), '.local/share/cws-publisher/browser-profile');
 const BROWSERS = [
   process.env.CWS_BROWSER,
   '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser',
@@ -78,7 +79,8 @@ async function cdpUp(port) {
 async function connect(port) {
   if (!(await cdpUp(port))) {
     const executable = BROWSERS.find((path) => existsSync(path));
-    if (!executable) throw new Error('No Brave or Chrome found; set CWS_BROWSER to a Chromium binary');
+    if (!executable)
+      throw new Error('No Brave or Chrome found; set CWS_BROWSER to a Chromium binary');
     mkdirSync(PROFILE_DIR, { recursive: true });
     log(`Starting ${basename(executable)} with the store profile on port ${port}`);
     spawn(
@@ -118,7 +120,11 @@ async function goto(page, url) {
 
 /** Waits for text the tab draws after it loads; the readers below say what they could not find. */
 async function drawn(page, pattern) {
-  await page.getByText(pattern).first().waitFor({ timeout: 30_000 }).catch(() => {});
+  await page
+    .getByText(pattern)
+    .first()
+    .waitFor({ timeout: 30_000 })
+    .catch(() => {});
 }
 
 async function open(page, settings, tab) {
@@ -160,7 +166,11 @@ async function uploadPackage(page, listing, version) {
   log(`Package: uploading ${basename(listing.packagePath)} (draft is ${before.draft})`);
   await page.getByRole('button', { name: UI.uploadPackage }).click();
   const chooser = page.waitForEvent('filechooser');
-  await page.getByRole('dialog').filter({ visible: true }).getByRole('button', { name: UI.chooseFile }).click();
+  await page
+    .getByRole('dialog')
+    .filter({ visible: true })
+    .getByRole('button', { name: UI.chooseFile })
+    .click();
   await (await chooser).setFiles(listing.packagePath);
   await page.waitForURL(/\/edit\/listing/, { timeout: 120_000 }).catch(() => {});
   await open(page, listing.settings, 'package');
@@ -178,7 +188,10 @@ async function selectLanguage(page, lang) {
   const option = page.locator(`[role=option][data-value="${lang}"]`);
   await option.click();
   await page.waitForFunction(
-    (code) => [...document.querySelectorAll('[role=combobox]')].some((el) => el.textContent.includes(`– ${code}`)),
+    (code) =>
+      [...document.querySelectorAll('[role=combobox]')].some((el) =>
+        el.textContent.includes(`– ${code}`),
+      ),
     lang,
   );
   // A click on the combobox while the list is still closing does not open it again.
@@ -200,7 +213,11 @@ async function replaceImages(page, label, files, name) {
   const deletes = block.getByRole('button', { name: UI.deleteImage });
   for (let count = await deletes.count(); count > 0; count--) {
     await deletes.first().click({ force: true });
-    await page.getByRole('dialog').filter({ visible: true }).getByRole('button', { name: UI.confirmDelete }).click();
+    await page
+      .getByRole('dialog')
+      .filter({ visible: true })
+      .getByRole('button', { name: UI.confirmDelete })
+      .click();
     await expectCount(deletes, count - 1, `${name}: delete`);
   }
   for (const [index, file] of files.entries()) {
@@ -241,9 +258,16 @@ async function fillListing(page, listing, options) {
     if (!options.skipImages) {
       await replaceImages(page, UI.localizedScreenshots, screenshots, `${lang}: screenshots`);
       if (lang === listing.settings.defaultLanguage) {
-        await replaceImages(page, UI.globalScreenshots, listing.globalScreenshots, 'all languages: screenshots');
-        if (listing.promoSmall) await replaceImages(page, UI.promoSmall, [listing.promoSmall], 'small promo tile');
-        if (listing.promoMarquee) await replaceImages(page, UI.promoMarquee, [listing.promoMarquee], 'marquee promo tile');
+        await replaceImages(
+          page,
+          UI.globalScreenshots,
+          listing.globalScreenshots,
+          'all languages: screenshots',
+        );
+        if (listing.promoSmall)
+          await replaceImages(page, UI.promoSmall, [listing.promoSmall], 'small promo tile');
+        if (listing.promoMarquee)
+          await replaceImages(page, UI.promoMarquee, [listing.promoMarquee], 'marquee promo tile');
       }
     }
     await save(page);
@@ -256,7 +280,9 @@ async function submitForReview(page, listing) {
   await open(page, listing.settings, 'listing');
   const submit = page.getByRole('button', { name: UI.submit });
   if (!(await submit.isEnabled())) {
-    throw new Error(`The dashboard will not submit yet:\n  ${(await submitBlockers(page)).join('\n  ')}`);
+    throw new Error(
+      `The dashboard will not submit yet:\n  ${(await submitBlockers(page)).join('\n  ')}`,
+    );
   }
   await submit.click();
   const dialog = page.getByRole('dialog').filter({ visible: true });
@@ -268,12 +294,16 @@ async function submitForReview(page, listing) {
   for (let i = 0; i < 10; i++) {
     await open(page, listing.settings, 'status');
     if ((await itemStatus(page)).includes(UI.pending)) {
-      log(`Submitted for review (publish on approval: ${listing.settings.autoPublish ? 'yes' : 'no'})`);
+      log(
+        `Submitted for review (publish on approval: ${listing.settings.autoPublish ? 'yes' : 'no'})`,
+      );
       return;
     }
     await sleep(3000);
   }
-  throw new Error('Sent the review dialog, but the status never changed to 審査待ち; check the dashboard');
+  throw new Error(
+    'Sent the review dialog, but the status never changed to 審査待ち; check the dashboard',
+  );
 }
 
 /** The dashboard's own list of blockers ("送信できない理由"), if the submit button is disabled. */
@@ -285,7 +315,9 @@ async function submitBlockers(page) {
   await sleep(1500);
   const lines = (await page.locator('body').innerText()).split('\n');
   await page.keyboard.press('Escape');
-  return lines.map((line) => line.trim()).filter((line) => line && !before.has(line) && line !== 'OK');
+  return lines
+    .map((line) => line.trim())
+    .filter((line) => line && !before.has(line) && line !== 'OK');
 }
 
 async function main() {
@@ -316,12 +348,17 @@ async function main() {
       throw new Error('Could not read the item status; nothing was changed. Run the command again');
     }
     if (status.includes(UI.pending)) {
-      throw new Error('The item is waiting for review; cancel that submission in the dashboard before editing');
+      throw new Error(
+        'The item is waiting for review; cancel that submission in the dashboard before editing',
+      );
     }
     if (!options.skipPackage) await uploadPackage(page, listing, manifestVersion);
     await fillListing(page, listing, options);
     if (options.command === 'submit') await submitForReview(page, listing);
-    else log('Draft saved. Review it in the dashboard, then run the submit command or press 審査のため送信.');
+    else
+      log(
+        'Draft saved. Review it in the dashboard, then run the submit command or press 審査のため送信.',
+      );
   } finally {
     await page.close();
     await browser.close(); // disconnects; the store browser stays open with its session
