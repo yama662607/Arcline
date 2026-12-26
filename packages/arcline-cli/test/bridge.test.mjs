@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
@@ -16,6 +17,51 @@ function writeNativeMsg(stream, obj) {
   const header = Buffer.alloc(4);
   header.writeUInt32LE(payload.length, 0);
   stream.write(Buffer.concat([header, payload]));
+}
+
+// A socket path can already exist between bind and listen. A successful empty connection
+// proves readiness without sending (or retrying) the actual operation under test.
+async function waitForBridge(child, socketPath) {
+  let stderr = '';
+  child.stderr.on('data', (chunk) => {
+    stderr += chunk;
+  });
+  let startupError;
+  child.once('error', (error) => {
+    startupError = error;
+  });
+  const deadline = Date.now() + 5000;
+  let lastError;
+  do {
+    if (startupError) throw startupError;
+    if (child.exitCode !== null || child.signalCode !== null) {
+      assert.fail(
+        `Bridge exited before listening (${child.exitCode ?? child.signalCode}): ${stderr}`,
+      );
+    }
+    lastError = await new Promise((resolve) => {
+      const probe = net.createConnection(socketPath);
+      probe.once('error', resolve);
+      probe.once('connect', () => {
+        probe.end();
+        resolve(null);
+      });
+    });
+    if (!lastError) {
+      assert.equal(fs.existsSync(socketPath), true);
+      return;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  } while (Date.now() < deadline);
+  assert.fail(`Bridge did not accept a connection: ${lastError.message} ${stderr}`);
+}
+
+async function stopBridge(child) {
+  if (child.exitCode !== null || child.signalCode !== null || !child.pid) return;
+  const closed = new Promise((resolve) => child.once('close', resolve));
+  child.stdin.end();
+  child.kill();
+  await closed;
 }
 
 test('arcline-bridge relays JSON-RPC over Unix socket and 4-byte Native Messaging framing', async () => {
@@ -46,13 +92,8 @@ test('arcline-bridge relays JSON-RPC over Unix socket and 4-byte Native Messagin
     }
   });
 
-  // Wait for socket to appear
-  for (let i = 0; i < 40 && !fs.existsSync(socketPath); i += 1) {
-    await new Promise((r) => setTimeout(r, 25));
-  }
-  assert.equal(fs.existsSync(socketPath), true);
-
   try {
+    await waitForBridge(child, socketPath);
     const res = await callBridge('siteSearch.setEnabled', { id: 'reddit', enabled: false });
     assert.deepEqual(res, {
       echoedMethod: 'siteSearch.setEnabled',
@@ -84,8 +125,7 @@ test('arcline-bridge relays JSON-RPC over Unix socket and 4-byte Native Messagin
     assert.equal(envelope.data.params.prefix, 'docs');
     assert.equal(envelope.data.params.label, 'Internal Docs');
   } finally {
-    child.stdin.end();
-    child.kill();
+    await stopBridge(child);
     if (prevEnv === undefined) delete process.env.ARCLINE_BRIDGE_SOCKET;
     else process.env.ARCLINE_BRIDGE_SOCKET = prevEnv;
     fs.rmSync(tmpDir, { recursive: true, force: true });
@@ -102,21 +142,19 @@ test('generated bridge launcher boots under minimal launchd PATH (/usr/bin:/bin)
   });
 
   const child = spawn(launcherPath, [], {
-    env: { PATH: '/usr/bin:/bin', HOME: os.homedir(), ARCLINE_BRIDGE_SOCKET: socketPath },
+    env: { PATH: '/usr/bin:/bin', HOME: tmpDir, ARCLINE_BRIDGE_SOCKET: socketPath },
     stdio: ['pipe', 'pipe', 'pipe'],
   });
 
-  for (let i = 0; i < 40 && !fs.existsSync(socketPath); i += 1) {
-    await new Promise((r) => setTimeout(r, 25));
+  try {
+    await waitForBridge(child, socketPath);
+  } finally {
+    await stopBridge(child);
+    fs.rmSync(tmpDir, { recursive: true, force: true });
   }
-  assert.equal(fs.existsSync(socketPath), true);
-  child.stdin.end();
-  child.kill();
-  fs.rmSync(tmpDir, { recursive: true, force: true });
 });
 
 async function withFakeBridge(onRequest, fn) {
-  const net = await import('node:net');
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'arcline-fake-bridge-'));
   const socketPath = path.join(tmpDir, 'bridge.sock');
   const prevEnv = process.env.ARCLINE_BRIDGE_SOCKET;
