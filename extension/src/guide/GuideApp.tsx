@@ -19,7 +19,7 @@ import {
 import { type ReactNode, useEffect, useState } from 'react';
 import type { BrowserCommand } from '../core/browser-commands';
 import { SITE_SEARCHES } from '../core/command-bar';
-import type { LanguagePreference } from '../core/types';
+import { GuideHeader } from '../shared/GuideHeader';
 import {
   BRAVE_EXT_SHORTCUTS_URL,
   BRAVE_SHORTCUTS_URL,
@@ -33,7 +33,7 @@ import {
   openBrowserPage,
   SHORTCUTS_URL,
 } from '../shared/host-browser';
-import { Keycaps, Segmented } from '../shared/ui';
+import { Keycaps } from '../shared/ui';
 import { useAppearance } from '../shared/use-appearance';
 import { useI18n } from '../shared/i18n';
 import { cliSkillPrompt, extensionVersion, raycastPrompt } from './agentPrompt';
@@ -177,7 +177,7 @@ function Rows({ rows }: { rows: { label: string; body: string; keys?: ReactNode 
 }
 
 export function GuideApp() {
-  const { t, lang, preference, setPreference } = useI18n();
+  const { t, lang } = useI18n();
   useAppearance('welcome');
   const mac = isMacPlatform();
   const keys = useCommandKeys();
@@ -208,37 +208,7 @@ export function GuideApp() {
     <div className="onb-root" data-testid="guide-root">
       <div className="onb-bg" aria-hidden="true" />
       <div className="gd-shell">
-        <header className="onb-topbar">
-          <div className="onb-brand">
-            <span className="onb-logo" aria-hidden="true">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              >
-                <path d="M4.5 19C5 9 9 4.5 12 4.5S19 9 19.5 19" />
-                <path d="M9 19c.3-4 1.4-6.5 3-6.5s2.7 2.5 3 6.5" opacity="0.6" />
-              </svg>
-            </span>
-            <span>Arcline</span>
-            <span className="gd-muted">{t('guide.header')}</span>
-          </div>
-          <Segmented<LanguagePreference>
-            label={t('onboarding.language.label')}
-            value={preference}
-            onChange={(value) => void setPreference(value)}
-            options={[
-              { value: 'auto', label: t('onboarding.language.auto') },
-              { value: 'en', label: t('onboarding.language.en') },
-              { value: 'ja', label: t('onboarding.language.ja') },
-            ]}
-          />
-        </header>
+        <GuideHeader subtitle={t('guide.header')} />
 
         <div className="gd-hero">
           <h1 className="onb-title">{t('guide.title')}</h1>

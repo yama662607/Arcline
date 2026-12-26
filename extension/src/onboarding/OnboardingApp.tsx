@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { LanguagePreference } from '../core/types';
+import { GuideHeader } from '../shared/GuideHeader';
 import { useI18n } from '../shared/i18n';
 import {
   finishOnboarding,
@@ -19,7 +19,6 @@ import { ShortcutStep } from './steps/ShortcutStep';
 import { SpacesStep } from './steps/SpacesStep';
 import { SwitcherStep } from './steps/SwitcherStep';
 import { WelcomeStep } from './steps/WelcomeStep';
-import { Segmented } from '../shared/ui';
 import { type StepId, useAppearance } from '../shared/use-appearance';
 import './onboarding.css';
 
@@ -70,7 +69,7 @@ function useSidebarInset(mainRef: React.RefObject<HTMLElement | null>): number {
 }
 
 export function OnboardingApp() {
-  const { t, preference, setPreference } = useI18n();
+  const { t } = useI18n();
   /** null until the user answers "Have you been using Arc?". */
   const [usedArc, setUsedArc] = useState<boolean | null>(null);
   const [isBrave, setIsBrave] = useState(false);
@@ -189,37 +188,7 @@ export function OnboardingApp() {
       <div className="onb-bg" aria-hidden="true" />
 
       <div className="onb-shell">
-        <header className="onb-topbar">
-          <div className="onb-brand">
-            <span className="onb-logo" aria-hidden="true">
-              <svg
-                aria-hidden="true"
-                viewBox="0 0 24 24"
-                width="18"
-                height="18"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2.4"
-                strokeLinecap="round"
-              >
-                <path d="M4.5 19C5 9 9 4.5 12 4.5S19 9 19.5 19" />
-                <path d="M9 19c.3-4 1.4-6.5 3-6.5s2.7 2.5 3 6.5" opacity="0.6" />
-              </svg>
-            </span>
-            <span>Arcline</span>
-          </div>
-          <Segmented<LanguagePreference>
-            label={t('onboarding.language.label')}
-            value={preference}
-            onChange={(value) => void setPreference(value)}
-            testId="onboarding-language-toggle"
-            options={[
-              { value: 'auto', label: t('onboarding.language.auto') },
-              { value: 'en', label: t('onboarding.language.en') },
-              { value: 'ja', label: t('onboarding.language.ja') },
-            ]}
-          />
-        </header>
+        <GuideHeader languageTestId="onboarding-language-toggle" />
 
         <main
           key={stepId}
