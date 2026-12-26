@@ -47,9 +47,12 @@ export function useSidebarData(options: SidebarDataOptions = {}): SidebarData {
   optionsRef.current = options;
   const windowIdRef = useRef<number | null>(null);
 
+  const reloadRevision = useRef(0);
   const reloadWindow = useCallback(async (winId: number) => {
+    const revision = ++reloadRevision.current;
     try {
-      setState(await loadSidebarState(winId));
+      const next = await loadSidebarState(winId);
+      if (windowIdRef.current === winId && revision === reloadRevision.current) setState(next);
     } catch (error) {
       console.warn('[Arcline] loadSidebarState failed', error);
     }
@@ -62,14 +65,29 @@ export function useSidebarData(options: SidebarDataOptions = {}): SidebarData {
   useEffect(() => {
     let cleanup: (() => void) | undefined;
     let active = true;
-
-    (async () => {
-      const [winId, loadedSettings, loadedArchive] = await Promise.all([
-        getCurrentWindowId(),
+    let lookup = 0;
+    let binding = 0;
+    // Chrome preserves the document, including the extension iframe, across a tab move.
+    const bindWindow = async () => {
+      const request = ++lookup;
+      const winId = await getCurrentWindowId();
+      if (!active || request !== lookup || winId === windowIdRef.current) return;
+      const current = ++binding;
+      cleanup?.();
+      cleanup = undefined;
+      if (windowIdRef.current !== null) {
+        // Do not accept commands for the previous window while reconciling the new one.
+        setWindowId(null);
+        setState(EMPTY_STATE);
+        setLoaded(false);
+      }
+      windowIdRef.current = winId;
+      reloadRevision.current++;
+      const [loadedSettings, loadedArchive] = await Promise.all([
         loadSettings(),
         loadArchivedTabs().catch(debugFallback('sidebar-data: archive', [] as ArchivedTab[])),
       ]);
-      if (!active) return;
+      if (!active || current !== binding) return;
       if (optionsRef.current.reconcileOnMount) {
         await sendCommand({ type: 'reconcile', windowId: winId, recover: true }).catch(
           debugWarn('sidebar-data: reconcile'),
@@ -79,9 +97,8 @@ export function useSidebarData(options: SidebarDataOptions = {}): SidebarData {
         console.warn('[Arcline] loadSidebarState failed', error);
         return EMPTY_STATE as SidebarState;
       });
-      if (!active) return;
+      if (!active || current !== binding) return;
       // Commit everything in one React batch so the first paint is complete.
-      windowIdRef.current = winId;
       setWindowId(winId);
       setSettings(loadedSettings);
       setArchivedTabs(loadedArchive);
@@ -97,23 +114,29 @@ export function useSidebarData(options: SidebarDataOptions = {}): SidebarData {
         onSettingsChange: () => {
           void loadSettings()
             .then((next) => {
-              if (active) setSettings(next);
+              if (active && current === binding) setSettings(next);
             })
             .catch(debugWarn('sidebar-data: settings'));
         },
         onArchiveChange: () => {
           void loadArchivedTabs()
             .then((next) => {
-              if (active) setArchivedTabs(next);
+              if (active && current === binding) setArchivedTabs(next);
             })
             .catch(debugWarn('sidebar-data: archive refresh'));
           optionsRef.current.onArchiveChange?.();
         },
       });
-    })();
+    };
+    const identify = () => void bindWindow().catch(debugWarn('sidebar-data: window'));
+    chrome.tabs.onAttached.addListener(identify);
+    identify();
 
     return () => {
       active = false;
+      chrome.tabs.onAttached.removeListener(identify);
+      windowIdRef.current = null;
+      reloadRevision.current++;
       cleanup?.();
     };
   }, [reloadWindow]);
