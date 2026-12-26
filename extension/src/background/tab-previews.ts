@@ -32,9 +32,11 @@ export interface TabPreviewsDeps {
 export function createTabPreviews(deps: TabPreviewsDeps) {
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
   let lastCaptureAt = 0;
-  let generation = 0;
   // Detect A → B → A changes even when both active-tab queries return A.
   const capturing = new Map<number, symbol>();
+  // A confirmed hotkey shot can finish after leaving the tab. Only a newer shot of the
+  // same tab, navigation, eviction on close or turning pictures off should supersede it.
+  const converting = new Map<number, symbol>();
   let writes: Promise<void> = Promise.resolve();
 
   function schedule(windowId: number, delay = SETTLE_MS): void {
@@ -87,7 +89,7 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     return writes;
   }
 
-  function save(tabId: number, url: string, data: string, started: number): Promise<void> {
+  function save(tabId: number, url: string, data: string, attempt: symbol): Promise<void> {
     return queue('save', async () => {
       // The tab may have closed while the picture was being made: its `forget` has run already.
       // Pictures may have been turned off meanwhile too, and `clear` run.
@@ -97,11 +99,12 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
         tab.incognito ||
         tab.url !== url ||
         !(await deps.isEnabled()) ||
-        started !== generation
+        converting.get(tabId) !== attempt
       )
         return;
       const at = Date.now();
       const index = await readIndex();
+      if (converting.get(tabId) !== attempt) return;
       index[tabId] = { at, bytes: data.length + url.length };
       const drop = previewsToEvict(index);
       for (const id of drop) delete index[id];
@@ -117,7 +120,7 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
   }
 
   function clear(): void {
-    generation += 1;
+    converting.clear();
     capturing.clear();
     for (const timer of timers.values()) clearTimeout(timer);
     timers.clear();
@@ -129,6 +132,7 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
   }
 
   function forget(tabId: number): void {
+    converting.delete(tabId);
     void queue('forget', async () => {
       await chrome.storage.session.remove(previewKey(tabId));
       const index = await readIndex();
@@ -213,7 +217,6 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
       if (!atHotkey) schedule(windowId, wait);
       return;
     }
-    const started = generation;
     const attempt = Symbol();
     capturing.set(windowId, attempt);
     try {
@@ -269,8 +272,14 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
         (!atHotkey && deps.isSwitcherOpen())
       )
         return;
+      converting.set(tab.id, attempt);
       taken();
-      await save(tab.id, tab.url, await shrink(shot, before.dockedShare), started);
+      try {
+        const data = await shrink(shot, before.dockedShare);
+        await save(tab.id, tab.url, data, attempt);
+      } finally {
+        if (converting.get(tab.id) === attempt) converting.delete(tab.id);
+      }
     } finally {
       if (capturing.get(windowId) === attempt) capturing.delete(windowId);
     }
@@ -280,8 +289,11 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     capturing.delete(windowId);
     schedule(windowId);
   });
-  chrome.tabs.onUpdated.addListener((_id, change, tab) => {
-    if (tab.active && (change.url || change.status === 'loading')) capturing.delete(tab.windowId);
+  chrome.tabs.onUpdated.addListener((id, change, tab) => {
+    if (change.url || change.status === 'loading') {
+      converting.delete(id);
+      if (tab.active) capturing.delete(tab.windowId);
+    }
     if (tab.active && (change.status === 'complete' || change.url)) schedule(tab.windowId);
   });
   chrome.windows.onFocusChanged.addListener((windowId) => {

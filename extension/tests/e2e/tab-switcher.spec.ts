@@ -629,6 +629,10 @@ test('the page left at the hotkey gets its picture while the switcher is open', 
   await expect(
     frame().locator(`.row.recent .card[data-tab-id="${alpha.id}"] img.shot`),
   ).toHaveAttribute('src', alpha.data);
+  await arcline.setSettings({ switcherPreviews: false });
+  await expect.poll(() => storedPreviews(arcline)).toEqual([]);
+  await expect(frame().locator('img.shot')).toHaveCount(0, { timeout: 2000 });
+  await expect(frame().locator('.row.recent')).toBeVisible();
   await page.keyboard.press('Escape');
   await page.keyboard.up('Control');
   void first;
@@ -813,4 +817,59 @@ test('the saved picture starts at the page even beside a wide docked sidebar', a
       return leastGreen;
     }, page.url());
   await expect.poll(preview).toBeGreaterThan(200);
+});
+
+test('a resize mask stays in effect through the width badge fade, even after returning to the same size', async ({
+  arcline,
+}) => {
+  await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: 280 });
+  const page = await arcline.context.newPage();
+  await page.goto(`${arcline.serverUrl}/page/badge`);
+  const id = await arcline.worker.evaluate(
+    async (url) => (await chrome.tabs.query({ url }))[0]?.id,
+    page.url(),
+  );
+  if (id === undefined) throw new Error('Missing tab');
+  const read = () =>
+    arcline.worker.evaluate(
+      (tabId) =>
+        chrome.tabs.sendMessage(tabId, { arclinePreviewClear: true }) as Promise<{
+          clear: boolean;
+          revision: string;
+        }>,
+      id,
+    );
+  const badge = page.locator('.arcline-resize-badge');
+  await expect(page.frameLocator('.arcline-panel iframe').locator('.arcline-shell')).toBeVisible();
+  await expect.poll(async () => (await read()).clear).toBe(true);
+  const before = await read();
+  await page.mouse.move(278, 300);
+  await page.mouse.down();
+  await page.mouse.move(330, 300);
+  await page.mouse.move(280, 300);
+  await expect(badge).toHaveCSS('opacity', '1');
+  await badge.evaluate((el) => {
+    el.addEventListener(
+      'transitionrun',
+      () => {
+        for (const anim of el.getAnimations()) {
+          anim.pause();
+          anim.currentTime = 60;
+        }
+      },
+      { once: true },
+    );
+  });
+  await page.mouse.up();
+  await expect
+    .poll(() => badge.evaluate((el) => Number(getComputedStyle(el).opacity)))
+    .toBeLessThan(1);
+  expect(await badge.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0);
+  const fading = await read();
+  expect(fading.clear).toBe(false);
+  expect(fading.revision).not.toEqual(before.revision);
+  await badge.evaluate((el) => {
+    for (const anim of el.getAnimations()) anim.finish();
+  });
+  await expect.poll(async () => (await read()).clear).toBe(true);
 });

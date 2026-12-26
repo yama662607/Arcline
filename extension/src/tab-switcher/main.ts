@@ -142,18 +142,19 @@ function faviconUrl(pageUrl: string): string {
 
 // Previews of the pages (background/tab-previews.ts), read once per tab while this view lives.
 // storage.session is out of reach of the page this frame sits on.
-const previews = new Map<number, PreviewEntry | null>();
+// undefined means the first read is pending, null means an observed absence or deletion.
+const previews = new Map<number, PreviewEntry | null | undefined>();
 
 async function loadPreviews(rows: TabSwitcherRow[]): Promise<void> {
   const ids = [...new Set(rows.flatMap((r) => r.items.map((t) => t.id)))].filter(
     (id) => !previews.has(id),
   );
   if (ids.length === 0) return;
-  for (const id of ids) previews.set(id, null);
+  for (const id of ids) previews.set(id, undefined);
   const stored = await chrome.storage.session.get(ids.map(previewKey)).catch(() => ({}));
   for (const id of ids) {
     const entry = (stored as Record<string, PreviewEntry | undefined>)[previewKey(id)];
-    if (entry?.data) previews.set(id, entry);
+    if (previews.get(id) === undefined) previews.set(id, entry?.data ? entry : null);
   }
   for (const el of listEl.querySelectorAll<HTMLElement>('.card')) fillPreview(el);
 }
@@ -162,8 +163,11 @@ async function loadPreviews(rows: TabSwitcherRow[]): Promise<void> {
 function fillPreview(cardEl: HTMLElement): void {
   const entry = previews.get(Number(cardEl.dataset.tabId));
   const url = cardEl.dataset.url ?? '';
-  if (!entry || !previewMatches(entry.url, url)) return;
   let shot = cardEl.querySelector<HTMLImageElement>('img.shot');
+  if (!entry || !previewMatches(entry.url, url)) {
+    shot?.remove();
+    return;
+  }
   if (shot?.src === entry.data) return;
   if (!shot) {
     shot = document.createElement('img');

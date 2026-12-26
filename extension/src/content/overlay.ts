@@ -721,6 +721,7 @@ import { createPageFit } from './page-fit';
       if (startEvent.button !== 0 || !panelEl) return;
       startEvent.preventDefault();
       startEvent.stopPropagation();
+      previewRevision += 1;
       machine.setResizing(true);
       panelEl.classList.add('resizing');
       if (iframeEl) iframeEl.style.pointerEvents = 'none';
@@ -1888,6 +1889,7 @@ import { createPageFit } from './page-fit';
           (docked ? dockedRight !== undefined && dockedRight > 0 : !visible) &&
           !stageExpanded &&
           !panelEl?.classList.contains('resizing') &&
+          (!resizeBadgeEl || getComputedStyle(resizeBadgeEl).opacity === '0') &&
           !glassBackdropEl?.classList.contains('active') &&
           !commandBarOpen &&
           !switcherFrameEl?.classList.contains('ready'),

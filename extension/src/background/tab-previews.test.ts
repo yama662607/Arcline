@@ -214,3 +214,40 @@ it('discards a bitmap taken across a switch away and back in the same window', a
     previews.clear();
   }
 });
+
+it('a slow conversion cannot overwrite a later picture of the same tab and URL', async () => {
+  let finishFirst: ((data: Blob) => void) | undefined;
+  let count = 0;
+  vi.stubGlobal(
+    'OffscreenCanvas',
+    class {
+      getContext() {
+        return { drawImage: () => {} };
+      }
+      async convertToBlob() {
+        if (++count === 1)
+          return new Promise<Blob>((resolve) => {
+            finishFirst = resolve;
+          });
+        return new Blob(['latest']);
+      }
+    },
+  );
+  const clock = vi.spyOn(Date, 'now');
+  try {
+    const previews = make(async () => true);
+    await previews.captureAtHotkey(1);
+    await vi.waitFor(() => expect(finishFirst).toBeDefined());
+    clock.mockReturnValue(Date.now() + 600);
+    await previews.captureAtHotkey(1);
+    const key = PREVIEW_KEY_PREFIX + tab.id;
+    await vi.waitFor(() =>
+      expect(session[key]).toMatchObject({ data: `data:image/webp;base64,${btoa('latest')}` }),
+    );
+    finishFirst?.(new Blob(['earlier']));
+    await settle();
+    expect(session[key]).toMatchObject({ data: `data:image/webp;base64,${btoa('latest')}` });
+  } finally {
+    clock.mockRestore();
+  }
+});
