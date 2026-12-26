@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { delayNextFrameToken } from './frame-token';
 import { type ArclineFixture, expect, test } from './fixtures';
 
 const SIDEBAR = 280;
@@ -489,6 +490,46 @@ test.describe('Sidebar docked in the page', () => {
         sheets: sidebarDocked ? 1 : 0,
       });
       await page.close();
+    }
+  });
+
+  test('a slow sidebar leaves its backing in place and releases the page before the frame is ready', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR, theme: 'dark' });
+    const { holdToken, waitForRequest, releaseToken } = delayNextFrameToken(arcline);
+    await holdToken();
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><style>body{margin:0}</style><body>Cold tab`,
+    );
+    const frame = page.locator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    const ready = frame.contentFrame().locator('[data-arcline-ready="true"]');
+    for (const remount of [false, true]) {
+      if (remount) {
+        await holdToken();
+        const current = page.frames().find((f) => f.url().includes('/sidepanel.html'));
+        if (!current) throw new Error('sidebar not mounted');
+        await current.evaluate(() =>
+          parent.postMessage({ type: 'arcline:overlay-auth-failed' }, '*'),
+        );
+      }
+      await waitForRequest();
+      await expect(page.locator('body')).toHaveCSS('opacity', '1', { timeout: 750 });
+      expect(await pageLeft(page)).toBe(SIDEBAR);
+      await expect(ready).toHaveCount(0);
+      expect(
+        await frame.evaluate((el) => {
+          const style = getComputedStyle(el);
+          const tint = el.parentElement?.querySelector('.arcline-tint');
+          return [style.opacity, style.pointerEvents, tint?.getBoundingClientRect().width];
+        }),
+      ).toEqual(['0', 'none', SIDEBAR]);
+      await releaseToken();
+      await expect(ready).toBeVisible();
+      await expect(frame).toHaveCSS('opacity', '1');
+      await expect(frame).toHaveCSS('pointer-events', 'auto');
+      await expect(frame.contentFrame().locator('html')).toHaveAttribute('data-theme', 'dark');
     }
   });
 

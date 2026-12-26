@@ -1,3 +1,4 @@
+import { delayNextFrameToken } from './frame-token';
 import { expect, test } from './fixtures';
 
 // Typing in the Command Bar changes its list once per key. The list used to be drawn first with
@@ -45,41 +46,13 @@ test('host Escape cancels a slow first open and reaches the bar after it is read
   const page = await arcline.context.newPage();
   await page.goto(`${arcline.serverUrl}/page/slow-bar`);
   await page.locator('#arcline-overlay-host').waitFor();
-  // Hold just the next token write in this disposable extension worker.
-  const holdToken = () =>
-    arcline.worker.evaluate(async (url) => {
-      const tab = (await chrome.tabs.query({ url }))[0];
-      if (tab?.id === undefined) throw new Error('missing tab');
-      const store = chrome.storage.session;
-      const set = store.set.bind(store);
-      const state = globalThis as { releaseToken?: () => void };
-      delete state.releaseToken;
-      Object.assign(store, {
-        set: async (items: Record<string, unknown>) => {
-          if ('arcline:frameTokens' in items) {
-            store.set = set;
-            await new Promise<void>((resolve) => {
-              state.releaseToken = resolve;
-            });
-          }
-          return set(items);
-        },
-      });
-      return tab.id;
-    }, page.url());
-  const tabId = await holdToken();
-  const waitForRequest = () =>
-    expect
-      .poll(() =>
-        arcline.worker.evaluate(
-          () => typeof (globalThis as { releaseToken?: unknown }).releaseToken,
-        ),
-      )
-      .toBe('function');
-  const releaseToken = () =>
-    arcline.worker.evaluate(() => {
-      (globalThis as { releaseToken?: () => void }).releaseToken?.();
-    });
+  const tabId = await arcline.worker.evaluate(async (url) => {
+    const tab = (await chrome.tabs.query({ url }))[0];
+    if (tab?.id === undefined) throw new Error('missing tab');
+    return tab.id;
+  }, page.url());
+  const { holdToken, waitForRequest, releaseToken } = delayNextFrameToken(arcline);
+  await holdToken();
   const open = () =>
     arcline.worker.evaluate(
       (id) => chrome.tabs.sendMessage(id, { arclineCommandBar: 'open' }),

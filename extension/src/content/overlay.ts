@@ -287,6 +287,11 @@ import { createPageFit } from './page-fit';
         border: 0;
         background: transparent;
       }
+      /* Keep the tint visible during both initial loading and a cold tab return. */
+      .arcline-frame[inert] {
+        opacity: 0;
+        pointer-events: none;
+      }
       .arcline-reload-card {
         box-sizing: border-box;
         width: 100%;
@@ -1015,6 +1020,7 @@ import { createPageFit } from './page-fit';
     clearReloadNotice();
     const iframe = document.createElement('iframe');
     iframe.className = 'arcline-frame';
+    iframe.inert = true;
     // Must match sidepanel.html's :root `color-scheme: light dark`; any mismatch makes Chromium
     // paint an opaque white/dark canvas across the whole page when the stage expands.
     iframe.style.colorScheme = 'light dark';
@@ -1756,6 +1762,7 @@ import { createPageFit } from './page-fit';
       }
     } else if (msg?.type === FRAME_MESSAGE.overlayReady) {
       sidebarDrawn = true;
+      frame.inert = false;
       showPageWhenSettled();
     } else if (msg?.type === FRAME_MESSAGE.overlayEnter) {
       sidebarToldPointerOutside = false;
