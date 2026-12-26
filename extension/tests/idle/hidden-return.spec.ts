@@ -8,9 +8,11 @@ import { DIST_DIR } from '../e2e/fixtures';
 
 interface ReturnTrace {
   removedAt?: number;
-  samples: Set<string>;
+  shownAt?: number;
+  finished?: boolean;
+  samples: string[];
 }
-type TracedWindow = Window & { idleTrace?: ReturnTrace };
+type TracedWindow = Window & { idleTrace?: ReturnTrace; readyAt?: number };
 
 test('a hidden dock lives three minutes and returns without an empty frame or a page shift', async () => {
   const options = extensionContextOptions(DIST_DIR);
@@ -54,6 +56,17 @@ test('a hidden dock lives three minutes and returns without an empty frame or a 
     });
     const [context] = browser.contexts();
     if (!context) throw new Error('No default context');
+    // Measure the new sidebar document independently of its cross-origin host. The
+    // first visible frame must already contain the rendered shell.
+    await context.addInitScript(() => {
+      if (location.pathname !== '/sidepanel.html') return;
+      const observer = new MutationObserver(() => {
+        if (!document.querySelector('[data-arcline-ready="true"]')) return;
+        (window as TracedWindow).readyAt = performance.timeOrigin + performance.now();
+        observer.disconnect();
+      });
+      observer.observe(document, { subtree: true, childList: true, attributes: true });
+    });
     const worker = await waitForArclineWorker(context);
     await worker.evaluate(() =>
       chrome.storage.local.set({
@@ -74,36 +87,46 @@ test('a hidden dock lives three minutes and returns without an empty frame or a 
     const ready = frames.contentFrame().locator('[data-arcline-ready="true"]');
     await expect(ready).toBeVisible();
     await expect(frames).toHaveCSS('opacity', '1');
+    const readyAt = () => ready.evaluate(() => (window as TracedWindow).readyAt);
+    const initialReady = await readyAt();
+    expect(initialReady).toBeDefined();
     await page.evaluate(() => {
       const root = document.querySelector('#arcline-overlay-host')?.shadowRoot;
       const original = root?.querySelector('iframe');
       if (!original || !root || document.hidden)
         throw new Error('Missing initial foreground sidebar');
-      const start = performance.now();
-      const trace: ReturnTrace = { samples: new Set() };
+      let hiddenAt: number | undefined;
+      const trace: ReturnTrace = { samples: [] };
       (window as TracedWindow).idleTrace = trace;
       const observer = new MutationObserver(() => {
         if (original.isConnected) return;
-        trace.removedAt = performance.now() - start;
+        trace.removedAt = hiddenAt === undefined ? -1 : performance.now() - hiddenAt;
         observer.disconnect();
       });
       observer.observe(root, { subtree: true, childList: true });
-      document.addEventListener('visibilitychange', () => {
-        if (document.hidden) return;
-        const sample = () => {
-          const frame = root.querySelector('iframe');
-          const opacity = frame ? getComputedStyle(frame).opacity : 'absent';
-          trace.samples.add(
-            [
+      document.addEventListener(
+        'visibilitychange',
+        () => {
+          if (document.hidden) {
+            hiddenAt = performance.now();
+            return;
+          }
+          const sample = () => {
+            const frame = root.querySelector('iframe');
+            const opacity = frame ? getComputedStyle(frame).opacity : 'absent';
+            if (opacity === '1') trace.shownAt ??= performance.timeOrigin + performance.now();
+            const state = [
               Math.round(document.body.getBoundingClientRect().left),
               getComputedStyle(document.body).opacity,
               opacity,
-            ].join('/'),
-          );
-          if (opacity !== '1') requestAnimationFrame(sample);
-        };
-        sample();
-      });
+            ].join('/');
+            if (trace.samples.at(-1) !== state) trace.samples.push(state);
+            if (!trace.finished) requestAnimationFrame(sample);
+          };
+          sample();
+        },
+        { capture: true },
+      );
     });
     const other = await context.newPage();
     await other.bringToFront();
@@ -117,12 +140,23 @@ test('a hidden dock lives three minutes and returns without an empty frame or a 
     await page.bringToFront();
     await expect(ready).toBeVisible();
     await expect(frames).toHaveCount(1);
-    const read = () =>
-      page.evaluate(() => Array.from((window as TracedWindow).idleTrace?.samples ?? []));
-    await expect.poll(read).toContain('280/1/1');
-    const samples = await read();
+    await expect(frames).toHaveCSS('opacity', '1');
+    const mountedAt = await readyAt();
+    expect(mountedAt).toBeGreaterThan(initialReady ?? Infinity);
+    const { samples, shownAt } = await page.evaluate(async () => {
+      const trace = (window as TracedWindow).idleTrace;
+      if (!trace) throw new Error('Missing return trace');
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+      trace.finished = true;
+      return trace;
+    });
+    expect(shownAt).toBeGreaterThanOrEqual(mountedAt ?? Infinity);
     expect(samples[0]).toMatch(/^280\/1\/(0|absent)$/);
+    expect(samples.at(-1)).toBe('280/1/1');
     expect(samples.every((s) => s.startsWith('280/1/'))).toBe(true);
+    expect(samples.indexOf('280/1/1')).toBe(samples.length - 1);
     console.log(
       `Removed at ${elapsed} ms. Page left/body opacity/frame opacity ${samples.join(' → ')}`,
     );
