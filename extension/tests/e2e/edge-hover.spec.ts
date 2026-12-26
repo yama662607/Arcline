@@ -305,20 +305,25 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     expect((await readOverlayState(page)).open).toBe(false);
 
     // Seed scrollable pins for scroll-position preservation check
-    const scrollSpaceId = await arcline.worker.evaluate(async (rootId) => {
-      const children = await chrome.bookmarks.getChildren(rootId);
-      const mainSpace = children.find((c) => c.title !== 'Favorites');
-      if (!mainSpace) throw new Error('default Space missing');
-      // Size the list for the tallest iframe viewport at any tested zoom.
-      for (let i = 1; i <= 48; i += 1) {
-        await chrome.bookmarks.create({
-          parentId: mainSpace.id,
-          title: `Scrollable Pin ${i}`,
-          url: `https://example.com/scroll-pin-${i}`,
-        });
-      }
-      return mainSpace.id;
-    }, arcline.rootId);
+    // A headed Retina run reached a 2244px iframe height. Leave room for the
+    // full scroll even at 4x the initial 748px viewport during rapid zoom.
+    const pinCount = 96;
+    const scrollSpaceId = await arcline.worker.evaluate(
+      async ({ rootId, count }) => {
+        const children = await chrome.bookmarks.getChildren(rootId);
+        const mainSpace = children.find((c) => c.title !== 'Favorites');
+        if (!mainSpace) throw new Error('default Space missing');
+        for (let i = 1; i <= count; i += 1) {
+          await chrome.bookmarks.create({
+            parentId: mainSpace.id,
+            title: `Scrollable Pin ${i}`,
+            url: `https://example.com/scroll-pin-${i}`,
+          });
+        }
+        return mainSpace.id;
+      },
+      { rootId: arcline.rootId, count: pinCount },
+    );
 
     await page.mouse.move(2, 260);
     await expect.poll(async () => (await readOverlayState(page)).open).toBe(true);
@@ -364,8 +369,8 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     }
 
     // 3. Scroll position preservation across navigation & tab switch + background tab RAM unload
-    await expect(frameA.getByText('Scrollable Pin 48')).toBeAttached();
-    // Host size and iframe viewport can diverge under rapid zoom in headless Brave.
+    await expect(frameA.getByText(`Scrollable Pin ${pinCount}`)).toBeAttached();
+    // Host size and iframe viewport can diverge under rapid zoom in Brave.
     const viewport = await frameA.locator('main.arcline-scroll').evaluate(() => ({
       width: innerWidth,
       height: innerHeight,
