@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { extensionContextOptions } from './browser.mjs';
+import { extensionContextOptions, waitForArclineWorker } from './browser.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const EXTENSION_ROOT = resolve(__dirname, '..');
@@ -81,8 +81,7 @@ async function main() {
   });
 
   try {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 15_000 });
+    const worker = await waitForArclineWorker(context);
     const extensionId = new URL(worker.url()).host;
     const windowId = await worker.evaluate(
       async () => (await chrome.windows.getLastFocused()).id ?? 1,

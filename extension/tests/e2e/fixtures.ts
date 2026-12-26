@@ -11,7 +11,11 @@ import {
   type Page,
   type Worker,
 } from '@playwright/test';
-import { extensionContextOptions, resolveBrowserChoice } from '../../scripts/browser.mjs';
+import {
+  extensionContextOptions,
+  resolveBrowserChoice,
+  waitForArclineWorker,
+} from '../../scripts/browser.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const EXTENSION_ROOT = resolve(__dirname, '../..');
@@ -47,10 +51,7 @@ export async function launchExtensionContext(
   // Transfer ownership before worker discovery or any other fallible setup.
   ownContext?.(context);
   try {
-    let [worker] = context.serviceWorkers();
-    if (!worker) {
-      worker = await context.waitForEvent('serviceworker', { timeout: 15_000 });
-    }
+    const worker = await waitForArclineWorker(context);
     const extensionId = new URL(worker.url()).host;
 
     // E2E selectors target the Japanese UI copy; pin the language so results do not depend on

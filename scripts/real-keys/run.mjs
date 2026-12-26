@@ -36,7 +36,11 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { extensionArgs, MAC_BRAVE_PATH } from '../../extension/scripts/browser.mjs';
+import {
+  extensionArgs,
+  MAC_BRAVE_PATH,
+  waitForArclineWorker,
+} from '../../extension/scripts/browser.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -489,11 +493,7 @@ async function withBrowser(fn) {
 }
 
 async function worker(ctx) {
-  const find = () =>
-    ctx
-      .serviceWorkers()
-      .find((w) => /^chrome-extension:\/\/[a-p]{32}\/background\.js$/.test(w.url()));
-  return find() ?? (await ctx.waitForEvent('serviceworker', { timeout: 10_000 }));
+  return waitForArclineWorker(ctx, { timeout: 10_000 });
 }
 const pageOf = (ctx, name) => ctx.pages().find((p) => p.url() === `${base}/page/${name}`);
 

@@ -1,8 +1,8 @@
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { chromium, expect, test, type Worker } from '@playwright/test';
-import { extensionContextOptions } from '../../scripts/browser.mjs';
+import { type BrowserContext, chromium, expect, test } from '@playwright/test';
+import { extensionContextOptions, waitForArclineWorker } from '../../scripts/browser.mjs';
 import { DIST_DIR } from './fixtures';
 
 /** The commands of the published 1.0.4: what a person updating from it has bound. */
@@ -30,13 +30,13 @@ test('an update from 1.0.4 leaves the notice to show, and moves the keys', async
     JSON.stringify({ ...JSON.parse(current), version: '1.0.4', commands: COMMANDS_1_0_4 }),
   );
 
-  const context = await chromium.launchPersistentContext(
-    join(dir, 'profile'),
-    extensionContextOptions(extension),
-  );
+  let context: BrowserContext | undefined;
   try {
-    const worker: Worker =
-      context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    context = await chromium.launchPersistentContext(
+      join(dir, 'profile'),
+      extensionContextOptions(extension),
+    );
+    const worker = await waitForArclineWorker(context);
     const id = new URL(worker.url()).host;
 
     // Without developer mode a reloaded unpacked extension is switched off.
@@ -70,7 +70,7 @@ test('an update from 1.0.4 leaves the notice to show, and moves the keys', async
     expect(bound['previous-space']).toBe('');
     await expect(page.getByTestId('update-notice')).toBeVisible();
   } finally {
-    await context.close();
+    await context?.close();
     rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { extensionContextOptions, resolveBrowserChoice } from './browser.mjs';
+import { extensionContextOptions, resolveBrowserChoice, waitForArclineWorker } from './browser.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const EXTENSION_ROOT = resolve(__dirname, '..');
@@ -36,7 +36,8 @@ async function main() {
 
   mkdirSync(REPORT_DIR, { recursive: true });
   const userDataDir = mkdtempSync(join(tmpdir(), 'arcline-diag-'));
-  const server = await startMiniServer();
+  let server;
+  let context;
 
   const consoleErrors = [];
   const consoleWarnings = [];
@@ -44,11 +45,6 @@ async function main() {
   let manifestErrors = [];
   let runtimeErrors = [];
   let reloadCount = 0;
-
-  const context = await chromium.launchPersistentContext(userDataDir, {
-    ...extensionContextOptions(DIST_DIR),
-    viewport: { width: 1280, height: 800 },
-  });
 
   const attachLoggers = (page, label) => {
     page.on('pageerror', (err) => pageErrors.push({ page: label, message: err.message }));
@@ -59,10 +55,13 @@ async function main() {
   };
 
   try {
-    let [worker] = context.serviceWorkers();
-    if (!worker) {
-      worker = await context.waitForEvent('serviceworker', { timeout: 15_000 });
-    }
+    server = await startMiniServer();
+    context = await chromium.launchPersistentContext(userDataDir, {
+      ...extensionContextOptions(DIST_DIR),
+      viewport: { width: 1280, height: 800 },
+    });
+
+    let worker = await waitForArclineWorker(context);
     const extensionId = new URL(worker.url()).host;
 
     // 1. Open chrome://extensions/ and enable Developer Mode + errorCollection
@@ -81,22 +80,32 @@ async function main() {
     const winId = await worker.evaluate(
       async () => (await chrome.windows.getLastFocused()).id ?? 1,
     );
-    const panel = await context.newPage();
-    attachLoggers(panel, 'sidepanel');
-    await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?windowId=${winId}`);
-    await panel
-      .locator('[data-arcline-ready="true"]')
-      .waitFor({ state: 'visible', timeout: 10_000 });
+    const checkPanel = async () => {
+      const panel = await context.newPage();
+      attachLoggers(panel, 'sidepanel');
+      await panel.goto(`chrome-extension://${extensionId}/sidepanel.html?windowId=${winId}`);
+      await panel
+        .locator('[data-arcline-ready="true"]')
+        .waitFor({ state: 'visible', timeout: 10_000 });
+    };
+    await checkPanel();
 
     // 3. Exercise left-edge hover overlay on real HTTP page
     const webPage = await context.newPage();
     attachLoggers(webPage, 'webpage');
     await webPage.goto(server.url);
-    await webPage.waitForTimeout(250);
+    await webPage
+      .locator('#arcline-overlay-host [data-arcline-edge]')
+      .waitFor({ state: 'visible' });
     await webPage.mouse.move(2, 300);
-    await webPage.waitForTimeout(350);
+    await webPage
+      .frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]')
+      .locator('[data-arcline-ready="true"]')
+      .waitFor({ state: 'visible', timeout: 10_000 });
     await webPage.mouse.move(600, 300);
-    await webPage.waitForTimeout(400);
+    await webPage
+      .locator('#arcline-overlay-host [data-arcline-panel]')
+      .waitFor({ state: 'hidden', timeout: 10_000 });
 
     // 4. Perform 2 live reload cycles via chrome.developerPrivate.reload
     for (let i = 0; i < 2; i++) {
@@ -106,8 +115,11 @@ async function main() {
         return true;
       }, extensionId);
       if (reloaded) {
-        reloadCount += 1;
+        worker = await waitForArclineWorker(context, { previous: worker });
+        await checkPanel();
+        // Keep the observation window for late manifest/runtime errors after each reload.
         await extPage.waitForTimeout(500);
+        reloadCount += 1;
       }
     }
 
@@ -153,9 +165,12 @@ async function main() {
       process.exitCode = 1;
     }
   } finally {
-    await context.close().catch(() => undefined);
-    await server.close().catch(() => undefined);
-    rmSync(userDataDir, { recursive: true, force: true });
+    try {
+      await context?.close();
+      rmSync(userDataDir, { recursive: true, force: true });
+    } finally {
+      await server?.close();
+    }
   }
 }
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Usage: scripts/verify.sh [quick|unit|cli|lint|types|raycast|browser|e2e|ui|keys|all]
+# Usage: scripts/verify.sh [quick|harness|unit|cli|lint|types|raycast|browser|e2e|ui|keys|all]
 #   quick         Check dependencies, formatting, lint, types, Vitest and CLI tests.
 #   unit [args]   Run Vitest with an optional file or test filter.
+#   harness       Check script interfaces and browser selection without starting a browser.
 #   browser       Build and check the extension, including two reloads.
 #   e2e [args]    Build and run Playwright. Use e2e --no-build for test-only edits.
 #   ui [args]     Build once, check the extension, then run Playwright.
@@ -40,10 +41,14 @@ raycast() (
   step bun install --frozen-lockfile
   step bunx tsc --noEmit -p .
 )
-quick() {
-  deps
+harness() {
   for file in scripts/*.sh scripts/tests/*.sh; do bash -n "$file"; done
   step scripts/tests/entrypoints.sh
+  step node --test scripts/tests/*.test.mjs
+}
+quick() {
+  deps
+  harness
   step pnpm exec biome check . --formatter-enabled=true --linter-enabled=false --assist-enabled=false
   lint
   types
@@ -64,11 +69,11 @@ keys() { step node scripts/real-keys/run.mjs "$@"; }
 layer="${1:-quick}"
 if (( $# )); then shift; fi
 case "$layer" in
-  quick|cli|lint|types|raycast|browser|all)
+  quick|harness|cli|lint|types|raycast|browser|all)
     if (( $# )); then echo "$layer takes no arguments" >&2; exit 2; fi ;;
 esac
 case "$layer" in
-  quick|unit|cli|lint|types|raycast|ui) "$layer" "$@" ;;
+  quick|harness|unit|cli|lint|types|raycast|ui) "$layer" "$@" ;;
   keys)
     keys "$@"
     for arg in "$@"; do

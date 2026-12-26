@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
-import { extensionContextOptions } from './browser.mjs';
+import { extensionContextOptions, waitForArclineWorker } from './browser.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const EXT_ROOT = resolve(__dirname, '..');
@@ -689,8 +689,7 @@ async function captureLocale(lang, outDir, cwsDir) {
   });
 
   try {
-    let [worker] = context.serviceWorkers();
-    if (!worker) worker = await context.waitForEvent('serviceworker', { timeout: 15_000 });
+    const worker = await waitForArclineWorker(context);
     const extensionId = new URL(worker.url()).host;
 
     await worker.evaluate(async (targetLang) => {
