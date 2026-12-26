@@ -559,6 +559,63 @@ test.describe('Sidebar docked in the page', () => {
     expect(errors).toEqual([]);
   });
 
+  test('a resize during startup never releases a zoomed page at the default scale', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      '<!doctype html><style>body{margin:0}</style><p>Zoom</p>',
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    const id = await arcline.worker.evaluate(async (url) => {
+      const [tab] = await chrome.tabs.query({ url });
+      if (!tab?.id) throw new Error('No tab');
+      await chrome.tabs.setZoom(tab.id, 2.5);
+      return tab.id;
+    }, page.url());
+    await expect.poll(() => pageLeft(page)).toBe(112);
+    type ZoomQueue = { replies?: Array<() => void> };
+    await arcline.worker.evaluate((tabId) => {
+      const original = chrome.tabs.getZoom.bind(chrome.tabs);
+      const send = chrome.tabs.sendMessage.bind(chrome.tabs);
+      const replies: Array<() => void> = [];
+      (globalThis as ZoomQueue).replies = replies;
+      // Isolate the order of the two reads, even if this browser also sends a zoom event on reload.
+      Object.assign(chrome.tabs, {
+        sendMessage: (
+          id: number,
+          message: { arclineZoom?: number },
+          options?: chrome.tabs.MessageSendOptions,
+        ) =>
+          id === tabId && message.arclineZoom !== undefined
+            ? Promise.resolve()
+            : send(id, message, options),
+      });
+      Object.assign(chrome.tabs, {
+        getZoom: (requested: number) =>
+          requested !== tabId
+            ? original(requested)
+            : new Promise<number>((resolve) => replies.push(() => resolve(2.5))),
+      });
+    }, id);
+    await page.reload();
+    await expect
+      .poll(() => arcline.worker.evaluate(() => (globalThis as ZoomQueue).replies?.length))
+      .toBeGreaterThanOrEqual(1);
+    await page.setViewportSize({ width: 1250, height: 800 });
+    await expect
+      .poll(() => arcline.worker.evaluate(() => (globalThis as ZoomQueue).replies?.length))
+      .toBeGreaterThanOrEqual(2);
+    await arcline.worker.evaluate(() => (globalThis as ZoomQueue).replies?.shift()?.());
+    await expect(page.locator('body')).toHaveCSS('opacity', '1');
+    expect.soft(await pageLeft(page)).toBe(112);
+    await arcline.worker.evaluate(() => {
+      for (const reply of (globalThis as ZoomQueue).replies ?? []) reply();
+    });
+    await expect.poll(() => pageLeft(page)).toBe(112);
+  });
+
   test('keeps its size on a zoomed page', async ({ arcline }) => {
     await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
     const { page } = await openFixture(arcline, EVERY_CAUSE);

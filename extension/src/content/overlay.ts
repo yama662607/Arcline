@@ -60,6 +60,7 @@ import { createPageFit } from './page-fit';
   let settings: Settings = { ...DEFAULT_SETTINGS };
   let pageZoom = 1;
   let zoomRevision = 0;
+  let appliedZoomRevision = 0;
   let disposed = false;
   let stageExpanded = false;
   const framePorts = new WeakMap<HTMLIFrameElement, MessagePort>();
@@ -481,9 +482,12 @@ import { createPageFit } from './page-fit';
     }
   }
 
-  function setPageZoom(nextZoom: number): void {
+  function setPageZoom(nextZoom: number, revision = ++zoomRevision): void {
+    // A pending resize read cannot replace the first valid zoom. An applied read or a
+    // pushed zoom event can, and must not be undone by a slower, older reply.
+    if (revision <= appliedZoomRevision) return;
     if (!Number.isFinite(nextZoom) || nextZoom <= 0.1 || nextZoom > 10) return;
-    zoomRevision += 1;
+    appliedZoomRevision = revision;
     pageZoom = nextZoom;
     syncDock();
   }
@@ -1358,14 +1362,12 @@ import { createPageFit } from './page-fit';
   }
 
   async function loadInitialState(): Promise<{ autoOpen: boolean }> {
-    const revision = zoomRevision;
+    const revision = ++zoomRevision;
     try {
       const res = (await chrome.runtime.sendMessage({ arclineInit: true })) as
         | { zoom?: number; autoOpen?: boolean; nativeSidePanelOpen?: boolean }
         | undefined;
-      if (revision === zoomRevision && typeof res?.zoom === 'number') {
-        setPageZoom(res.zoom);
-      }
+      if (typeof res?.zoom === 'number') setPageZoom(res.zoom, revision);
       if (typeof res?.nativeSidePanelOpen === 'boolean') {
         setNativeSidePanelOpen(res.nativeSidePanelOpen);
       }
@@ -1399,7 +1401,7 @@ import { createPageFit } from './page-fit';
         | { zoom?: number }
         | undefined;
       if (revision === zoomRevision && typeof res?.zoom === 'number') {
-        setPageZoom(res.zoom);
+        setPageZoom(res.zoom, revision);
       }
     } catch {
       // Ignore if SW is unavailable during teardown
