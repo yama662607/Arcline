@@ -95,8 +95,7 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
       // Pictures may have been turned off meanwhile too, and `clear` run.
       const tab = await chrome.tabs.get(tabId).catch(() => null);
       if (
-        !tab ||
-        tab.incognito ||
+        tab?.incognito !== false ||
         tab.url !== url ||
         !(await deps.isEnabled()) ||
         converting.get(tabId) !== attempt
@@ -153,7 +152,7 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
         chrome.storage.session.get(null),
         chrome.tabs.query({}),
       ]);
-      const open = new Set(tabs.filter((t) => !t.incognito).map((t) => t.id));
+      const open = new Set(tabs.filter((t) => t.incognito === false).map((t) => t.id));
       const enabled =
         !Object.keys(all).some((key) => key.startsWith(PREVIEW_KEY_PREFIX)) ||
         (await deps.isEnabled());
@@ -228,13 +227,12 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
       if (
         !enabled ||
         tab?.id === undefined ||
-        tab.incognito ||
+        tab.incognito !== false ||
         tab.discarded ||
         tab.status !== 'complete' ||
         !tab.url ||
         !isCapturableUrl(tab.url) ||
-        !win ||
-        win.incognito ||
+        win?.incognito !== false ||
         win.state === 'minimized'
       )
         return;
@@ -262,7 +260,7 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
       if (
         capturing.get(windowId) !== attempt ||
         after?.id !== tab.id ||
-        after.incognito ||
+        after.incognito !== false ||
         after.discarded ||
         after.status !== 'complete' ||
         after.url !== tab.url ||

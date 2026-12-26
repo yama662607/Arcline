@@ -46,7 +46,7 @@ it('never writes a draft or an Incognito colour, even during the debounce', () =
   vi.useFakeTimers();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const set = vi.fn(async () => {});
-  const extension = { inIncognitoContext: false };
+  const extension: { inIncognitoContext?: boolean } = { inIncognitoContext: false };
   vi.stubGlobal('chrome', { extension, storage: { local: { set } } });
   Object.defineProperty(window, 'parent', { value: {}, configurable: true });
   history.replaceState(null, '', '/sidepanel.html?mode=overlay#docked=280');
@@ -67,6 +67,11 @@ it('never writes a draft or an Incognito colour, even during the debounce', () =
     metrics(true);
     vi.advanceTimersByTime(800);
     extension.inIncognitoContext = true;
+    metrics(false);
+    vi.advanceTimersByTime(800);
+    expect(set).not.toHaveBeenCalled();
+    delete extension.inIncognitoContext;
+    metrics(true);
     metrics(false);
     vi.advanceTimersByTime(800);
     expect(set).not.toHaveBeenCalled();

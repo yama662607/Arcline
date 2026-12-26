@@ -282,13 +282,13 @@ export function useSidebarHost({
       !hostAllowsCache ||
       !drawn ||
       previewTheme ||
-      chrome.extension?.inIncognitoContext
+      chrome.extension?.inIncognitoContext !== false
     ) {
       return;
     }
     // Once the colour has stopped changing: the next page paints it before this frame is there.
     const timer = setTimeout(() => {
-      if (!shellRef.current) return;
+      if (!shellRef.current || chrome.extension?.inIncognitoContext !== false) return;
       const background = getComputedStyle(shellRef.current).backgroundImage;
       chrome.storage.local
         .set({ [DOCKED_BACKGROUND_KEY]: background })

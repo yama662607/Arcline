@@ -911,3 +911,62 @@ test('a resize mask stays in effect through the width badge fade, even after ret
   });
   await expect.poll(async () => (await read()).clear).toBe(true);
 });
+
+test('a pinch zoom cannot expose a docked sidebar in a page preview', async ({ arcline }) => {
+  await arcline.setSettings({
+    sidebarDocked: true,
+    overlayWidthPx: 320,
+    theme: 'dark',
+    switcherPreviews: false,
+  });
+  const page = await arcline.context.newPage();
+  await page.route('**/pinch', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><style>body{margin:0;background:#20ec41;height:100vh}</style><body></body>',
+    }),
+  );
+  await page.goto(`${arcline.serverUrl}/pinch`);
+  await expect(
+    page.frameLocator('#arcline-overlay-host iframe').locator('.arcline-shell'),
+  ).toBeVisible();
+  const tabId = await arcline.worker.evaluate(
+    async (url) => (await chrome.tabs.query({ url }))[0]?.id,
+    page.url(),
+  );
+  if (tabId === undefined) throw new Error('Missing test tab');
+  const read = () =>
+    arcline.worker.evaluate(
+      (id) =>
+        chrome.tabs.sendMessage(id, { arclinePreviewClear: true }) as Promise<{
+          clear: boolean;
+          revision: string;
+          dockedShare: number;
+        }>,
+      tabId,
+    );
+  await expect.poll(async () => (await read()).clear).toBe(true);
+  const before = await read();
+  expect(before.dockedShare).toBeGreaterThan(0);
+  const cdp = await arcline.context.newCDPSession(page);
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 2 });
+  await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBe(2);
+  expect((await read()).clear).toBe(false);
+  await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor: 1 });
+  await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBe(1);
+  await expect.poll(async () => (await read()).clear).toBe(true);
+  const reset = await read();
+  expect(reset.revision).not.toBe(before.revision);
+  // A bitmap may also span two real paints with no intermediate preview query.
+  for (const pageScaleFactor of [2, 1]) {
+    await cdp.send('Emulation.setPageScaleFactor', { pageScaleFactor });
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        ),
+    );
+    expect(await page.evaluate(() => visualViewport?.scale)).toBe(pageScaleFactor);
+  }
+  expect((await read()).revision).not.toBe(reset.revision);
+});

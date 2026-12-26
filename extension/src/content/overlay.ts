@@ -521,7 +521,7 @@ import { createPageFit } from './page-fit';
   function postHostMetrics(): void {
     postToSidebar({
       type: FRAME_MESSAGE.hostMetrics,
-      incognito: chrome.extension?.inIncognitoContext === true,
+      incognito: chrome.extension?.inIncognitoContext !== false,
       sidebarWidth: settings.overlayWidthPx,
       stageWidth: Math.round(
         toUnzoomedPx(
@@ -599,7 +599,7 @@ import { createPageFit } from './page-fit';
 
   function setDockedBackground(value: unknown): void {
     // An Incognito page must not show it is the same person's either.
-    if (chrome.extension?.inIncognitoContext) return;
+    if (chrome.extension?.inIncognitoContext !== false) return;
     const next = typeof value === 'string' && isSafeBackdropCss(value) ? value : '';
     dockedBackground = next;
     if (dockedPaint) dockedPaint.style.background = next;
@@ -1398,7 +1398,9 @@ import { createPageFit } from './page-fit';
   async function loadInitialSettings(): Promise<void> {
     try {
       const res = await chrome.storage.local.get(
-        chrome.extension?.inIncognitoContext ? SETTINGS_KEY : [SETTINGS_KEY, DOCKED_BACKGROUND_KEY],
+        chrome.extension?.inIncognitoContext === false
+          ? [SETTINGS_KEY, DOCKED_BACKGROUND_KEY]
+          : SETTINGS_KEY,
       );
       settings = completeSettings(res[SETTINGS_KEY] as Partial<Settings> | undefined);
       setDockedBackground(res[DOCKED_BACKGROUND_KEY]);
@@ -1894,6 +1896,11 @@ import { createPageFit } from './page-fit';
     // briefly undock and destroy a live frame on the way to a large zoom factor.
     void refreshZoom();
   });
+  // A pinch changes the bitmap's crop without resizing the layout viewport. Invalidate
+  // even a capture spanning a complete zoom-in / zoom-out cycle.
+  window.visualViewport?.addEventListener('resize', (event) => {
+    if (event.isTrusted) previewRevision++;
+  });
   document.addEventListener('fullscreenchange', syncDock);
   document.documentElement.addEventListener('pointerleave', onDocumentPointerLeave);
   document.addEventListener('visibilitychange', onVisibilityChange);
@@ -1943,6 +1950,12 @@ import { createPageFit } from './page-fit';
     // until it is drawn (`ready`), and stays drawn for its session, so "not ready after" means
     // it was not in the picture.
     if (msg?.arclinePreviewClear) {
+      // A zoom can be observed between paints before the coalesced resize event arrives.
+      if (window.visualViewport?.scale !== 1) {
+        previewRevision++;
+        sendResponse({ clear: false });
+        return false;
+      }
       const visible = panelEl?.isConnected && getComputedStyle(panelEl).visibility === 'visible';
       // Closing starts a fade. Until visibility changes the hover sidebar is still in the bitmap.
       const dockedRight = docked && visible ? panelEl?.getBoundingClientRect().right : undefined;

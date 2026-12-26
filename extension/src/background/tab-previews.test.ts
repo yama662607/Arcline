@@ -5,7 +5,7 @@ import { createTabPreviews } from './tab-previews';
 const session: Record<string, unknown> = {};
 const captureVisibleTab = vi.fn(async () => 'data:image/jpeg;base64,AAAA');
 const listener = { addListener: () => undefined };
-const tab = { id: 1, url: 'https://example.com/', status: 'complete' };
+const tab = { id: 1, incognito: false, url: 'https://example.com/', status: 'complete' };
 
 const pictures = () => Object.keys(session).filter((key) => key.startsWith(PREVIEW_KEY_PREFIX));
 const settle = () => new Promise((resolve) => setTimeout(resolve, 30));
@@ -48,7 +48,7 @@ beforeEach(() => {
       onReplaced: listener,
     },
     windows: {
-      get: async () => ({ state: 'normal' }),
+      get: async () => ({ state: 'normal', incognito: false }),
       onFocusChanged: listener,
       WINDOW_ID_NONE: -1,
     },
@@ -132,6 +132,25 @@ describe('capture boundaries', () => {
     await vi.waitFor(() => expect(pictures()).toHaveLength(1));
   });
 
+  it.each(['window', 'tab'])(
+    'requires a positive ordinary browsing signal from the %s',
+    async (source) => {
+      if (source === 'window')
+        Object.assign(chrome.windows, { get: async () => ({ state: 'normal' }) });
+      else Object.assign(chrome.tabs, { query: async () => [{ ...tab, incognito: undefined }] });
+      await make(async () => true).captureAtHotkey(1);
+      expect(captureVisibleTab).not.toHaveBeenCalled();
+    },
+  );
+
+  it('cannot save a preview if the tab browsing mode is lost during conversion', async () => {
+    Object.assign(chrome.tabs, { get: async () => ({ ...tab, incognito: undefined }) });
+    await make(async () => true).captureAtHotkey(1);
+    expect(captureVisibleTab).toHaveBeenCalledOnce();
+    await settle();
+    expect(pictures()).toEqual([]);
+  });
+
   it('does not capture Incognito windows, even with a stale active tab', async () => {
     Object.assign(chrome.windows, { get: async () => ({ state: 'normal', incognito: true }) });
     await make(async () => true).captureAtHotkey(1);
@@ -178,10 +197,12 @@ describe('capture boundaries', () => {
     const key = PREVIEW_KEY_PREFIX + tab.id;
     session[key] = { data: 'old', url: tab.url, at: 0 };
     session[PREVIEW_KEY_PREFIX + 2] = { data: 'incomplete' };
+    session[PREVIEW_KEY_PREFIX + 3] = { data: 'unknown', url: tab.url, at: 0 };
     Object.assign(chrome.tabs, {
       query: async () => [
         { ...tab, incognito: true },
         { ...tab, id: 2 },
+        { ...tab, id: 3, incognito: undefined },
       ],
     });
     make(async () => true);
