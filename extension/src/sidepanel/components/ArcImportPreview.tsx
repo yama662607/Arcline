@@ -2,6 +2,7 @@ import { ChevronDown, ChevronRight, Folder, Globe, Link2, Sparkles, Star } from 
 import { useMemo, useState } from 'react';
 import { countImportedNodes, filterImportedSidebar } from '../../core/arc-import';
 import type { ImportedNode, ImportedSidebar } from '../../core/types';
+import { hostOrUrl } from '../../core/url-host';
 import { useT } from '../i18n';
 
 export interface CleanupOptionHandlers {
@@ -24,14 +25,6 @@ interface ArcImportPreviewProps {
   cleanup?: CleanupOptionHandlers;
   isSample?: boolean;
   compact?: boolean;
-}
-
-function formatHost(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
 }
 
 function NodeTree({
@@ -93,7 +86,7 @@ function NodeTree({
               className="shrink-0 font-mono text-[10.5px]"
               style={{ color: 'var(--text-muted, var(--ink-muted))' }}
             >
-              {formatHost(node.url)}
+              {hostOrUrl(node.url)}
             </span>
           </li>
         ),

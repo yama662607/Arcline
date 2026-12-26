@@ -1,11 +1,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { Favorite } from '../../core/types';
-import {
-  moveFavoriteCommandIndex,
-  pulseReorderHaptic,
-  reorderToSlot,
-  slotIndexInGrid,
-} from '../components/favorite-reorder';
+import { pulseReorderHaptic, reorderToSlot, slotIndexInGrid } from '../components/favorite-reorder';
 
 const HOLD_THRESHOLD_PX = 5;
 
@@ -73,7 +68,7 @@ export function useFavoriteReorder({
     onGestureLockRef.current?.(false);
     if (current.active) suppressClickRef.current = true;
     if (!commit || !current.active || current.slot === current.from) return;
-    onCommitRef.current(current.id, moveFavoriteCommandIndex(current.from, current.slot));
+    onCommitRef.current(current.id, current.slot);
   };
 
   const endHoldRef = useRef(endHold);

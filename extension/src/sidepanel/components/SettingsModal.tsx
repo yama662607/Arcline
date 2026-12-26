@@ -37,6 +37,7 @@ import {
   defaultArcPathOs,
   SHORTCUTS_URL,
 } from '../../onboarding/platform';
+import { downloadJson } from '../download-json';
 import { useT } from '../i18n';
 import { ArcImportPreview } from './ArcImportPreview';
 import { Favicon } from './Favicon';
@@ -279,13 +280,7 @@ export function SettingsModal({
         pinned,
       })),
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `arcline-backup-${new Date().toISOString().slice(0, 10)}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadJson(`arcline-backup-${new Date().toISOString().slice(0, 10)}.json`, payload);
   };
 
   const copyPath = async () => {

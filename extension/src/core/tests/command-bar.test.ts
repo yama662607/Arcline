@@ -6,6 +6,7 @@ import {
   type CommandBarInput,
   type CommandBarItem,
   displayUrl,
+  findSpaceForTab,
   flattenPinsWithPath,
   foldText,
   isCommandBarPageUrl,
@@ -16,7 +17,6 @@ import {
   SEARCH_ENGINE_URLS,
   SITE_SEARCHES,
   scoreToken,
-  spaceNameForTab,
   suggestSiteSearch,
 } from '../command-bar';
 import type { Space } from '../types';
@@ -518,9 +518,9 @@ describe('tabs, Spaces, pins', () => {
   });
 
   it('space helpers', () => {
-    expect(spaceNameForTab(SPACES, 2)).toBe('Work');
-    expect(spaceNameForTab(SPACES, 3)).toBe('遊び');
-    expect(spaceNameForTab(SPACES, 99)).toBeUndefined();
+    expect(findSpaceForTab(SPACES, 2)?.name).toBe('Work');
+    expect(findSpaceForTab(SPACES, 3)?.name).toBe('遊び');
+    expect(findSpaceForTab(SPACES, 99)).toBeUndefined();
     expect(buildTabSpaceIndex(SPACES).get(1)?.id).toBe('s1');
     expect(flattenPinsWithPath(SPACES[1]?.pinned ?? []).map((p) => p.folderPath)).toEqual([
       [],

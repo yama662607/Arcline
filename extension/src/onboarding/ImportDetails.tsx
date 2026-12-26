@@ -1,15 +1,8 @@
 import { BookmarkPlus, ChevronRight, Folder, Link2, Star } from 'lucide-react';
 import { countImportedNodes } from '../core/arc-import';
 import type { ImportedNode, ImportedSidebar } from '../core/types';
+import { hostOrUrl } from '../core/url-host';
 import { useT } from '../sidepanel/i18n';
-
-function host(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
-}
 
 function Tree({ nodes, depth = 0 }: { nodes: ReadonlyArray<ImportedNode>; depth?: number }) {
   return (
@@ -28,8 +21,8 @@ function Tree({ nodes, depth = 0 }: { nodes: ReadonlyArray<ImportedNode>; depth?
           <li key={`p${i}`}>
             <div className="onb-tree-row">
               <Link2 size={13} className="onb-tree-link" aria-hidden="true" />
-              <span className="onb-tree-title">{node.title || host(node.url)}</span>
-              <span className="onb-tree-host">{host(node.url)}</span>
+              <span className="onb-tree-title">{node.title || hostOrUrl(node.url)}</span>
+              <span className="onb-tree-host">{hostOrUrl(node.url)}</span>
             </div>
           </li>
         ),
@@ -57,7 +50,7 @@ export function ImportDetails({ data }: { data: ImportedSidebar }) {
             <ul className="onb-fav-list">
               {data.favorites.map((fav, i) => (
                 <li key={i} className="onb-fav" title={fav.url}>
-                  {fav.title || host(fav.url)}
+                  {fav.title || hostOrUrl(fav.url)}
                 </li>
               ))}
             </ul>

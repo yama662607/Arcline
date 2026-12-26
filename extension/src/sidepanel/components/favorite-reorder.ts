@@ -10,11 +10,6 @@ export function reorderToSlot<T>(items: readonly T[], from: number, slot: number
   return next;
 }
 
-/** Index for `moveFavorite`: the slot the held icon should occupy after the drop. */
-export function moveFavoriteCommandIndex(_from: number, slot: number): number {
-  return slot;
-}
-
 /**
  * Slot under the pointer using the grid's layout, ignoring tiles that are
  * mid-slide. Animated tiles report shifted boxes and would steal the hit.

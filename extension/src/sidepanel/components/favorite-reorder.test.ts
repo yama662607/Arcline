@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { moveFavoriteCommandIndex, reorderToSlot, slotIndexInGrid } from './favorite-reorder';
+import { reorderToSlot, slotIndexInGrid } from './favorite-reorder';
 
 describe('reorderToSlot', () => {
   const items = ['a', 'b', 'c', 'd'];
@@ -14,14 +14,6 @@ describe('reorderToSlot', () => {
 
   it('leaves the list unchanged when the slot is the item itself', () => {
     expect(reorderToSlot(items, 1, 1)).toEqual(items);
-  });
-});
-
-describe('moveFavoriteCommandIndex', () => {
-  it('passes the slot under the pointer through to the bookmark engine', () => {
-    expect(moveFavoriteCommandIndex(0, 2)).toBe(2);
-    expect(moveFavoriteCommandIndex(3, 1)).toBe(1);
-    expect(moveFavoriteCommandIndex(2, 0)).toBe(0);
   });
 });
 

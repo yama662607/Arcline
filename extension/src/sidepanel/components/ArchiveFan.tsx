@@ -1,6 +1,7 @@
 import { Archive, RotateCcw, Settings2, X } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import type { ArchivedTab } from '../../core/types';
+import { hostOrUrl } from '../../core/url-host';
 import { useT } from '../i18n';
 import { Favicon } from './Favicon';
 
@@ -11,14 +12,6 @@ interface ArchiveFanProps {
   onRestore: (archiveId: string) => void;
   onRemove: (archiveId: string) => void;
   onOpenAll: () => void;
-}
-
-function shortHost(url: string): string {
-  try {
-    return new URL(url).hostname.replace(/^www\./, '');
-  } catch {
-    return url;
-  }
 }
 
 export function ArchiveFan({
@@ -134,7 +127,7 @@ export function ArchiveFan({
                       className="mt-0.5 flex items-center gap-1.5 truncate text-[10.5px]"
                       style={{ color: 'var(--ink-muted)' }}
                     >
-                      <span className="truncate">{shortHost(entry.url)}</span>
+                      <span className="truncate">{hostOrUrl(entry.url)}</span>
                       <span>·</span>
                       <span className="shrink-0">{formatAge(entry.archivedAt)}</span>
                     </div>

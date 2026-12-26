@@ -77,10 +77,6 @@ export function nativeHostManifestPaths(browser = 'brave') {
   throw new CliError('UNSUPPORTED_PLATFORM', `Native bridge install currently supports macOS and Linux (got ${process.platform}).`);
 }
 
-export function nativeHostManifestPath(browser = 'brave') {
-  return nativeHostManifestPaths(browser)[0];
-}
-
 function browserDataDir(browser) {
   const home = os.homedir();
   if (process.platform === 'darwin') {

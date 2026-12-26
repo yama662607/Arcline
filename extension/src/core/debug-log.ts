@@ -13,10 +13,6 @@ export function setDebugLogging(on: boolean): void {
   enabled = on;
 }
 
-export function isDebugLogging(): boolean {
-  return enabled;
-}
-
 /** Hydrates the flag from storage and keeps it in sync. Safe to call outside extension contexts. */
 export function initDebugLogging(): void {
   if (typeof chrome === 'undefined' || !chrome.storage?.local) return;

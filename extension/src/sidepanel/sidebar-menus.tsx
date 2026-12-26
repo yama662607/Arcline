@@ -26,6 +26,7 @@ import {
 } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import { debugWarn } from '../core/debug-log';
+import type { Translator } from '../core/i18n';
 import type {
   Favorite,
   LiveTab,
@@ -41,16 +42,12 @@ import type { DragPayload } from './components/FavoritesGrid';
 import type { SettingsTabId } from './components/SettingsModal';
 import { SpaceGlyph } from './components/SpaceGlyph';
 import type { SpaceModalTarget } from './components/SpaceModal';
+import { downloadJson } from './download-json';
 
-type DialogState =
+export type DialogState =
   | { kind: 'space'; target: SpaceModalTarget }
   | { kind: 'theme'; space: Space }
   | { kind: 'settings'; tab: SettingsTabId };
-
-type Translator = (
-  key: Parameters<import('../core/i18n').Translator>[0],
-  params?: Record<string, string | number>,
-) => string;
 
 function escapeMarkdownLinkTitle(title: string): string {
   return title.replaceAll('[', '\\[').replaceAll(']', '\\]');
@@ -120,14 +117,8 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
         pinned: space.pinned,
       },
     };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
     const safeName = space.name.toLowerCase().replace(/[^a-z0-9-_]+/gi, '-') || 'space';
-    a.href = url;
-    a.download = `arcline-space-${safeName}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadJson(`arcline-space-${safeName}.json`, payload);
     showToast(t('sidebar.toast.exported', { name: space.name }));
   };
 

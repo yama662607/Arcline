@@ -779,10 +779,6 @@ export function findSpaceForTab(spaces: readonly Space[], tabId: number): Space 
   return spaces.find((s) => s.tabIds.includes(tabId));
 }
 
-export function spaceNameForTab(spaces: readonly Space[], tabId: number): string | undefined {
-  return findSpaceForTab(spaces, tabId)?.name;
-}
-
 export interface FlatPin {
   id: string;
   title: string;

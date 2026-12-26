@@ -28,6 +28,7 @@ import { debugFallback } from '../core/debug-log';
 import { IS_MAC } from '../core/platform';
 import { formatShortcutCombo } from '../core/shortcut-keys';
 import type { ArchivedTab, CustomSiteSearch, Settings, SidebarState, Space } from '../core/types';
+import { webHost } from '../core/url-host';
 import { spaceHueOf } from '../shared/appearance';
 import { Favicon } from '../sidepanel/components/Favicon';
 import { useT } from '../sidepanel/i18n';
@@ -101,17 +102,6 @@ function renderItemGlyph(item: CommandBarItem, customSiteSearches: readonly Cust
   if (item.kind === 'pin') return <Bookmark size={14} />;
   if (item.kind === 'archived') return <Archive size={14} />;
   return <Clock size={14} />;
-}
-
-function shortHost(url?: string): string | null {
-  if (!url) return null;
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    return parsed.hostname.replace(/^www\./, '');
-  } catch {
-    return null;
-  }
 }
 
 function toHistoryEntries(items: chrome.history.HistoryItem[]): CommandBarHistoryEntry[] {
@@ -669,7 +659,7 @@ export function CommandBar({
           commandResult.items.map((item, idx) => {
             const selected = idx === selectedIdx;
             const badgeText = t(BADGE_KEY[item.badge]);
-            const host = shortHost(item.url);
+            const host = webHost(item.url);
             const showInlineHost =
               host !== null &&
               item.kind !== 'tab' &&

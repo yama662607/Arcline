@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS } from '../core/settings';
 import { matchFavoriteShortcut } from '../core/shortcut-keys';
 import { buildSpaceBackgroundCss, primaryHueFromTheme } from '../core/space-theme';
 import type { ImportedSidebar, PinnedNode, Space, SpaceTheme } from '../core/types';
+import { webHost } from '../core/url-host';
 import {
   resolveColorScheme,
   spaceHueOf,
@@ -22,7 +23,7 @@ import { FavoritesGrid } from './components/FavoritesGrid';
 import { PinnedTree } from './components/PinnedTree';
 import { SettingsModal, type SettingsTabId } from './components/SettingsModal';
 import { SpaceGlyph } from './components/SpaceGlyph';
-import { SpaceModal, type SpaceModalTarget } from './components/SpaceModal';
+import { SpaceModal } from './components/SpaceModal';
 import { SpaceSwitcher } from './components/SpaceSwitcher';
 import { SpaceThemeModal } from './components/SpaceThemeModal';
 import { TemporaryTabs } from './components/TemporaryTabs';
@@ -31,7 +32,7 @@ import { useScrollRestore } from './hooks/use-scroll-restore';
 import { POINTER_LEFT_SIDEBAR_EVENT } from './hooks/use-folder-peek';
 import { useSpaceSwipe } from './hooks/use-space-swipe';
 import { useT } from './i18n';
-import { buildSidebarMenus } from './sidebar-menus';
+import { buildSidebarMenus, type DialogState } from './sidebar-menus';
 import { isImeComposing } from '../core/ime';
 
 interface QuickSearchHit {
@@ -77,11 +78,6 @@ function isRestrictedTabUrl(url?: string): boolean {
   }
   return !url.includes('/empty-space.html');
 }
-
-type DialogState =
-  | { kind: 'space'; target: SpaceModalTarget }
-  | { kind: 'theme'; space: Space }
-  | { kind: 'settings'; tab: SettingsTabId };
 
 export function App() {
   const t = useT();
@@ -659,17 +655,7 @@ export function App() {
   } = menus;
 
   const activeTab = state.activeTabId !== undefined ? state.tabs.get(state.activeTabId) : undefined;
-  let activeHostLabel = '';
-  if (activeTab?.url) {
-    try {
-      const parsed = new URL(activeTab.url);
-      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-        activeHostLabel = parsed.hostname.replace(/^www\./, '');
-      }
-    } catch {
-      // Ignore malformed URLs
-    }
-  }
+  const activeHostLabel = webHost(activeTab?.url) ?? '';
 
   const customBackground = activeTheme
     ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, isOverlay)

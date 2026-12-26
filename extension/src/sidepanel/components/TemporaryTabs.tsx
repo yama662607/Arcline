@@ -1,19 +1,10 @@
 import { ArrowDown, Pin, Plus, VolumeX, X } from 'lucide-react';
 import { useState } from 'react';
 import type { LiveTab } from '../../core/types';
+import { webHost } from '../../core/url-host';
 import { useT } from '../i18n';
 import { Favicon } from './Favicon';
 import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
-
-function shortHostname(url: string): string | null {
-  try {
-    const parsed = new URL(url);
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
-    return parsed.hostname.replace(/^www\./, '');
-  } catch {
-    return null;
-  }
-}
 
 function isEmptySpaceCanvasTab(tab: LiveTab): boolean {
   return tab.url.includes('/empty-space.html');
@@ -136,7 +127,7 @@ export function TemporaryTabs({
             const isActive = tab.id === activeTabId;
             const isLoading = tab.status === 'loading';
             const isPlaying = tab.audible && !tab.muted;
-            const host = shortHostname(tab.url);
+            const host = webHost(tab.url);
             const showSubtitle = Boolean(host && tab.title.toLowerCase() !== host.toLowerCase());
             const dropClass =
               dropState?.idx === idx
