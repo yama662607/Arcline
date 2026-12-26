@@ -22,6 +22,7 @@ export async function launchExtensionContext(
   userDataDir: string,
   extraArgs: string[] = [],
   ownContext?: (context: BrowserContext) => void,
+  deviceScaleFactor?: number,
 ): Promise<{ context: BrowserContext; worker: Worker; extensionId: string; browserLabel: string }> {
   if (!existsSync(join(DIST_DIR, 'manifest.json'))) {
     throw new Error(`Extension dist not built at ${DIST_DIR}. Run 'scripts/build.sh' first.`);
@@ -31,9 +32,16 @@ export async function launchExtensionContext(
   const context = await chromium.launchPersistentContext(userDataDir, {
     ...extensionContextOptions(DIST_DIR, {
       headed: process.env.ARCLINE_HEADED === '1',
-      extraArgs,
+      // Emulating only the page leaves extension frames on the browser's original backing scale.
+      extraArgs: deviceScaleFactor
+        ? [
+            ...extraArgs,
+            '--window-size=1280,760',
+            `--force-device-scale-factor=${deviceScaleFactor}`,
+          ]
+        : extraArgs,
     }),
-    viewport: { width: 1280, height: 800 },
+    viewport: deviceScaleFactor ? null : { width: 1280, height: 800 },
   });
 
   // Transfer ownership before worker discovery or any other fallible setup.
@@ -232,6 +240,7 @@ export async function withTestResources<T>(
       userDataDir: string;
     },
   ) => Promise<T>,
+  deviceScaleFactor?: number,
 ): Promise<T> {
   const userDataDir = mkdtempSync(join(tmpdir(), 'arcline-e2e-'));
   let server: TestServerHandle | undefined;
@@ -240,9 +249,14 @@ export async function withTestResources<T>(
   let bodyError: unknown;
   try {
     server = await startTestServer();
-    const launched = await launchExtensionContext(userDataDir, [], (owned) => {
-      context = owned;
-    });
+    const launched = await launchExtensionContext(
+      userDataDir,
+      [],
+      (owned) => {
+        context = owned;
+      },
+      deviceScaleFactor,
+    );
     return await body({ ...launched, server, userDataDir });
   } catch (error) {
     bodyFailed = true;
@@ -272,9 +286,9 @@ export async function withTestResources<T>(
   }
 }
 
-export const test = base.extend<{ arcline: ArclineFixture }>({
-  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured first argument
-  arcline: async ({}, use) => {
+export const test = base.extend<{ arcline: ArclineFixture; displayScale: number | undefined }>({
+  displayScale: [undefined, { option: true }],
+  arcline: async ({ displayScale }, use) => {
     await withTestResources(
       async ({ context, worker, extensionId, browserLabel, server, userDataDir }) => {
         const windowId = await worker.evaluate(async () => {
@@ -364,6 +378,7 @@ export const test = base.extend<{ arcline: ArclineFixture }>({
 
         await use(fixture);
       },
+      displayScale,
     );
   },
 });

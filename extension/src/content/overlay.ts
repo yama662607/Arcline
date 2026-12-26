@@ -59,6 +59,7 @@ import { createPageFit } from './page-fit';
 
   let settings: Settings = { ...DEFAULT_SETTINGS };
   let pageZoom = 1;
+  let zoomRevision = 0;
   let disposed = false;
   let stageExpanded = false;
   const framePorts = new WeakMap<HTMLIFrameElement, MessagePort>();
@@ -433,6 +434,9 @@ import { createPageFit } from './page-fit';
         display: flex;
       }
       .arcline-cmd-frame {
+        position: absolute;
+        top: 0;
+        left: 0;
         width: 100%;
         height: 100%;
         border: 0;
@@ -461,18 +465,21 @@ import { createPageFit } from './page-fit';
     if (panelEl) panelEl.style.zoom = inv;
     if (resizeBadgeEl) resizeBadgeEl.style.zoom = inv;
     if (cmdBackdropEl) cmdBackdropEl.style.zoom = inv;
-    if (switcherFrameEl) switcherFrameEl.style.zoom = inv;
-    // Force synchronous reflow so any child extension OOPIF immediately updates its layout viewport width
-    if (panelEl && iframeEl) {
-      void panelEl.offsetWidth;
-      void iframeEl.offsetWidth;
+    // Chromium can leave an out-of-process frame at an earlier inherited CSS zoom, even
+    // after a synchronous layout. Give it ordinary page zoom and scale its surface instead.
+    for (const frame of [iframeEl, cmdIframeEl, switcherFrameEl]) {
+      if (!frame) continue;
+      frame.style.zoom = inv && frame !== switcherFrameEl ? String(pageZoom) : '';
+      frame.style.width = frame.style.height = inv ? `${100 * pageZoom}%` : '';
+      frame.style.transformOrigin = 'top left';
+      frame.style.transform = inv ? `scale(${inv})` : '';
     }
   }
 
   function setPageZoom(nextZoom: number): void {
     if (!Number.isFinite(nextZoom) || nextZoom <= 0.1 || nextZoom > 10) return;
+    zoomRevision += 1;
     pageZoom = nextZoom;
-    applyZoomCompensation();
     syncDock();
   }
 
@@ -771,7 +778,7 @@ import { createPageFit } from './page-fit';
 
   /** Brings the docked sidebar in line with the setting and with what this page and window allow. */
   function syncDock(): void {
-    if (disposed) return;
+    if (disposed || (settings.sidebarDocked && !zoomKnown)) return;
     const next = settings.sidebarDocked && !nativeSidePanelOpen && canDockHere();
     if (next !== docked) {
       const keepStage = stageExpanded;
@@ -1000,6 +1007,7 @@ import { createPageFit } from './page-fit';
     sidebarDrawn = false;
     panelEl.prepend(iframe);
     iframeEl = iframe;
+    applyZoomCompensation();
   }
 
   /** Asked for while the frame loads, so its first question finds the answer under way. */
@@ -1110,7 +1118,6 @@ import { createPageFit } from './page-fit';
     commandBarOpen = true;
     previewRevision += 1;
     cmdBackdropEl.classList.add('open');
-    applyZoomCompensation();
     // Reuse the iframe while this tab stays open so history and the sidebar snapshot are not
     // fetched again. A hidden tab drops the frame (see performTabHiddenUnload) to release RAM.
     if (cmdIframeEl?.isConnected && framePorts.has(cmdIframeEl)) {
@@ -1127,6 +1134,7 @@ import { createPageFit } from './page-fit';
     cmdFrame.src = COMMAND_BAR_MODAL_URL;
     cmdBackdropEl.append(cmdFrame);
     cmdIframeEl = cmdFrame;
+    applyZoomCompensation();
     cmdLoadTimer = setTimeout(() => {
       // Never focus an empty frame while authentication or history is still pending.
       if (seq === commandBarOpenSeq) closeCommandBarModal(true);
@@ -1316,11 +1324,12 @@ import { createPageFit } from './page-fit';
   }
 
   async function loadInitialState(): Promise<{ autoOpen: boolean }> {
+    const revision = zoomRevision;
     try {
       const res = (await chrome.runtime.sendMessage({ arclineInit: true })) as
         | { zoom?: number; autoOpen?: boolean; nativeSidePanelOpen?: boolean }
         | undefined;
-      if (typeof res?.zoom === 'number') {
+      if (revision === zoomRevision && typeof res?.zoom === 'number') {
         setPageZoom(res.zoom);
       }
       if (typeof res?.nativeSidePanelOpen === 'boolean') {
@@ -1331,6 +1340,7 @@ import { createPageFit } from './page-fit';
       return { autoOpen: false };
     } finally {
       zoomKnown = true;
+      syncDock();
       showPageWhenSettled();
     }
   }
@@ -1348,12 +1358,13 @@ import { createPageFit } from './page-fit';
     syncDock();
   }
 
-  async function loadInitialZoom(): Promise<void> {
+  async function refreshZoom(): Promise<void> {
+    const revision = ++zoomRevision;
     try {
       const res = (await chrome.runtime.sendMessage({ arclineGetZoom: true })) as
         | { zoom?: number }
         | undefined;
-      if (typeof res?.zoom === 'number') {
+      if (revision === zoomRevision && typeof res?.zoom === 'number') {
         setPageZoom(res.zoom);
       }
     } catch {
@@ -1422,7 +1433,7 @@ import { createPageFit } from './page-fit';
       if (!hostEl?.isConnected) ensureHostMounted();
       if (isSidebarShown()) ensureSidebarIframeMounted();
     });
-    void loadInitialZoom();
+    void refreshZoom();
   }
 
   function cleanup(): void {
@@ -1778,8 +1789,9 @@ import { createPageFit } from './page-fit';
   window.addEventListener('message', onWindowMessage);
   window.addEventListener('resize', (e) => {
     if (!e.isTrusted) return;
-    syncDock();
-    void loadInitialZoom();
+    // A zoom resize can arrive before onZoomChange. Using the old zoom here would
+    // briefly undock and destroy a live frame on the way to a large zoom factor.
+    void refreshZoom();
   });
   document.addEventListener('fullscreenchange', syncDock);
   document.documentElement.addEventListener('pointerleave', onDocumentPointerLeave);

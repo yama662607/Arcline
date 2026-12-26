@@ -370,13 +370,10 @@ test.describe('Left-edge auto-hide hover overlay', () => {
 
     // 3. Scroll position preservation across navigation & tab switch + background tab RAM unload
     await expect(frameA.getByText(`Scrollable Pin ${pinCount}`)).toBeAttached();
-    // Host size and iframe viewport can diverge under rapid zoom in Brave.
-    const viewport = await frameA.locator('main.arcline-scroll').evaluate(() => ({
-      width: innerWidth,
-      height: innerHeight,
-      dpr: devicePixelRatio,
-    }));
-    if (viewport.width !== 290) console.info('Sidebar iframe after zoom', viewport);
+    // The outer rectangle alone can be right while the frame is 435 or 580px wide.
+    await expect
+      .poll(() => frameA.locator('main.arcline-scroll').evaluate(() => [innerWidth, innerHeight]))
+      .toEqual([290, 748]);
     const savedScrollTop = await frameA.locator('main.arcline-scroll').evaluate((el) => {
       // A whole physical pixel at 150%, 75% and their inverse scales.
       el.scrollTop = 240;
