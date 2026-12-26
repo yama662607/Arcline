@@ -7,11 +7,17 @@ export async function resolveNormalWindowId(): Promise<number> {
   const win = await chrome.windows
     .getLastFocused({ windowTypes: ['normal'] })
     .catch(debugWarn('bridge: windows.getLastFocused'));
-  if (win?.id !== undefined) return win.id;
+  if (win?.id !== undefined) {
+    if (win.incognito !== false) throw new Error('Choose a non-private browser window first.');
+    return win.id;
+  }
   const all = await chrome.windows
     .getAll({ windowTypes: ['normal'] })
     .catch(debugFallback('bridge: windows.getAll', [] as chrome.windows.Window[]));
-  if (all[0]?.id !== undefined) return all[0].id;
+  const fallback = all.find(
+    (candidate) => candidate.incognito === false && candidate.id !== undefined,
+  );
+  if (fallback?.id !== undefined) return fallback.id;
   throw new Error('No normal browser window is open.');
 }
 

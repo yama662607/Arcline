@@ -82,6 +82,24 @@ async function selfStillActive(): Promise<boolean> {
   return fresh?.active ?? true;
 }
 
+/** A popup may outlive its last ordinary window. Never send a query to the other browsing mode. */
+export async function openPopupResult(url: string): Promise<void> {
+  const wins = await chrome.windows
+    .getAll({ windowTypes: ['normal'] })
+    .catch(debugFallback('command-bar: windows.getAll', [] as chrome.windows.Window[]));
+  const { incognito } = await chrome.windows.getCurrent();
+  if (typeof incognito !== 'boolean') throw new Error('Cannot determine browsing mode');
+  const targetWin = wins.find((win) => win.incognito === incognito);
+  if (targetWin?.id !== undefined) {
+    await chrome.tabs.create({ windowId: targetWin.id, url, active: true });
+    await chrome.windows
+      .update(targetWin.id, { focused: true })
+      .catch(debugWarn('command-bar: windows.update'));
+  } else {
+    await chrome.windows.create({ url, type: 'normal', incognito, focused: true });
+  }
+}
+
 /**
  * Shared data + behavior for every place the Command Bar is hosted (start page modes and the
  * iframe modal). `hideBar` is used by the empty canvas, which keeps the page and only hides the bar.
@@ -164,18 +182,7 @@ export function useCommandBarHost(mode: StartPageMode, hideBar: () => void): Com
         return;
       }
       if (mode.kind === 'popup') {
-        const wins = await chrome.windows
-          .getAll({ windowTypes: ['normal'] })
-          .catch(debugFallback('command-bar: windows.getAll', [] as chrome.windows.Window[]));
-        const targetWin = wins[0];
-        if (targetWin?.id !== undefined) {
-          await chrome.tabs.create({ windowId: targetWin.id, url, active: true });
-          await chrome.windows
-            .update(targetWin.id, { focused: true })
-            .catch(debugWarn('command-bar: windows.update'));
-        } else {
-          await chrome.tabs.create({ url, active: true });
-        }
+        await openPopupResult(url);
         window.close();
         return;
       }

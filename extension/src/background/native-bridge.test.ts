@@ -111,6 +111,7 @@ function installChrome(tree: Node) {
           {
             id: 10,
             windowId: 1,
+            incognito: false,
             title: 'GitHub',
             url: 'https://github.com/',
             active: false,
@@ -119,6 +120,7 @@ function installChrome(tree: Node) {
           {
             id: 11,
             windowId: 1,
+            incognito: false,
             title: 'Arcline Docs',
             url: 'https://arcline.dev/',
             active: true,
@@ -127,6 +129,7 @@ function installChrome(tree: Node) {
           {
             id: 12,
             windowId: 1,
+            incognito: false,
             title: 'Extensions',
             url: 'chrome://extensions',
             active: false,
@@ -135,12 +138,17 @@ function installChrome(tree: Node) {
         ];
         return q?.active ? all.filter((t) => t.active) : all;
       },
-      get: async (id: number) => ({ id, windowId: 1, url: 'https://github.com/' }),
+      get: async (id: number) => ({
+        id,
+        windowId: 1,
+        incognito: false,
+        url: 'https://github.com/',
+      }),
       update: vi.fn(async () => undefined),
     },
     windows: {
-      getLastFocused: async () => ({ id: 1, type: 'normal' }),
-      getAll: async () => [{ id: 1, type: 'normal' }],
+      getLastFocused: async () => ({ id: 1, type: 'normal', incognito: false }),
+      getAll: async () => [{ id: 1, type: 'normal', incognito: false }],
       update: vi.fn(async () => undefined),
     },
   };
@@ -148,6 +156,8 @@ function installChrome(tree: Node) {
 
   return {
     bookmarks: chromeMock.bookmarks,
+    tabs: chromeMock.tabs,
+    windows: chromeMock.windows,
     async call(method: string, params: Record<string, unknown>) {
       if (!onMessage) throw new Error('bridge not connected');
       postMessage.mockClear();
@@ -198,6 +208,62 @@ describe('native bridge protected root folders', () => {
     const focusRes = await bridge.call('tabs.focus', { tabId: 10 });
     expect(focusRes.ok).toBe(true);
     expect(focusRes.data).toMatchObject({ focused: true, tabId: 10 });
+  });
+
+  const privateTab = {
+    id: 777,
+    windowId: 7,
+    title: 'Private fixture',
+    url: 'https://private.invalid/',
+    lastAccessed: 500,
+    active: true,
+    incognito: true,
+  };
+
+  it('never lists private titles or URLs via the native bridge', async () => {
+    const regular = await bridge.tabs.query();
+    bridge.tabs.query = async () => [privateTab, ...regular];
+    const result = await bridge.call('tabs.list', {});
+    expect(result.ok).toBe(true);
+    expect((result.data as { tabs: { id: number }[] }).tabs.map((t) => t.id)).toEqual([11, 10]);
+    expect(JSON.stringify(result)).not.toContain(privateTab.url);
+  });
+
+  it('rejects direct private tab IDs before focusing or returning a URL', async () => {
+    bridge.tabs.get = async () => privateTab;
+    const result = await bridge.call('tabs.focus', { tabId: privateTab.id });
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).not.toContain(privateTab.url);
+    expect(bridge.tabs.update).not.toHaveBeenCalled();
+    expect(bridge.windows.update).not.toHaveBeenCalled();
+  });
+
+  it('cannot bookmark a private selection even if tab and window snapshots differ', async () => {
+    bridge.tabs.query = async () => [privateTab];
+    const create = vi.spyOn(bridge.bookmarks, 'create');
+    const result = await bridge.call('tabs.pinActive', { space: 'Main' });
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).not.toContain(privateTab.url);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it('never applies a private-window command to a different visible window', async () => {
+    bridge.windows.getLastFocused = async () => ({ id: 7, type: 'normal', incognito: true });
+    expect((await bridge.call('space.switch', { space: 'Main' })).ok).toBe(false);
+    expect(bridge.windows.update).not.toHaveBeenCalled();
+  });
+
+  it('skips private windows when resolving a fallback', async () => {
+    bridge.windows.getLastFocused = async () => {
+      throw new Error('no current window');
+    };
+    bridge.windows.getAll = async () => [
+      { id: 7, type: 'normal', incognito: true },
+      { id: 2, type: 'normal', incognito: false },
+    ];
+    const result = await bridge.call('space.switch', { space: 'Main' });
+    expect(result.ok).toBe(true);
+    expect(result.data?.windowId).toBe(2);
   });
 
   it('switches Space and pins the active tab via bridge', async () => {

@@ -8,6 +8,7 @@ export async function listTabs() {
   const tabs = rawTabs
     .filter((t): t is chrome.tabs.Tab & { id: number; url: string } => {
       return (
+        t.incognito === false &&
         typeof t.id === 'number' &&
         typeof t.url === 'string' &&
         /^https?:\/\//i.test(t.url) &&
@@ -35,6 +36,7 @@ export async function focusTab(params: Record<string, unknown>) {
   const tabId = typeof params.tabId === 'number' ? params.tabId : Number(params.tabId);
   if (!Number.isInteger(tabId) || tabId < 0) throw new Error('A valid tabId is required.');
   const tab = await chrome.tabs.get(tabId);
+  if (tab.incognito !== false) throw new Error('Tab is unavailable.');
   await chrome.tabs.update(tabId, { active: true });
   if (typeof tab.windowId === 'number') {
     await chrome.windows.update(tab.windowId, { focused: true }).catch(() => undefined);
@@ -45,8 +47,10 @@ export async function focusTab(params: Record<string, unknown>) {
 export async function pinActiveTab(params: Record<string, unknown>) {
   const windowId = await resolveNormalWindowId();
   const [activeTab] = await chrome.tabs.query({ windowId, active: true });
-  const url = activeTab?.url?.trim() ?? '';
-  if (!activeTab || !/^https?:\/\//i.test(url) || !isSafeNavigableUrl(url)) {
+  if (activeTab?.incognito !== false || activeTab.windowId !== windowId)
+    throw new Error('Active tab is unavailable.');
+  const url = activeTab.url?.trim() ?? '';
+  if (!/^https?:\/\//i.test(url) || !isSafeNavigableUrl(url)) {
     throw new Error('The active tab does not have a pinnable http(s) URL.');
   }
   const spaceRef = typeof params.space === 'string' ? params.space.trim() : '';
