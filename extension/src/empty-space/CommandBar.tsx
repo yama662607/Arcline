@@ -275,27 +275,23 @@ export function CommandBar({
     [openTabs, windowId],
   );
 
-  // What the user typed, with whatever history there is: what Enter and Tab act on.
-  const liveResult = useMemo(
-    () =>
-      buildCommandBarResults({
-        query,
-        openTabs: [...openTabs],
-        favorites: state.favorites,
-        spaces: state.spaces,
-        history: history ?? [],
-        archived: [...archived],
-        searchEngine: settings.searchEngine,
-        activeSpaceId: space?.id,
-        activeSiteSearchId,
-        activeTabId,
-        actionLabels,
-        customSiteSearches: settings.customSiteSearches,
-        disabledSiteSearchIds: settings.disabledSiteSearchIds,
-        favoriteShortcuts: settings.favoriteShortcuts,
-      }),
+  const searchInput = useMemo(
+    () => ({
+      openTabs,
+      favorites: state.favorites,
+      spaces: state.spaces,
+      history: history ?? [],
+      archived,
+      searchEngine: settings.searchEngine,
+      activeSpaceId: space?.id,
+      activeSiteSearchId,
+      activeTabId,
+      actionLabels,
+      customSiteSearches: settings.customSiteSearches,
+      disabledSiteSearchIds: settings.disabledSiteSearchIds,
+      favoriteShortcuts: settings.favoriteShortcuts,
+    }),
     [
-      query,
       openTabs,
       state.favorites,
       state.spaces,
@@ -318,42 +314,17 @@ export function CommandBar({
    * drop below the new one for a frame and then vanish when the answer came: a flicker.
    */
   const shownQuery = historyFor && lateText !== query.trim() ? historyFor.query : query;
-  const shownResult = useMemo(
-    () =>
-      buildCommandBarResults({
-        query: shownQuery,
-        openTabs: [...openTabs],
-        favorites: state.favorites,
-        spaces: state.spaces,
-        history: history ?? [],
-        archived: [...archived],
-        searchEngine: settings.searchEngine,
-        activeSpaceId: space?.id,
-        activeSiteSearchId,
-        activeTabId,
-        actionLabels,
-        customSiteSearches: settings.customSiteSearches,
-        disabledSiteSearchIds: settings.disabledSiteSearchIds,
-        favoriteShortcuts: settings.favoriteShortcuts,
-      }),
-    [
-      shownQuery,
-      openTabs,
-      state.favorites,
-      state.spaces,
-      history,
-      archived,
-      settings.searchEngine,
-      settings.customSiteSearches,
-      settings.disabledSiteSearchIds,
-      settings.favoriteShortcuts,
-      space?.id,
-      activeSiteSearchId,
-      activeTabId,
-      actionLabels,
-    ],
+  const commandResult = useMemo(
+    () => buildCommandBarResults({ ...searchInput, query: shownQuery }),
+    [searchInput, shownQuery],
   );
-  const commandResult = shownResult;
+
+  // Enter and Tab follow the typed text, even while the displayed list waits for history.
+  const liveResult = useMemo(
+    () =>
+      query === shownQuery ? commandResult : buildCommandBarResults({ ...searchInput, query }),
+    [searchInput, query, shownQuery, commandResult],
+  );
 
   useEffect(() => {
     if (selectedIdx >= commandResult.items.length) {

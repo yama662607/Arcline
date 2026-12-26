@@ -191,10 +191,7 @@ export class SpaceSwipeMachine {
   }
 
   reset(): void {
-    if (this.endTimer !== undefined) {
-      clearTimeout(this.endTimer);
-      this.endTimer = undefined;
-    }
+    this.dispose();
     const changed = this.offset !== 0 || this.dragging;
     this.offset = 0;
     this.dragging = false;
@@ -227,16 +224,7 @@ export class SpaceSwipeMachine {
         return;
       }
     }
-    const changed = this.offset !== 0 || this.dragging;
-    this.offset = 0;
-    this.dragging = false;
-    this.spent = false;
-    this.spentDirection = 0;
-    this.minSpentDeltaX = Number.POSITIVE_INFINITY;
-    this.edgePeakAbsX = 0;
-    this.edgePrevAbsX = 0;
-    this.edgeDecayTicks = 0;
-    if (changed) this.emit();
+    this.reset();
   }
 
   private commit(direction: SwipeDirection): void {
