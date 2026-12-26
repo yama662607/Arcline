@@ -491,6 +491,54 @@ test('a click on a card over a modal dialog switches, and presses nothing under 
   expect(await page.title()).not.toBe('PRESSED');
 });
 
+test('the switcher stays clickable over the active modal when two dialogs are open', async ({
+  arcline,
+}) => {
+  const { page, underCard } = await openOver(
+    arcline,
+    async (page) => {
+      await addModal(page);
+      await addModal(page);
+    },
+    'Alt',
+  );
+  const center = await underCard.boundingBox();
+  if (!center) throw new Error('No card to click');
+  await page.mouse.click(center.x + center.width / 2, center.y + center.height / 2);
+  expect(await page.title()).not.toBe('PRESSED');
+  await expect.poll(() => activeTabUrl(arcline)).toContain('/page/under');
+});
+
+test('only the current session can relay a host-frame click to the rendered card', async ({
+  arcline,
+}) => {
+  const { page, underCard } = await openOver(arcline, addModal, 'Alt');
+  // Exercise the message path deterministically, even on runs where the browser
+  // already routes the first physical click straight to the child document.
+  const accepted = await underCard.evaluate(async (el) => {
+    const box = el.getBoundingClientRect();
+    const point = {
+      type: 'frameClick',
+      x: (box.left + box.width / 2) / innerWidth,
+      y: (box.top + box.height / 2) / innerHeight,
+    };
+    const send = async (session: string, input: typeof point) => {
+      const result = await chrome.runtime.sendMessage({ arclineSwitcherInput: { session, input } });
+      return result?.ok;
+    };
+    const session = location.hash.slice(1);
+    return [
+      await send('stale', point),
+      await send(session, { ...point, x: -0.25 }),
+      await send(session, { ...point, y: 1 }),
+      await send(session, point),
+    ];
+  });
+  expect(accepted).toEqual([false, false, false, true]);
+  await expect.poll(() => activeTabUrl(arcline)).toContain('/page/under');
+  expect(await page.title()).not.toBe('PRESSED');
+});
+
 test('a card can be clicked with Control still held', async ({ arcline }) => {
   const { underCard } = await openOver(arcline, async () => undefined);
   await underCard.click({ modifiers: ['Control'], timeout: 5_000 });

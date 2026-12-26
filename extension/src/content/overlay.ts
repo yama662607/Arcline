@@ -878,14 +878,25 @@ import { createPageFit } from './page-fit';
     dialogObserver?.observe(document, { subtree: true, childList, attributeFilter: ['open'] });
   }
 
+  function activeModal(): Element | null {
+    // DOM order and opening order need not agree. Only the top modal can be
+    // focused or hit, and clicking its backdrop also targets that dialog.
+    const focused = document.activeElement?.closest('dialog:modal');
+    if (focused) return focused;
+    const dialogs = document.querySelectorAll('dialog:modal');
+    if (dialogs.length < 2) return dialogs[0] ?? null;
+    return (
+      document.elementFromPoint(innerWidth / 2, innerHeight / 2)?.closest('dialog:modal') ?? null
+    );
+  }
+
   /**
    * An open modal dialog makes everything outside it unclickable, the sidebar included, so the host
    * moves inside the dialog while it is open. `moveBefore` keeps the sidebar's frame loaded.
    */
   function followModalDialog(): void {
     if (!hostEl || typeof document.documentElement.moveBefore !== 'function') return;
-    const dialogs = docked ? document.querySelectorAll('dialog:modal') : [];
-    const home = dialogs[dialogs.length - 1] ?? document.documentElement;
+    const home = (docked && activeModal()) || document.documentElement;
     if (!hostEl.isConnected) {
       // Removed together with the dialog it was in.
       hostEl.popover = null;
@@ -1321,12 +1332,31 @@ import { createPageFit } from './page-fit';
     frame.style.colorScheme = 'dark';
     frame.setAttribute('title', 'Arcline Tab Switcher');
     frame.src = `${TAB_SWITCHER_URL}#${session}`;
+    // A first click can hit the iframe element itself before Chromium routes
+    // input to its process. Keep page focus and use the session's private port
+    // to let the view resolve the point. Normal child clicks never bubble here.
+    frame.addEventListener('mousedown', (event) => {
+      if (event.isTrusted) event.preventDefault();
+    });
+    const relayClick = (event: MouseEvent) => {
+      if (!event.isTrusted || frame !== switcherFrameEl || !frame.classList.contains('ready'))
+        return;
+      if (event.type === 'contextmenu' && !event.ctrlKey) return;
+      event.preventDefault();
+      event.stopPropagation();
+      const rect = frame.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / rect.width;
+      const y = (event.clientY - rect.top) / rect.height;
+      if (x >= 0 && x < 1 && y >= 0 && y < 1) sendSwitcherInput({ type: 'frameClick', x, y });
+    };
+    frame.addEventListener('click', relayClick);
+    frame.addEventListener('contextmenu', relayClick);
     root.append(style, frame);
     // In the browser's top layer, so a page's modal dialog or full-screen video cannot cover it.
     // A modal dialog also makes everything outside it unclickable, so go inside it: else a click
     // on a card would fall through to the page.
     host.popover = 'manual';
-    (document.querySelector('dialog:modal') ?? document.documentElement).append(host);
+    (active?.closest('dialog:modal') ?? activeModal() ?? document.documentElement).append(host);
     try {
       host.showPopover();
     } catch (err) {

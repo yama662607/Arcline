@@ -115,14 +115,17 @@ async function activeTabOfLastFocusedWindow(): Promise<chrome.tabs.Tab | undefin
 export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
   let session: Session | null = null;
 
-  function render(s: Session): void {
-    const { rows, row, col, accentHex } = s.state;
-    if (!s.port || !rows) return;
+  function sendToView(s: Session, message: SwitcherToView): void {
     try {
-      s.port.postMessage({ type: 'render', rows, row, col, accentHex } satisfies SwitcherToView);
+      s.port?.postMessage(message);
     } catch {
       // The view went away; its disconnect ends the session.
     }
+  }
+
+  function render(s: Session): void {
+    const { rows, row, col, accentHex } = s.state;
+    if (rows) sendToView(s, { type: 'render', rows, row, col, accentHex });
   }
 
   function closePageFrame(s: Session): void {
@@ -194,7 +197,9 @@ export function createTabSwitcherHost(deps: TabSwitcherHostDeps) {
   }
 
   function input(s: Session, inp: SwitcherInput): void {
-    if (inp.type === 'release') {
+    if (inp.type === 'frameClick') {
+      if (s.surface === 'frame') sendToView(s, inp);
+    } else if (inp.type === 'release') {
       setTimeout(() => apply(s, { type: 'commit' }), RELEASE_SETTLE_MS);
     } else if (inp.type === 'dismiss') {
       void end(s, { type: 'cancel' }, false, 'dismiss');

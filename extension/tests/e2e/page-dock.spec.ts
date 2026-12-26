@@ -842,6 +842,41 @@ test.describe('Sidebar docked in the page', () => {
     await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
   });
 
+  test('a dock follows the active modal even when the dialogs open in reverse document order', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      '<!doctype html><body style="margin:0"><dialog id="one"><button>A</button></dialog><dialog id="two"><button>B</button></dialog>',
+    );
+    const dock = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(dock.locator('[data-arcline-ready="true"]')).toBeVisible();
+    const frame = page.frames().find((f) => f.url().includes('/sidepanel.html'));
+    if (!frame) throw new Error('Missing dock');
+    for (const [id, open, expected] of [
+      ['two', true, 'two'],
+      ['one', true, 'one'],
+      ['one', false, 'two'],
+      ['two', false, ''],
+    ] as const) {
+      await page.locator(`#${id}`).evaluate((dialog, show) => {
+        const modal = dialog as HTMLDialogElement;
+        if (show) modal.showModal();
+        else modal.close();
+      }, open);
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const hit = document.elementFromPoint(100, 300);
+            return [hit?.id, hit?.parentElement?.id];
+          }),
+        )
+        .toEqual(['arcline-overlay-host', expected]);
+      expect(frame.isDetached()).toBe(false);
+    }
+  });
+
   test('menus that libraries put in a layer over the window open at their button, and stay', async ({
     arcline,
   }) => {

@@ -689,14 +689,19 @@ export const TAB_SWITCHER_PORT = 'arcline:tab-switcher';
 /** Where the switcher view is shown: in a frame inside the page, or in its own small window. */
 export type SwitcherSurface = 'frame' | 'window';
 
+// Viewport fractions remain valid across the host's inverse zoom transform.
+type SwitcherFrameClick = { type: 'frameClick'; x: number; y: number };
+
 /** Service Worker → switcher view. */
-export type SwitcherToView = {
-  type: 'render';
-  rows: TabSwitcherRow[];
-  row: number;
-  col: number;
-  accentHex?: string;
-};
+export type SwitcherToView =
+  | SwitcherFrameClick
+  | {
+      type: 'render';
+      rows: TabSwitcherRow[];
+      row: number;
+      col: number;
+      accentHex?: string;
+    };
 
 /**
  * Input the page or the view forwards: a key action, the hotkey modifier going up (`release`),
@@ -704,6 +709,7 @@ export type SwitcherToView = {
  */
 export type SwitcherInput =
   | SwitcherKeyAction
+  | SwitcherFrameClick
   | { type: 'pickAt'; row: number; index: number }
   | { type: 'release' }
   | { type: 'dismiss' };
@@ -716,9 +722,12 @@ export type SwitcherFromView =
 /** Checks input that crossed a message boundary (from the page or the view). */
 export function isSwitcherInput(v: unknown): v is SwitcherInput {
   if (!v || typeof v !== 'object') return false;
-  const o = v as { type?: unknown; delta?: unknown; index?: unknown; row?: unknown };
+  const o = v as Record<string, unknown>;
+  const fraction = (n: unknown) => typeof n === 'number' && n >= 0 && n < 1;
   const count = (n: unknown) => typeof n === 'number' && Number.isInteger(n) && n >= 0;
   switch (o.type) {
+    case 'frameClick':
+      return fraction(o.x) && fraction(o.y);
     case 'advance':
     case 'step':
     case 'move':

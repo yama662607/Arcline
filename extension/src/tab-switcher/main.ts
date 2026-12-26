@@ -342,6 +342,13 @@ function render(rows: TabSwitcherRow[], selectedRow: number, selectedCol: number
 }
 
 port.onMessage.addListener((msg: SwitcherToView) => {
+  if (msg?.type === 'frameClick' && surface === 'frame' && rendered && !closed) {
+    const hit = document.elementFromPoint(msg.x * innerWidth, msg.y * innerHeight);
+    const card = hit?.closest<HTMLElement>('.card');
+    if (card) card.click();
+    else if (hit && !panelEl.contains(hit)) sendInput({ type: 'cancel' });
+    return;
+  }
   if (msg?.type !== 'render') return;
   if (msg.accentHex) {
     document.documentElement.style.setProperty('--accent', msg.accentHex);
