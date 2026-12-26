@@ -1,5 +1,7 @@
 # Arcline コードリーディングガイド
 
+> **過去の記録。** 現在の実装とは別の、初期の構成（CRXJS、Zustand、`src/ui/`、`legacy/arcify/`）を説明している。現在の構成は [HANDOFF_STUDIO.md](../HANDOFF_STUDIO.md) の 3 節、検証は [verify スキル](../../.agents/skills/verify/SKILL.md) を見る。
+
 Arcline (React/TypeScript 版) の設計意図とコードを読み進める際のポイントをまとめたガイドです。旧 Arcify (バニラ JS) との対応関係にも触れ、どのファイルがどの責務を担当するかを俯瞰できるようにしています。
 
 ## 1. 全体構成の把握

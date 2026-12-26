@@ -1,10 +1,10 @@
 # Arcline — Mac Studio 引き継ぎドキュメント
 
 **作成日**: 2026-11-24  
-**状態更新**: 2026-12-08（拡張 manifest と GitHub Release は **1.0.4**。ストアの公開版も **1.0.4**（2026-12-08 に承認・公開）。タグ `1.0.0` と `1.0.2` は動かしていない）  
+**状態**: 版と公開状況は `AGENTS.md` と `extension/public/manifest.json`、最新の作業状況は [HANDOFF_2026-12-13.md](HANDOFF_2026-12-13.md) を見る。この文書には書かない  
 **ブランチ**: `main`（`origin/main` へ push 済み。今後の新機能開発は `main` から都度ブランチを切って実施）  
 **リポジトリ**: `https://github.com/yama662607/Arcline`（公開済み）  
-**バージョン表記ポリシー**: `v2` 表記は入れない。拡張の版は manifest の **1.0.4**。CLI パッケージとポータブル書き出し形式（`format: "arcline"`, `version: "1.0.0"`）は **1.0.0** のまま別管理する。
+**バージョン表記ポリシー**: `v2` 表記は入れない。拡張の版は `extension/public/manifest.json` で管理する。CLI パッケージとポータブル書き出し形式（`format: "arcline"`, `version: "1.0.0"`）は **1.0.0** のまま別管理する。
 **対象ブラウザ**: **Brave Browser**（ネイティブタブ完全 0px 非表示対応）＋ Chrome / Chromium 互換
 
 ---
@@ -18,7 +18,7 @@ Arc Browser の唯一無二のサイドバー体験を、**超軽量・低メモ
 3. **一時タブ（Today）＋自動アーカイブ**: ネイティブ Tab Groups で Space 分離＋MV3 `chrome.alarms` による自動アーカイブ＆検索復元。
 4. **左端ホバー自動表示（オートハイド）＋ネイティブ Side Panel ハイブリッド**:
    - 通常は完全非表示（0px）。
-   - `http(s)://` ページでは Vanilla JS（**1.0.4 の `dist/overlay.js` は 37.53 kB、gzip 10.60 kB。React ゼロ、ES import ゼロの IIFE**）が左端ホバーを検知し、初回ホバー時のみ拡張オリジン `iframe`（`sidepanel.html?mode=overlay`）を遅延ロードしてすりガラス表示（`backdrop-filter: blur(28px)`）。バックグラウンドタブは 400ms 後に自動アンロードして RAM を解放。
+   - `http(s)://` ページでは Vanilla JS（**`dist/overlay.js`。React ゼロ、ES import ゼロの IIFE**）が左端ホバーを検知し、初回ホバー時のみ拡張オリジン `iframe`（`sidepanel.html?mode=overlay`）を遅延ロードしてすりガラス表示（`backdrop-filter: blur(28px)`）。バックグラウンドタブは 400ms 後に自動アンロードして RAM を解放。
    - `chrome://`・`brave://`・New Tab ページではネイティブ `chrome.sidePanel` へフォールバック。
 5. **本物の Arc 実画面忠実 UI ＆ パワーアップ版 Space テーマスタジオ**:
    - マットチャコール（`Main`）＋低彩度スモーキーグラデーション＋プロシージャル SVG `feTurbulence` フィルム粒子ノイズ。
@@ -26,7 +26,7 @@ Arc Browser の唯一無二のサイドバー体験を、**超軽量・低メモ
 6. **1 クリック Arc `StorableSidebar.json` インポーター**:
    - Top Apps → Favorites、Spaces（名前・テーマグラデーション・`noiseFactor`・`intensityFactor`・`light/dark`・`iconType`）・ピン留め・フォルダを一括取り込み。空フォルダ・Google 検索 URL・重複 URL・壊れた iOS ローカルパスを自動整理。
 7. **AI 完全自動検証（実機手動デバッグからの脱却）**:
-   - 静的解析 + Vitest（22 files / 197 tests）+ 実機 Brave の `chrome.developerPrivate` 診断（ライブ reload 2 回）+ Playwright 実マウス E2E（3 files / 10 tests）+ 本物 `StorableSidebar.json` 自動ビジュアル比較撮影（`just visual-arc`）。
+   - 静的解析 + Vitest+ 実機 Brave の `chrome.developerPrivate` 診断（ライブ reload 2 回）+ Playwright 実マウス E2E+ 本物 `StorableSidebar.json` 自動ビジュアル比較撮影（`just visual-arc`）。
 
 ---
 
@@ -44,10 +44,10 @@ pnpm install
 just setup-refs
 
 # 3. 全品質ゲート＆実機 Brave 検証を実行
-just check             # Biome format/lint + tsc + Vitest (22 files, 197 tests)
+just check             # Biome format/lint + tsc + Vitest
 just build             # MV3 ビルド -> extension/dist/
 just check-extension   # 実機 Brave 0 エラー診断 + ライブ reload 2 回
-just e2e               # 実機 Brave Playwright E2E (3 files, 10 tests)
+just e2e               # 実機 Brave Playwright E2E
 
 # 4. （Mac Studio に Arc の StorableSidebar.json がある場合）実データ比較スクショ撮影
 just visual-arc
@@ -84,53 +84,39 @@ Arcline/
 ├── .github/workflows/ci.yml                  # CI (Biome + tsc + Vitest + Chromium check-extension + E2E)
 └── extension/
     ├── public/
-    │   ├── manifest.json                     # MV3 (version 1.0.4; sidePanel, tabs, tabGroups, bookmarks, storage, alarms, favicon, history, nativeMessaging)
+    │   ├── manifest.json                     # MV3 (版の正本; sidePanel, tabs, tabGroups, bookmarks, storage, alarms, favicon, history, nativeMessaging)
     │   └── icons/icon-{16,32,48,128}.png     # 生成アイコン（左サイドバー rail + arc デザイン）
-    ├── vite.config.ts                        # Side Panel + Service Worker (ES module)
-    ├── vite.overlay.config.ts                # overlay.js 専用 IIFE ビルド（ES import ゼロ、1.0.4 の dist は gzip 10.60 kB）
-    ├── scripts/
-    │   ├── check-extension.mjs               # chrome.developerPrivate 0エラー診断 + ライブ reload 2回
-    │   └── visual-arc-compare.mjs            # 本物 StorableSidebar.json 自動インポート＆2x Retina 比較撮影
-    ├── tests/e2e/
-    │   ├── fixtures.ts                       # Brave 158 / Chromium 自動選択・ローカルテストサーバ
-    │   ├── edge-hover.spec.ts                # 実マウスホバー 6 ケース（0ペイント・誤通過・OOPIF・ドラッグ抑止・ロック・リサイズ・攻撃CSS・自動アンロード）
-    │   ├── sidebar-workflows.spec.ts         # Arc JSON取込・Favorite/Space/Folder・コンテキストメニュー境界・⌘K・Theme Studio
-    │   └── resilience.spec.ts                # CDP SW強制終了復旧・プロファイル再起動重複ゼロ・実sidePanel.open・メモリリーク境界
+    ├── vite.config.ts                        # 各ページ（sidepanel / command-bar / empty-space / onboarding / guide / tab-switcher）
+    ├── vite.background.config.ts             # Service Worker のビルド
+    ├── vite.overlay.config.ts                # overlay.js 専用 IIFE ビルド（ES import ゼロ）
+    ├── scripts/                              # 実機診断・スクショ・ストア提出
+    ├── tests/e2e/                            # Playwright。fixtures.ts がブラウザ・プロファイル・サーバを用意する
     └── src/
-        ├── core/                             # chrome.* 依存ゼロの純粋ロジック（Vitest 100%カバー）
-        │   ├── types.ts                      # SidebarState, SpaceTheme, Settings, Command
-        │   ├── colors.ts                     # NEUTRAL_HUE (-1), SPACE_PRESETS, OKLCH/TabGroupColor 変換
-        │   ├── space-theme.ts                # 2Dオービット変換・調和計算・多層ラジアル/リニアCSS生成・Arc windowTheme パーサ
-        │   ├── edge-hover.ts                 # EdgeHoverMachine 純粋ステートマシン
-        │   ├── derive.ts                     # Snapshot -> SidebarState 派生 & O(1) live tab patch
-        │   ├── snapshot.ts                   # ブックマーク・グループ照合ヘルパ
-        │   ├── settings.ts                   # DEFAULT_SETTINGS & clamp バリデーション
-        │   ├── archive.ts                    # 自動アーカイブ対象抽出＆マージ
-        │   └── arc-import.ts                 # Arc StorableSidebar.json パーサ（色・粒子・アイコン・整理オプション対応）
+        ├── core/                             # 純粋ロジック。Vitest は core/tests/
+        │   ├── types.ts / settings.ts        # 共有型と Command、設定の既定値と clamp
+        │   ├── derive.ts / snapshot.ts       # Snapshot -> SidebarState 派生
+        │   ├── colors.ts / space-theme.ts / space-icons.ts / wallpapers.ts
+        │   ├── edge-hover.ts / overlay-continuity.ts / space-swipe.ts   # ホバーとスワイプのステートマシン
+        │   ├── command-bar.ts / new-tab-routing.ts                     # 候補の収集と順位付け、⌘T の行き先
+        │   ├── tab-switcher.ts / tab-previews.ts
+        │   ├── shortcut-keys.ts / platform.ts / ime.ts
+        │   ├── archive.ts / arc-import.ts / update-notice.ts / debug-log.ts / frame-auth.ts
+        │   └── i18n.ts / messages/           # 英語と日本語の辞書
         ├── background/                       # 単一書き込み層（Service Worker）
-        │   ├── queue.ts                      # SerialQueue + Chrome タブドラッグロック自動リトライ
-        │   ├── storage.ts                    # session bindings / local prefs・spaceMeta・archive
-        │   ├── root.ts                       # Other Bookmarks/Arcline/Favorites 自動確保
-        │   ├── groups.ts / context.ts        # Native Tab Groups 同期
-        │   ├── reconcile.ts                  # 再起動後の冪等な tab <-> bookmark バインディング復旧
-        │   ├── engine.ts                     # 全 Command 実行エンジン
-        │   └── index.ts                      # MV3 イベント登録・O(1) tab-hidden 通知・toggle-sidebar ハイブリッド分岐
-        ├── content/
-        │   └── overlay.ts                    # ~3KB gzip Vanilla JS 左端ホバーオーバーレイ（Shadow DOM + 遅延iframe + リサイズ + SPA自己修復）
-        └── sidepanel/                        # React 19 + Tailwind v4 UI
-            ├── styles.css                    # Arc パレット・OKLCH @property --space-hue・SVG feTurbulence 粒子・Native Popover/Dialog
-            ├── api.ts                        # ?windowId= / tabs.getCurrent() / O(1) tabs.onUpdated パッチ購読
-            ├── App.tsx                       # URL/検索ピル・Favorites・PinnedTree・TemporaryTabs・SpaceSwitcher・全モーダル統合
-            └── components/
-                ├── Favicon.tsx               # _favicon API + Arc風角丸グレーフォールバック
-                ├── FavoritesGrid.tsx         # 4列x48px 枠線ゼロマットタイル + ホバー閉じるボタン + 再生バッジ
-                ├── PinnedTree.tsx            # SpaceGlyph(Arcアイコン対応) + Arc専用SVGフォルダ + 36px行 + 折りたたみ内開タブ表示
-                ├── TemporaryTabs.tsx         # ↓ Clear + 角丸 + New Tab ピル + ドメイン2行表示
-                ├── SpaceSwitcher.tsx         # Archive左 | Spaceアイコン/ドット中央 | ⚙・＋右
-                ├── SpaceThemeModal.tsx       # パワーアップ版 Arc テーマスタジオ（2Dオービット・調和・Hex・波型スライダー・回転式粒子ダイヤル）
-                ├── SpaceModal.tsx            # Space 新規作成・名前/アイコン編集
-                ├── ContextMenu.tsx           # Native Popover API + CSS Anchor Positioning
-                └── SettingsModal.tsx         # 一般（外観・左端ホバー設定・自動アーカイブ・Brave 0pxガイド）/ アーカイブ / Arc移行＆JSON出力
+        │   ├── index.ts                      # MV3 イベント登録
+        │   ├── engine.ts / queue.ts          # 全 Command の実行と直列化
+        │   ├── storage.ts / root.ts / reconcile.ts / groups.ts / context.ts
+        │   ├── runtime-router.ts / runtime-routes.ts / frame-tokens.ts  # 拡張内メッセージの検査と処理
+        │   ├── native-bridge.ts              # CLI / Raycast からの Native Messaging
+        │   ├── command-bar-tabs.ts / shortcut-sync.ts
+        │   └── tab-switcher-host.ts / tab-previews.ts
+        ├── content/overlay.ts                # 全ページに入る Vanilla JS。サイドバー・Command Bar・Tab Switcher の枠
+        ├── sidepanel/                        # サイドバー本体（React + Tailwind）。api.ts、i18n.tsx、components/
+        ├── empty-space/                      # 新しいタブと Command Bar の UI
+        ├── command-bar/                      # モーダル Command Bar の入口
+        ├── tab-switcher/                     # Tab Switcher の表示（Vanilla JS）
+        ├── onboarding/ / guide/              # Start Guide とガイドページ
+        └── shared/                           # 複数ページで使うもの
 ```
 
 ---
@@ -184,9 +170,9 @@ Arcline/
 
 ---
 
-## 7. 検証の現状（2026-11-29 にソースと dist を読み直した値）
+## 7. 検証
 
-2026-11-29 に `just check` は成功（format / lint / 型検査 0 件、Vitest **22 files, 197 tests**）。`just check-extension` は Brave で `ok: true`。Playwright E2E は **10 / 10 passed**。`just build` の vite 出力は `overlay.js` 36.94 kB / gzip 10.45 kB（ES `import` なし）、`background.js` 96.16 kB / gzip 24.18 kB。
+件数やサイズはここに書かない。実行した結果を正とする。
 
-- Playwright E2E: **3 files, 10 tests**（`edge-hover.spec.ts` 3、`sidebar-workflows.spec.ts` 3、`resilience.spec.ts` 4）。
-- CLI: `packages/arcline-cli/test/cli.test.mjs` と `bridge.test.mjs`。CI は `node --test packages/arcline-cli/test/*.test.mjs`。
+- 入口は `scripts/verify.sh`。どの機能をどの層で確かめるか、手動のまま残る箇所は [verify スキル](../.agents/skills/verify/SKILL.md) にある。
+- CLI: `node --test packages/arcline-cli/test/*.test.mjs`。

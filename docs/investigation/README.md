@@ -28,8 +28,6 @@
 - OS レベル（NSTrackingArea）でマウスイベントを確実に捕捉
 - Arcline は Web API の制約により、**推論で補うしかない**
 
-**参考**: `/legacy/arc-browser/arc-app-structure.md` に構造の詳細あり
-
 ---
 
 ### 2. `ウィンドウ境界検知とChrome拡張.md`
@@ -259,8 +257,6 @@ risks:
 
 ## 関連ドキュメント
 
-- `/legacy/arc-browser/README.md` - Arc ブラウザのリファレンス実装
-- `/legacy/arc-browser/arc-app-structure.md` - Arc の構造詳細
 - `/docs/guides/floating-ui.md` - Floating UI の実装ガイド
 
 ---

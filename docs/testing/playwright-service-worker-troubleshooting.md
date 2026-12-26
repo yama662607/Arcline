@@ -1,5 +1,7 @@
 # Playwright Service Worker 起動問題の解決
 
+> **過去の記録。** 現在の実装とは別の、初期の構成（`playwright/playwright.config.ts`、`patch:sw-manifest`）を説明している。現在の構成は [HANDOFF_STUDIO.md](../HANDOFF_STUDIO.md) の 3 節、検証は [verify スキル](../../.agents/skills/verify/SKILL.md) を見る。
+
 ## 概要
 
 Arcline 拡張の E2E テストで Service Worker が起動しない問題について、原因調査と解決策をまとめたドキュメントです。
