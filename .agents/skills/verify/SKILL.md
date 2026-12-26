@@ -108,7 +108,7 @@ Use the port mock in `native-bridge.test.ts` for request, response and error cov
 | `space.create`, `space.rename`, `space.theme`, `space.delete`, `space.switch` | Engine `createSpace`, `updateSpace` (rename and theme), `deleteSpace`, `switchSpace`. Delete preview only reads. |
 | `pin.rename`, `pin.move`, `favorite.add`, `favorite.delete` | Engine `renameBookmark`, `moveNode`, `addUrlFavorite`, `removeFavorite` |
 | `pin.delete`, `folder.delete`, `bookmarks.delete` | Protect roots, check folder type and recursion, preview or delete. Engine `deleteBookmark` inside Arcline, browser API outside. Verify the node disappeared. |
-| `folder.rename` | Check protected roots and type before renaming. Return the previous title. |
+| `folder.rename` | Check protected roots and type, then use the Engine rename operation directly to preserve write order and return the previous title. |
 | `pin.add`, `tabs.pinActive`, `folder.create` | Create bookmarks without binding a tab or remembering an open folder |
 | `bookmarks.move`, `tabs.focus` | Direct browser move (including external nodes) or tab and window focus |
 | `siteSearch.list`, `siteSearch.add`, `siteSearch.edit`, `siteSearch.delete`, `siteSearch.setEnabled` | Read or update site search settings |

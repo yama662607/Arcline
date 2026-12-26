@@ -353,6 +353,7 @@ describe('native bridge request and response contracts', () => {
       previousTitle: 'Docs',
       title: 'Old',
     });
+    expect(bridge.bookmarks.update).toHaveBeenCalledExactlyOnceWith('23', { title: 'Old' });
     expect((await bridge.call('folder.rename', { id: '20', title: 'x' })).error?.message).toContain(
       'protected root',
     );
