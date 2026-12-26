@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ArcImportError,
-  createSampleArcSidebarJson,
-  filterImportedSidebar,
-  parseArcSidebar,
-} from '../arc-import';
+import { ArcImportError, filterImportedSidebar, parseArcSidebar } from '../arc-import';
+import type { ImportedNode } from '../types';
+// @ts-expect-error: the CLI is plain JavaScript without type declarations.
+import { parseArcSidebar as parseWithCli } from '../../../../packages/arcline-cli/src/arc.mjs';
+import { createSampleArcSidebarJson } from './arc-sidebar.fixture';
 
 const SAMPLE_ARC_JSON = {
   sidebar: {
@@ -192,5 +191,44 @@ describe('parseArcSidebar', () => {
     expect(onlyDesign.spaces.map((s) => s.name)).toEqual(['Design Studio']);
     expect(onlyDesign.stats.totalPins).toBe(3);
     expect(onlyDesign.stats.totalFolders).toBe(1);
+  });
+});
+
+/** The parts both importers promise; the CLI writes URLs in their normal form. */
+function comparable(parsed: {
+  favorites: Array<{ title: string; url: string }>;
+  spaces: Array<{ name: string; icon?: string; pinned: ImportedNode[] }>;
+}) {
+  const node = (n: ImportedNode): unknown =>
+    n.kind === 'folder'
+      ? { folder: n.title, children: n.children.map(node) }
+      : { title: n.title, url: new URL(n.url).href };
+  return {
+    favorites: parsed.favorites.map((f) => ({ title: f.title, url: new URL(f.url).href })),
+    spaces: parsed.spaces.map((s) => ({
+      name: s.name,
+      icon: s.icon,
+      pinned: s.pinned.map(node),
+    })),
+  };
+}
+
+describe('the extension and the CLI import the same Arc file alike', () => {
+  it.each([
+    ['cleanup cases', SAMPLE_ARC_JSON],
+    ['three Spaces', createSampleArcSidebarJson()],
+  ])('%s', (_name, json) => {
+    const extension = parseArcSidebar(json);
+    const cli = parseWithCli(json);
+    expect(extension.spaces.flatMap((s) => s.pinned).length).toBeGreaterThan(0);
+    expect(comparable(cli)).toEqual(comparable(extension));
+    for (const key of [
+      'deduped',
+      'skippedEmptyFolders',
+      'skippedSearches',
+      'skippedBroken',
+    ] as const) {
+      expect([key, cli.stats[key]]).toEqual([key, extension.stats[key]]);
+    }
   });
 });
