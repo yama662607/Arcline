@@ -6,7 +6,8 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { callBridge, writeBridgeLauncher } from '../src/bridge.mjs';
-import { main } from '../src/cli.mjs';
+import { main, parseCli } from '../src/cli.mjs';
+import { LIVE_COMMANDS, liveRequest } from '../src/live-commands.mjs';
 
 const bridgeBin = fileURLToPath(new URL('../bin/arcline-bridge.mjs', import.meta.url));
 
@@ -189,4 +190,67 @@ test('a successful void response resolves to null without re-sending', async () 
       assert.deepEqual(received, ['pin.delete']);
     },
   );
+});
+
+test('each live subcommand sends one request with the options it was given', () => {
+  const request = (line) => {
+    const { command, options, args } = parseCli(line.split(' '));
+    const { method, params } = liveRequest(command, args[0], options);
+    // What crosses the socket: keys without a value are gone.
+    return [method, JSON.parse(JSON.stringify(params ?? {}))];
+  };
+  const cases = {
+    'bookmarks delete --id 1 --recursive': [
+      'bookmarks.delete',
+      { id: '1', recursive: true, dryRun: false },
+    ],
+    'bookmarks move --id 1 --space W --index 2': [
+      'bookmarks.move',
+      { id: '1', space: 'W', index: 2 },
+    ],
+    'space create --name N --hue 0': ['space.create', { name: 'N', hue: 0 }],
+    'space rename --space W --name N': ['space.rename', { space: 'W', name: 'N' }],
+    'space theme --space W --icon star': ['space.theme', { space: 'W', icon: 'star' }],
+    'space delete --space W --dry-run': ['space.delete', { space: 'W', dryRun: true }],
+    'pin add --space W --url u --folder a/b': ['pin.add', { space: 'W', url: 'u', folder: 'a/b' }],
+    'pin rename --id 1 --title T': ['pin.rename', { id: '1', title: 'T' }],
+    'pin move --id 1 --space W --folder f': ['pin.move', { id: '1', space: 'W', folder: 'f' }],
+    'pin delete --id 1': ['pin.delete', { id: '1', recursive: false, dryRun: false }],
+    'folder create --space W --title T --parent p': [
+      'folder.create',
+      { space: 'W', title: 'T', parent: 'p' },
+    ],
+    'folder rename --id 1 --title T': ['folder.rename', { id: '1', title: 'T' }],
+    'folder delete --id 1 --dry-run': [
+      'folder.delete',
+      { id: '1', recursive: false, dryRun: true },
+    ],
+    'favorite add --url u --title T': ['favorite.add', { url: 'u', title: 'T' }],
+    'favorite delete --url u': ['favorite.delete', { url: 'u' }],
+    'site-search list': ['siteSearch.list', {}],
+    'site-search add --prefix p --label L --url u': [
+      'siteSearch.add',
+      { prefix: 'p', label: 'L', urlTemplate: 'u' },
+    ],
+    'site-search edit --prefix p --new-prefix q': [
+      'siteSearch.edit',
+      { prefix: 'p', newPrefix: 'q' },
+    ],
+    'site-search delete --id 1': ['siteSearch.delete', { id: '1' }],
+    'site-search enable --prefix p': ['siteSearch.setEnabled', { id: 'p', enabled: true }],
+    'site-search disable --id 1': ['siteSearch.setEnabled', { id: '1', enabled: false }],
+  };
+  for (const [line, expected] of Object.entries(cases)) assert.deepEqual(request(line), expected);
+  const covered = Object.keys(cases).map((line) => line.split(' ').slice(0, 2).join(' '));
+  const all = Object.entries(LIVE_COMMANDS).flatMap(([command, subcommands]) =>
+    Object.keys(subcommands).map((sub) => `${command} ${sub}`),
+  );
+  assert.deepEqual(covered.sort(), all.sort());
+  assert.throws(() => request('pin move --id 1'), {
+    code: 'INVALID_ARGUMENT',
+    message: 'pin move requires --id and --space.',
+  });
+  assert.throws(() => request('pin zap'), {
+    message: 'Unknown pin subcommand: zap. Use add, rename, move, or delete.',
+  });
 });

@@ -24,10 +24,14 @@ import {
 } from './bookmarks.mjs';
 import { parseArcSidebar } from './arc.mjs';
 import { bridgeStatus, callBridge, installBridge, uninstallBridge } from './bridge.mjs';
+import { LIVE_COMMANDS, liveRequest } from './live-commands.mjs';
 import { searchHistory } from './history.mjs';
 import { openBrowser } from './open.mjs';
 
-export const help = `Arcline 1.0.0 — local browser workspace CLI (Node.js 22+)
+/** package.json is the one place that names the CLI's version. */
+const { version } = readJson(fileURLToPath(new URL('../package.json', import.meta.url)));
+
+export const help = `Arcline ${version} — local browser workspace CLI (Node.js 22+)
 
 Usage: arcline <command> [subcommand] [options]
 
@@ -80,7 +84,7 @@ Profile options (doctor/spaces/tree/lint/search/add-pin/export):
 Common options:
   --json                        One {ok, command, data, warnings} object on stdout
   --help, -h                    Show help
-  --version                     Print 1.0.0
+  --version                     Print ${version}
 `;
 
 const globalOptions = ['json', 'help', 'version'];
@@ -114,15 +118,7 @@ const commandOptions = {
   'site-search': ['id', 'prefix', 'new-prefix', 'label', 'url', 'accent'],
 };
 
-const subcommandCommands = new Set([
-  'bridge',
-  'bookmarks',
-  'space',
-  'pin',
-  'folder',
-  'favorite',
-  'site-search',
-]);
+const subcommandCommands = new Set(['bridge', ...Object.keys(LIVE_COMMANDS)]);
 
 export function parseCli(argv) {
   const stringOpts = [
@@ -293,7 +289,7 @@ export function doctor(options) {
 export async function execute({ command, options, args }) {
   const warnings = [];
   if (command === 'help') return { data: { help }, warnings };
-  if (command === 'version') return { data: { version: '1.0.0' }, warnings };
+  if (command === 'version') return { data: { version }, warnings };
   if (command === 'doctor') return doctor(options);
   if (command === 'open') return { data: await openBrowser(args.join(' '), options), warnings };
   if (command === 'bridge') {
@@ -314,265 +310,17 @@ export async function execute({ command, options, args }) {
       `Unknown bridge subcommand: ${sub}. Use install, status, or uninstall.`,
     );
   }
-  if (command === 'bookmarks') {
-    const sub = args[0];
-    if (sub === 'tree') {
-      if (options.live) {
-        const live = await callBridge('bookmarks.tree', options.root ? { root: options.root } : {});
-        return { data: { ...live, via: 'bridge' }, warnings };
-      }
-      const profile = selectProfile(options);
-      return { data: treeAllRoots(readBookmarks(profile), options.root ?? ''), warnings };
+  if (command === 'bookmarks' && args[0] === 'tree') {
+    if (options.live) {
+      const live = await callBridge('bookmarks.tree', options.root ? { root: options.root } : {});
+      return { data: { ...live, via: 'bridge' }, warnings };
     }
-    if (sub === 'delete') {
-      if (!options.id) throw new CliError('INVALID_ARGUMENT', 'bookmarks delete requires --id.');
-      return {
-        data: await callBridge('bookmarks.delete', {
-          id: options.id,
-          recursive: Boolean(options.recursive),
-          dryRun: Boolean(options['dry-run']),
-        }),
-        warnings,
-      };
-    }
-    if (sub === 'move') {
-      if (!options.id || !options.space)
-        throw new CliError('INVALID_ARGUMENT', 'bookmarks move requires --id and --space.');
-      const index = options.index !== undefined ? Number(options.index) : undefined;
-      return {
-        data: await callBridge('bookmarks.move', {
-          id: options.id,
-          space: options.space,
-          folder: options.folder,
-          ...(Number.isInteger(index) ? { index } : {}),
-        }),
-        warnings,
-      };
-    }
-    throw new CliError(
-      'INVALID_ARGUMENT',
-      `Unknown bookmarks subcommand: ${sub}. Use tree, delete, or move.`,
-    );
+    const profile = selectProfile(options);
+    return { data: treeAllRoots(readBookmarks(profile), options.root ?? ''), warnings };
   }
-  if (command === 'space') {
-    const sub = args[0];
-    if (sub === 'create') {
-      if (!options.name) throw new CliError('INVALID_ARGUMENT', 'space create requires --name.');
-      const hue = options.hue !== undefined ? Number(options.hue) : undefined;
-      return {
-        data: await callBridge('space.create', {
-          name: options.name,
-          ...(Number.isFinite(hue) ? { hue } : {}),
-          ...(options.icon ? { icon: options.icon } : {}),
-        }),
-        warnings,
-      };
-    }
-    if (sub === 'rename') {
-      if (!options.space || !options.name)
-        throw new CliError('INVALID_ARGUMENT', 'space rename requires --space and --name.');
-      return {
-        data: await callBridge('space.rename', { space: options.space, name: options.name }),
-        warnings,
-      };
-    }
-    if (sub === 'theme') {
-      if (!options.space) throw new CliError('INVALID_ARGUMENT', 'space theme requires --space.');
-      const hue = options.hue !== undefined ? Number(options.hue) : undefined;
-      if (hue === undefined && options.icon === undefined) {
-        throw new CliError('INVALID_ARGUMENT', 'space theme requires --hue and/or --icon.');
-      }
-      return {
-        data: await callBridge('space.theme', {
-          space: options.space,
-          ...(Number.isFinite(hue) ? { hue } : {}),
-          ...(options.icon !== undefined ? { icon: options.icon } : {}),
-        }),
-        warnings,
-      };
-    }
-    if (sub === 'delete') {
-      if (!options.space) throw new CliError('INVALID_ARGUMENT', 'space delete requires --space.');
-      return {
-        data: await callBridge('space.delete', {
-          space: options.space,
-          dryRun: Boolean(options['dry-run']),
-        }),
-        warnings,
-      };
-    }
-    throw new CliError(
-      'INVALID_ARGUMENT',
-      `Unknown space subcommand: ${sub}. Use create, rename, theme, or delete.`,
-    );
-  }
-  if (command === 'pin') {
-    const sub = args[0];
-    if (sub === 'add') {
-      if (!options.space || !options.url)
-        throw new CliError('INVALID_ARGUMENT', 'pin add requires --space and --url.');
-      return {
-        data: await callBridge('pin.add', {
-          space: options.space,
-          url: options.url,
-          title: options.title,
-          folder: options.folder,
-        }),
-        warnings,
-      };
-    }
-    if (sub === 'rename') {
-      if (!options.id || !options.title)
-        throw new CliError('INVALID_ARGUMENT', 'pin rename requires --id and --title.');
-      return {
-        data: await callBridge('pin.rename', { id: options.id, title: options.title }),
-        warnings,
-      };
-    }
-    if (sub === 'move') {
-      if (!options.id || !options.space)
-        throw new CliError('INVALID_ARGUMENT', 'pin move requires --id and --space.');
-      const index = options.index !== undefined ? Number(options.index) : undefined;
-      return {
-        data: await callBridge('pin.move', {
-          id: options.id,
-          space: options.space,
-          folder: options.folder,
-          ...(Number.isInteger(index) ? { index } : {}),
-        }),
-        warnings,
-      };
-    }
-    if (sub === 'delete') {
-      if (!options.id) throw new CliError('INVALID_ARGUMENT', 'pin delete requires --id.');
-      return {
-        data: await callBridge('pin.delete', {
-          id: options.id,
-          recursive: Boolean(options.recursive),
-          dryRun: Boolean(options['dry-run']),
-        }),
-        warnings,
-      };
-    }
-    throw new CliError(
-      'INVALID_ARGUMENT',
-      `Unknown pin subcommand: ${sub}. Use add, rename, move, or delete.`,
-    );
-  }
-  if (command === 'folder') {
-    const sub = args[0];
-    if (sub === 'create') {
-      if (!options.space || !options.title)
-        throw new CliError('INVALID_ARGUMENT', 'folder create requires --space and --title.');
-      return {
-        data: await callBridge('folder.create', {
-          space: options.space,
-          title: options.title,
-          parent: options.parent,
-        }),
-        warnings,
-      };
-    }
-    if (sub === 'rename') {
-      if (!options.id || !options.title)
-        throw new CliError('INVALID_ARGUMENT', 'folder rename requires --id and --title.');
-      return {
-        data: await callBridge('folder.rename', { id: options.id, title: options.title }),
-        warnings,
-      };
-    }
-    if (sub === 'delete') {
-      if (!options.id) throw new CliError('INVALID_ARGUMENT', 'folder delete requires --id.');
-      return {
-        data: await callBridge('folder.delete', {
-          id: options.id,
-          recursive: Boolean(options.recursive),
-          dryRun: Boolean(options['dry-run']),
-        }),
-        warnings,
-      };
-    }
-    throw new CliError(
-      'INVALID_ARGUMENT',
-      `Unknown folder subcommand: ${sub}. Use create, rename, or delete.`,
-    );
-  }
-  if (command === 'favorite') {
-    const sub = args[0];
-    if (sub === 'add') {
-      if (!options.url) throw new CliError('INVALID_ARGUMENT', 'favorite add requires --url.');
-      return {
-        data: await callBridge('favorite.add', { url: options.url, title: options.title }),
-        warnings,
-      };
-    }
-    if (sub === 'delete') {
-      if (!options.id && !options.url)
-        throw new CliError('INVALID_ARGUMENT', 'favorite delete requires --id or --url.');
-      return {
-        data: await callBridge('favorite.delete', { id: options.id, url: options.url }),
-        warnings,
-      };
-    }
-    throw new CliError(
-      'INVALID_ARGUMENT',
-      `Unknown favorite subcommand: ${sub}. Use add or delete.`,
-    );
-  }
-  if (command === 'site-search') {
-    const sub = args[0];
-    if (sub === 'list') return { data: await callBridge('siteSearch.list'), warnings };
-    if (sub === 'add') {
-      if (!options.prefix || !options.label || !options.url)
-        throw new CliError(
-          'INVALID_ARGUMENT',
-          'site-search add requires --prefix, --label, and --url.',
-        );
-      return {
-        data: await callBridge('siteSearch.add', {
-          prefix: options.prefix,
-          label: options.label,
-          urlTemplate: options.url,
-          accent: options.accent,
-        }),
-        warnings,
-      };
-    }
-    if (sub === 'edit') {
-      if (!options.prefix)
-        throw new CliError('INVALID_ARGUMENT', 'site-search edit requires --prefix.');
-      return {
-        data: await callBridge('siteSearch.edit', {
-          prefix: options.prefix,
-          newPrefix: options['new-prefix'],
-          label: options.label,
-          urlTemplate: options.url,
-          accent: options.accent,
-        }),
-        warnings,
-      };
-    }
-    if (sub === 'delete') {
-      if (!options.prefix && !options.id)
-        throw new CliError('INVALID_ARGUMENT', 'site-search delete requires --prefix or --id.');
-      return {
-        data: await callBridge('siteSearch.delete', { prefix: options.prefix, id: options.id }),
-        warnings,
-      };
-    }
-    if (sub === 'enable' || sub === 'disable') {
-      const target = options.id ?? options.prefix;
-      if (!target)
-        throw new CliError('INVALID_ARGUMENT', `site-search ${sub} requires --id or --prefix.`);
-      return {
-        data: await callBridge('siteSearch.setEnabled', { id: target, enabled: sub === 'enable' }),
-        warnings,
-      };
-    }
-    throw new CliError(
-      'INVALID_ARGUMENT',
-      `Unknown site-search subcommand: ${sub}. Use list, add, edit, delete, enable, or disable.`,
-    );
+  if (Object.hasOwn(LIVE_COMMANDS, command)) {
+    const { method, params } = liveRequest(command, args[0], options);
+    return { data: await callBridge(method, params), warnings };
   }
   if (command === 'import-arc') {
     const file = options.file
@@ -610,12 +358,8 @@ export async function execute({ command, options, args }) {
     if (!options.bookmarks) {
       const status = await bridgeStatus();
       if (status.connected) {
-        const data = await callBridge('pin.add', {
-          space: options.space,
-          url: options.url,
-          title: options.title,
-          folder: options.folder,
-        });
+        const { method, params } = liveRequest('pin', 'add', options);
+        const data = await callBridge(method, params);
         return { data: { ...data, via: 'bridge' }, warnings };
       }
     }

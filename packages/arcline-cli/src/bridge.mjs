@@ -5,6 +5,7 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { CliError, readJson } from './common.mjs';
+import { browserRoots } from './profiles.mjs';
 
 export const BRIDGE_HOST_NAME = 'com.arcline.bridge';
 export const CWS_EXTENSION_ID = 'jplgpgpmmnenggkbjjiokhpnpajlcgdp';
@@ -50,89 +51,31 @@ export function writeBridgeLauncher({
   return launcherPath;
 }
 
-export function nativeHostManifestPaths(browser = 'brave') {
-  const home = os.homedir();
-  if (process.platform === 'darwin') {
-    const bravePath = path.join(
-      home,
-      'Library/Application Support/BraveSoftware/Brave-Browser/NativeMessagingHosts',
-      `${BRIDGE_HOST_NAME}.json`,
-    );
-    const chromePath = path.join(
-      home,
-      'Library/Application Support/Google/Chrome/NativeMessagingHosts',
-      `${BRIDGE_HOST_NAME}.json`,
-    );
-    const chromiumPath = path.join(
-      home,
-      'Library/Application Support/Chromium/NativeMessagingHosts',
-      `${BRIDGE_HOST_NAME}.json`,
-    );
-    const map = {
-      // macOS Brave Browser resolves NativeMessagingHosts from Google/Chrome/NativeMessagingHosts
-      // (inherited from Chromium/Brave branding); write both paths so all Brave builds find it.
-      brave: [chromePath, bravePath],
-      chrome: [chromePath],
-      chromium: [chromiumPath],
-    };
-    if (!map[browser])
-      throw new CliError(
-        'INVALID_BROWSER',
-        `Native bridge is not supported for browser: ${browser}`,
-      );
-    return map[browser];
-  }
-  if (process.platform === 'linux') {
-    const bravePath = path.join(
-      home,
-      '.config/BraveSoftware/Brave-Browser/NativeMessagingHosts',
-      `${BRIDGE_HOST_NAME}.json`,
-    );
-    const chromePath = path.join(
-      home,
-      '.config/google-chrome/NativeMessagingHosts',
-      `${BRIDGE_HOST_NAME}.json`,
-    );
-    const chromiumPath = path.join(
-      home,
-      '.config/chromium/NativeMessagingHosts',
-      `${BRIDGE_HOST_NAME}.json`,
-    );
-    const map = {
-      brave: [bravePath, chromePath],
-      chrome: [chromePath],
-      chromium: [chromiumPath],
-    };
-    if (!map[browser])
-      throw new CliError(
-        'INVALID_BROWSER',
-        `Native bridge is not supported for browser: ${browser}`,
-      );
-    return map[browser];
-  }
-  throw new CliError(
-    'UNSUPPORTED_PLATFORM',
-    `Native bridge install currently supports macOS and Linux (got ${process.platform}).`,
-  );
+const BRIDGE_BROWSERS = ['brave', 'chrome', 'chromium'];
+
+/** The bridge looks in the default locations only, so XDG_CONFIG_HOME is left out. */
+function browserDataDir(browser) {
+  if (process.platform !== 'darwin' && process.platform !== 'linux') return null;
+  if (!BRIDGE_BROWSERS.includes(browser)) return null;
+  return browserRoots({ env: {} }).find((root) => root.browser === browser).userDataDir;
 }
 
-function browserDataDir(browser) {
-  const home = os.homedir();
-  if (process.platform === 'darwin') {
-    return {
-      brave: path.join(home, 'Library/Application Support/BraveSoftware/Brave-Browser'),
-      chrome: path.join(home, 'Library/Application Support/Google/Chrome'),
-      chromium: path.join(home, 'Library/Application Support/Chromium'),
-    }[browser];
-  }
-  if (process.platform === 'linux') {
-    return {
-      brave: path.join(home, '.config/BraveSoftware/Brave-Browser'),
-      chrome: path.join(home, '.config/google-chrome'),
-      chromium: path.join(home, '.config/chromium'),
-    }[browser];
-  }
-  return null;
+export function nativeHostManifestPaths(browser = 'brave') {
+  if (process.platform !== 'darwin' && process.platform !== 'linux')
+    throw new CliError(
+      'UNSUPPORTED_PLATFORM',
+      `Native bridge install currently supports macOS and Linux (got ${process.platform}).`,
+    );
+  if (!BRIDGE_BROWSERS.includes(browser))
+    throw new CliError('INVALID_BROWSER', `Native bridge is not supported for browser: ${browser}`);
+  const manifestIn = (name) =>
+    path.join(browserDataDir(name), 'NativeMessagingHosts', `${BRIDGE_HOST_NAME}.json`);
+  if (browser !== 'brave') return [manifestIn(browser)];
+  // macOS Brave Browser resolves NativeMessagingHosts from Google/Chrome/NativeMessagingHosts
+  // (inherited from Chromium/Brave branding); write both paths so all Brave builds find it.
+  return process.platform === 'darwin'
+    ? [manifestIn('chrome'), manifestIn('brave')]
+    : [manifestIn('brave'), manifestIn('chrome')];
 }
 
 export function detectArclineExtensionIds(browser = 'brave') {
