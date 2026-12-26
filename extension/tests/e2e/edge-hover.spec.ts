@@ -305,17 +305,19 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     expect((await readOverlayState(page)).open).toBe(false);
 
     // Seed scrollable pins for scroll-position preservation check
-    await arcline.worker.evaluate(async (rootId) => {
+    const scrollSpaceId = await arcline.worker.evaluate(async (rootId) => {
       const children = await chrome.bookmarks.getChildren(rootId);
       const mainSpace = children.find((c) => c.title !== 'Favorites');
       if (!mainSpace) throw new Error('default Space missing');
-      for (let i = 1; i <= 26; i += 1) {
+      // Size the list for the tallest iframe viewport at any tested zoom.
+      for (let i = 1; i <= 48; i += 1) {
         await chrome.bookmarks.create({
           parentId: mainSpace.id,
           title: `Scrollable Pin ${i}`,
           url: `https://example.com/scroll-pin-${i}`,
         });
       }
+      return mainSpace.id;
     }, arcline.rootId);
 
     await page.mouse.move(2, 260);
@@ -324,16 +326,16 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     await expect(frameA.locator('[data-arcline-ready="true"]')).toBeVisible();
 
     for (const zoomFactor of [1.5, 0.75, 1.0]) {
-      await arcline.worker.evaluate(async (z) => {
+      const actualZoom = await arcline.worker.evaluate(async (z) => {
         const tabs = await chrome.tabs.query({});
         for (const t of tabs) {
           if (t.id !== undefined && t.url?.includes('/page/alpha')) {
             await chrome.tabs.setZoom(t.id, z);
-            const actualZoom = await chrome.tabs.getZoom(t.id);
-            await chrome.tabs.sendMessage(t.id, { arclineZoom: actualZoom }).catch(() => undefined);
+            return chrome.tabs.getZoom(t.id);
           }
         }
       }, zoomFactor);
+      expect(actualZoom).toBeCloseTo(zoomFactor, 2);
 
       await expect
         .poll(async () => {
@@ -362,25 +364,45 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     }
 
     // 3. Scroll position preservation across navigation & tab switch + background tab RAM unload
-    await expect(frameA.getByText('Scrollable Pin 26')).toBeAttached();
+    await expect(frameA.getByText('Scrollable Pin 48')).toBeAttached();
+    // Host size and iframe viewport can diverge under rapid zoom in headless Brave.
+    const viewport = await frameA.locator('main.arcline-scroll').evaluate(() => ({
+      width: innerWidth,
+      height: innerHeight,
+      dpr: devicePixelRatio,
+    }));
+    if (viewport.width !== 290) console.info('Sidebar iframe after zoom', viewport);
     const savedScrollTop = await frameA.locator('main.arcline-scroll').evaluate((el) => {
-      el.scrollTop = 220;
+      // A whole physical pixel at 150%, 75% and their inverse scales.
+      el.scrollTop = 240;
       el.dispatchEvent(new Event('scroll'));
       return el.scrollTop;
     });
-    expect(savedScrollTop).toBeGreaterThanOrEqual(100);
-    await page.waitForTimeout(120);
+    expect(savedScrollTop).toBe(240);
+    const scrollKey = [arcline.windowId, scrollSpaceId].join(':');
+    await expect
+      .poll(() =>
+        arcline.worker.evaluate(async (key) => {
+          const stored = await chrome.storage.session.get('arcline:sidebarScroll');
+          const positions = stored['arcline:sidebarScroll'] as Record<string, number> | undefined;
+          return positions?.[key];
+        }, scrollKey),
+      )
+      .toBe(savedScrollTop);
+
+    const expectRestoredScroll = (tab: Page) =>
+      expect
+        .poll(() =>
+          tab
+            .frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]')
+            .locator('main.arcline-scroll')
+            .evaluate((el, saved) => Math.abs(el.scrollTop - saved), savedScrollTop),
+        )
+        .toBeLessThanOrEqual(20);
 
     await page.goto(`${arcline.serverUrl}/page/beta`);
     await expect.poll(async () => (await readOverlayState(page)).open).toBe(true);
-    await expect
-      .poll(() =>
-        page
-          .frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]')
-          .locator('main.arcline-scroll')
-          .evaluate((el) => el.scrollTop),
-      )
-      .toBeGreaterThanOrEqual(savedScrollTop - 20);
+    await expectRestoredScroll(page);
 
     // Switch to tabB -> tabB auto-opens with preserved scrollTop AND background tabA unloads iframe
     const tabB = await arcline.context.newPage();
@@ -395,14 +417,7 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     await tabB.bringToFront();
 
     await expect.poll(async () => (await readOverlayState(tabB)).open).toBe(true);
-    await expect
-      .poll(() =>
-        tabB
-          .frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]')
-          .locator('main.arcline-scroll')
-          .evaluate((el) => el.scrollTop),
-      )
-      .toBeGreaterThanOrEqual(savedScrollTop - 20);
+    await expectRestoredScroll(tabB);
     await expect
       .poll(async () => (await readOverlayState(page)).iframeHasSrc, { timeout: 5_000 })
       .toBe(false);

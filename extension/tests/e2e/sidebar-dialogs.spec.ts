@@ -105,9 +105,13 @@ test('records, cancels and clears both action and favorite shortcuts without los
     await expect(button).toHaveText('キーを入力…');
     await button.press(button === action ? 'Control+Shift+j' : 'Alt+m');
     await expect(button).not.toHaveText('キーを入力…');
+    const recorded = await button.textContent();
+    if (!recorded) throw new Error('missing shortcut label');
     await button.click();
+    await expect(button).toHaveText('キーを入力…');
     await button.press('Escape');
     await expect(dialog).toBeVisible();
+    await expect(button).toHaveText(recorded);
   }
   await expect.poll(arcline.getSettings).toMatchObject({
     customShortcuts: { nextSpace: 'ctrl+shift+j' },

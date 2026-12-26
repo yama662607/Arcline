@@ -173,12 +173,19 @@ test.describe('Start Guide flow', () => {
 });
 
 test('changing language in either guide updates both open headers', async ({ arcline }) => {
+  await arcline.setSettings({ language: 'en' });
   const start = await arcline.context.newPage();
   await open(start, arcline.extensionId);
   const guide = await arcline.context.newPage();
   await guide.goto(`chrome-extension://${arcline.extensionId}/guide.html`);
   const header = guide.getByTestId('guide-root').locator('header.onb-topbar');
   const toggle = start.getByTestId('onboarding-language-toggle');
+  for (const section of [toggle, header]) {
+    await expect(section.getByRole('button', { name: 'English' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  }
   await header.getByRole('button', { name: '日本語' }).click();
   await expect(header).toContainText('使い方');
   await expect(toggle.getByRole('button', { name: '日本語' })).toHaveAttribute(
