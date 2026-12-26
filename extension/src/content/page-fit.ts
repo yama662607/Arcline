@@ -421,6 +421,45 @@ export function createPageFit(): PageFit {
     }
   }
 
+  /** A cross-origin cap can be fixed, viewport-relative, or the smaller of the two.
+   * The difference between a centred row's minimum and its wrapper's minimum gives
+   * its gutters even when the row fits by using up the space reserved for them. */
+  function centeredLimit(
+    el: StyledElement,
+    rect: DOMRect,
+    W: number,
+    style: CSSStyleDeclaration,
+  ): number | undefined {
+    const room = W - inset;
+    const cap = Number.parseFloat(style.maxWidth);
+    if (!style.maxWidth.endsWith('px') || cap > W + 1 || againstWindow.has(el)) return;
+    const props = el.computedStyleMap();
+    if (String(props.get('margin-left')) !== 'auto' || String(props.get('margin-right')) !== 'auto')
+      return;
+    const min = Number.parseFloat(style.minWidth);
+    if (min > 0 && style.minWidth.endsWith('px')) {
+      for (let p = flatParent(el); p && p !== root; p = flatParent(p)) {
+        const outer = getComputedStyle(p).minWidth;
+        const gutters = Number.parseFloat(outer) - min;
+        if (outer.endsWith('px') && gutters > 0 && cap + gutters <= W + 1) {
+          return Math.max(min, room - gutters);
+        }
+      }
+    }
+    if (rect.width <= room + 1) return;
+    // width: calc(100vw - gutters) with a *fixed* max-width. The typed width
+    // before clamping, where available, is a tighter estimate of the gutters.
+    const width = props.get('width');
+    if (
+      width instanceof CSSUnitValue &&
+      width.unit === 'px' &&
+      width.value > cap &&
+      width.value <= W
+    )
+      return width.value - inset;
+    return room;
+  }
+
   /** In-flow boxes held wider than their room by a stylesheet we could not rewrite. */
   function fitWidthLimits(all: Element[]): void {
     const W = windowWidth();
@@ -428,34 +467,25 @@ export function createPageFit(): PageFit {
     const wide: [StyledElement, 'min-width' | 'max-width', number][] = [];
     for (const el of all) {
       const rect = el.getBoundingClientRect();
-      if (rect.right <= W + 1 || rect.width <= room + 1 || rect.width > W + 1) continue;
-      if (!('style' in el)) continue;
-      const { minWidth, maxWidth } = getComputedStyle(el);
-      const byMinWidth = Math.abs(Number.parseFloat(minWidth) - rect.width) <= 1;
-      // Centred, such an item also reaches under the sidebar.
-      const byContent = minWidth === 'auto' && rect.left < inset - 1 && isFlexItem(el);
-      // A centred row capped at calc(100vw - gutters) loses both auto margins when it
-      // overflows. Keep its original gutters, leaving the site's minimum and columns intact.
-      const cap = Number.parseFloat(maxWidth);
-      const byCap =
-        Math.abs(rect.left - inset) <= 1 &&
-        maxWidth.endsWith('px') &&
-        cap >= rect.width - 1 &&
-        cap <= W + 1 &&
-        !againstWindow.has(el as StyledElement) &&
-        String(el.computedStyleMap().get('margin-left')) === 'auto' &&
-        String(el.computedStyleMap().get('margin-right')) === 'auto';
-      if (!byMinWidth && !byContent && !byCap) continue;
+      if (!rect.width || rect.width > W + 1 || !('style' in el)) continue;
+      const overflow = rect.right > W + 1 && rect.width > room + 1;
+      const centered = Math.abs(rect.left - inset - Math.max(0, (room - rect.width) / 2)) <= 1;
+      if (!overflow && !centered) continue;
+      const box = el as StyledElement;
+      const style = getComputedStyle(el);
+      const byMinWidth = overflow && Math.abs(Number.parseFloat(style.minWidth) - rect.width) <= 1;
+      const byContent =
+        overflow && style.minWidth === 'auto' && rect.left < inset - 1 && isFlexItem(el);
+      const limit =
+        centered && !byMinWidth && !byContent ? centeredLimit(box, rect, W, style) : undefined;
+      if (!byMinWidth && !byContent && (limit === undefined || limit >= rect.width - 1)) continue;
       let p = flatParent(el);
       while (p && p !== document.body && getComputedStyle(p).overflowX === 'visible') {
         p = flatParent(p);
       }
       if (p !== document.body) continue;
-      if (byMinWidth || byContent) {
-        wide.push([el as StyledElement, 'min-width', byMinWidth ? W - rect.left : 0]);
-      } else {
-        wide.push([el as StyledElement, 'max-width', cap - inset]);
-      }
+      if (limit !== undefined) wide.push([box, 'max-width', limit]);
+      else wide.push([box, 'min-width', byMinWidth ? W - rect.left : 0]);
     }
     for (const [el, property, width] of wide) write(el, property, `${width}px`);
   }
@@ -554,6 +584,7 @@ export function createPageFit(): PageFit {
     }
     added.clear();
     fitAgainstWindow(candidates, false);
+    if (elements.length) fitWidthLimits(elements);
     touched.clear();
     observer.takeRecords();
   }

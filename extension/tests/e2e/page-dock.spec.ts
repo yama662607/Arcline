@@ -166,6 +166,7 @@ test.describe('Sidebar docked in the page', () => {
       section, article { margin-inline: auto; min-width: 1024px; max-width: calc(100vw - 128px);
         width: calc(177.78vh - 4px); display: flex; }
       @media (min-width: 1500px) { section, article { width: calc(177.78vh - 220px); } }
+      @media (min-width: 1792px) { section, article { max-width: 1664px; } }
       .film { flex: 1; aspect-ratio: 16 / 9; background: #183048; }
       aside { flex: none; width: 384px; background: #dde; }
       h1 { flex: 1; }
@@ -201,15 +202,93 @@ test.describe('Sidebar docked in the page', () => {
       await expect.poll(() => readBoxes(page), { timeout: 3000 }).toEqual(boxes);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(1530);
     }
-    // A shorter window constrains the picture by height before the dock reduces its width.
-    await page.setViewportSize({ width: 1530, height: 850 });
-    await page.reload();
-    await expect.poll(() => readBoxes(page), { timeout: 3000 }).toEqual(expected.get(360));
+    // Even when the row barely fits, it must not consume the gutters. The wide layout
+    // also has a fixed upper bound, so subtracting the inset from every cap is incorrect.
+    for (const [width, height, overlayWidthPx] of [
+      [1530, 850, 360],
+      [1530, 800, 308],
+      [1530, 850, 220],
+      [1920, 1100, 384],
+      [1920, 1100, 240],
+    ] as const) {
+      await arcline.setSettings({ sidebarDocked: false });
+      await expect.poll(() => pageLeft(page)).toBe(0);
+      await page.setViewportSize({ width: width - overlayWidthPx, height });
+      const boxes = await readBoxes(page);
+      for (const box of Object.values(boxes)) box.left += overlayWidthPx;
+      await page.setViewportSize({ width, height });
+      await arcline.setSettings({ sidebarDocked: true, overlayWidthPx });
+      await page.reload();
+      await expect
+        .poll(() => readBoxes(page), {
+          timeout: 3000,
+          message: `${width}x${height}, dock ${overlayWidthPx}`,
+        })
+        .toEqual(boxes);
+    }
     await page.setViewportSize({ width: 1530, height: 1076 });
     await arcline.setSettings({ sidebarDocked: false });
     await expect.poll(() => readBoxes(page)).toEqual(before);
     expect(await page.locator('main [style]').count()).toBe(0);
     expect(errors).toEqual([]);
+  });
+
+  test('fits late player rows without shrinking unrelated fixed caps', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: 308 });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html>
+      <link rel="stylesheet" href="http://other-site.test/wide.css">
+      <main><div><div class="fluid" data-box="fluid"></div></div></main>`,
+      1530,
+      {
+        height: 1076,
+        externalCss: `
+          body { margin: 0; }
+          main { min-width: 1152px; }
+          .fluid { width: 100%; max-width: 1402px; min-width: 0; margin-inline: auto; }
+          article { min-width: 1024px; max-width: calc(100vw - 128px); width: 160vh; margin-inline: auto; }
+        `,
+      },
+    );
+    await expect.poll(() => pageLeft(page)).toBe(308);
+    // After the last post-load scan, as when an SPA changes the program without navigating.
+    await page.waitForTimeout(4200);
+    await page.evaluate(() =>
+      document
+        .querySelector('main > div')
+        ?.insertAdjacentHTML('beforeend', '<article data-box="late">New program</article>'),
+    );
+    await expect
+      .poll(() => readBoxes(page), { timeout: 1200 })
+      .toEqual({
+        late: { left: 372, width: 1094 },
+        fluid: { left: 308, width: 1222 },
+      });
+  });
+
+  test('a fixed max-width does not consume the dock width a second time', async ({ arcline }) => {
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html>
+      <link rel="stylesheet" href="http://other-site.test/wide.css">
+      <div data-box="card">Test card</div>`,
+      WINDOW,
+      {
+        externalCss:
+          'body{margin:0} div { width:calc(100vw - 32px); max-width:1080px; margin:auto }',
+      },
+    );
+    await page.setViewportSize({ width: WINDOW - SIDEBAR, height: 800 });
+    const card = (await readBoxes(page)).card;
+    expect(card).toEqual({ left: 16, width: 968 });
+    await page.setViewportSize({ width: WINDOW, height: 800 });
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    await expect
+      .poll(() => readBoxes(page), { timeout: 1800 })
+      .toEqual({ card: { left: SIDEBAR + 16, width: 968 } });
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect.poll(() => readBoxes(page)).toEqual({ card: { left: 100, width: 1080 } });
   });
 
   test('rescans CSSOM replacements and nested additions without losing same-rule edits on resize', async ({
