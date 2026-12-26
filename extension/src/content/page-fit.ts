@@ -529,7 +529,7 @@ export function createPageFit(): PageFit {
     if (body >= 0) all.splice(body, 1);
     for (const el of againstWindow) if (!el.isConnected) againstWindow.delete(el);
     for (const el of layers) if (!el.isConnected) layers.delete(el);
-    sheets.update(roots, inset, windowWidth());
+    sheets.update(roots, inset, windowWidth(), true);
     unreadRoots.clear();
     fitAgainstWindow(all, true);
     fitFullBleed(all);

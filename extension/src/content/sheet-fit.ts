@@ -6,8 +6,13 @@ import { rebaseMedia, rebaseViewportUnits } from '../core/page-fit';
  * the sidebar changes its answer. Stylesheets of other origins without CORS cannot be read.
  */
 export interface SheetFit {
-  /** Looks at rules added since the last call; at all of them again when the widths changed. */
-  update(roots: Iterable<Document | ShadowRoot>, inset: number, windowWidth: number): void;
+  /** The fast mutation path checks additions. A full scan also checks CSSOM-only changes. */
+  update(
+    roots: Iterable<Document | ShadowRoot>,
+    inset: number,
+    windowWidth: number,
+    full?: boolean,
+  ): void;
   queriesChanged(): boolean;
   /** Gives the page its own media queries back, until `reset`. */
   releaseQueries(): void;
@@ -183,9 +188,41 @@ export function createSheetFit(): SheetFit {
     queries.clear();
   }
 
+  function restoreBlock({ style }: StyledRule, block: BlockRewrite): void {
+    for (const [prop, { original, written }] of block) {
+      if (style.getPropertyValue(prop) === written) {
+        style.setProperty(prop, original, style.getPropertyPriority(prop));
+      }
+    }
+  }
+
+  function rescan(): void {
+    // CSSOM has no mutation observer. Rule count and last-rule identity can't see an
+    // in-place replacement or insertRule() inside an existing @media / @supports.
+    read = new WeakMap();
+    for (const [media, { original, written }] of queries) {
+      if (media.mediaText !== (written ?? original)) queries.delete(media);
+    }
+    for (const [rule, block] of blocks) {
+      const { style } = rule;
+      for (const [prop, { written, priority }] of block) {
+        if (
+          style.getPropertyValue(prop) === written &&
+          style.getPropertyPriority(prop) === priority
+        )
+          continue;
+        // Re-read this rule from its latest declarations, without rebasing unchanged lengths twice.
+        restoreBlock(rule, block);
+        blocks.delete(rule);
+        break;
+      }
+    }
+  }
+
   return {
-    update(roots, nextInset, windowWidth) {
+    update(roots, nextInset, windowWidth, full = false) {
       const widths = `${nextInset}/${windowWidth}`;
+      if (full || widths !== measuredFor) rescan();
       if (widths !== measuredFor) {
         const moved = nextInset !== inset;
         measuredFor = widths;
@@ -206,11 +243,7 @@ export function createSheetFit(): SheetFit {
     },
     reset() {
       restoreQueries();
-      for (const [{ style }, block] of blocks) {
-        for (const [prop, { original, written, priority }] of block) {
-          if (style.getPropertyValue(prop) === written) style.setProperty(prop, original, priority);
-        }
-      }
+      for (const [rule, block] of blocks) restoreBlock(rule, block);
       blocks.clear();
       queriesReleased = false;
       read = new WeakMap();

@@ -211,6 +211,62 @@ test.describe('Sidebar docked in the page', () => {
     expect(errors).toEqual([]);
   });
 
+  test('rescans CSSOM replacements and nested additions without losing same-rule edits on resize', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page, errors } = await openFixture(
+      arcline,
+      `<!doctype html><title>Live CSS</title>
+      <style>
+        .first { width: 30vw }
+        @supports (display: grid) { .child { width: 50px } }
+        .edited { width: 25vw }
+        @media (min-width: 1100px) { .fluid { width: 110px } }
+        body { margin: 0 }
+      </style>
+      <div class="first" data-box="first"></div><div class="child" data-box="child"></div>
+      <div class="edited" data-box="edited"></div><div class="fluid" data-box="fluid"></div>`,
+    );
+    await expect
+      .poll(() => readBoxes(page))
+      .toMatchObject({
+        first: { width: 300 },
+        edited: { width: 250 },
+        fluid: { width: 1000 },
+      });
+    await page.evaluate(() => {
+      const sheet = document.styleSheets[0] as CSSStyleSheet;
+      sheet.deleteRule(0);
+      sheet.insertRule('.first { width: 40vw }', 0);
+      (sheet.cssRules[1] as CSSSupportsRule).insertRule('.child { width: 20vw }', 1);
+      (sheet.cssRules[2] as CSSStyleRule).style.setProperty('width', '15vw', 'important');
+      (sheet.cssRules[3] as CSSMediaRule).media.mediaText = '(min-width: 1050px)';
+      document.dispatchEvent(new Event('scrollend'));
+    });
+    const widths = async () => {
+      const boxes = await readBoxes(page);
+      return Object.values(boxes).map((box) => box.width);
+    };
+    await expect.poll(widths, { timeout: 3000 }).toEqual([400, 200, 150, 1000]);
+    await arcline.setSettings({ overlayWidthPx: 320 });
+    await expect.poll(widths).toEqual([384, 192, 144, 960]);
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect.poll(widths).toEqual([512, 256, 192, 110]);
+    expect(
+      await page.evaluate(() => {
+        const rules = (document.styleSheets[0] as CSSStyleSheet).cssRules;
+        const edited = (rules[2] as CSSStyleRule).style;
+        return [
+          edited.width,
+          edited.getPropertyPriority('width'),
+          (rules[3] as CSSMediaRule).media.mediaText,
+        ];
+      }),
+    ).toEqual(['15vw', 'important', '(min-width: 1050px)']);
+    expect(errors).toEqual([]);
+  });
+
   test('a page whose script and stylesheet disagree about the width keeps its own layout', async ({
     arcline,
   }) => {
