@@ -354,6 +354,7 @@ export default function SearchArclineCommand() {
 
       <List.Section title="Space Pinned Tabs" subtitle={String(matchingPins.length)}>
         {matchingPins.map((pin) => {
+          const { spaceName } = pin;
           const isOpen = openUrlKeys.has(normalizeUrlKey(pin.url));
           return (
             <List.Item
@@ -371,12 +372,12 @@ export default function SearchArclineCommand() {
                     title={isOpen ? 'Switch to Open Tab' : 'Open in Browser'}
                     onAction={() => void openTarget(pin.url)}
                   />
-                  {pin.spaceName && (
+                  {spaceName && (
                     <Action
-                      title={`Switch to Space "${pin.spaceName}"`}
+                      title={`Switch to Space "${spaceName}"`}
                       icon={Icon.AppWindowSidebarLeft}
                       shortcut={{ modifiers: ['cmd', 'shift'], key: 's' }}
-                      onAction={() => void handleSwitchSpace(pin.spaceName!)}
+                      onAction={() => void handleSwitchSpace(spaceName)}
                     />
                   )}
                   <Action

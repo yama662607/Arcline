@@ -29,7 +29,8 @@ test.describe('Tab Switcher across Spaces', () => {
     await cmd({ type: 'createSpace', windowId, name: 'Play' });
     const spaceIds = await arcline.worker.evaluate(async (rootId) => {
       const nodes = await chrome.bookmarks.getChildren(rootId);
-      return Object.fromEntries(nodes.filter((n) => !n.url).map((n) => [n.title, n.id]));
+      const idOf = (title: string) => nodes.find((n) => !n.url && n.title === title)?.id ?? '';
+      return { Work: idOf('Work'), Play: idOf('Play') };
     }, arcline.rootId);
     expect(spaceIds.Work).toBeTruthy();
     expect(spaceIds.Play).toBeTruthy();
@@ -403,7 +404,7 @@ const openOver = async (
   await prepare(page);
   await page.keyboard.down(modifier);
   await arcline.pressSwitcherHotkey();
-  const frame = () => page.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  const frame = () => page.frames().find((f) => f.url().includes('/tab-switcher.html')) as Frame;
   await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
   const switcher = frame() as Frame;
   await expect(switcher.locator('.row.recent [role="option"]').first()).toBeVisible();
@@ -524,7 +525,7 @@ test('cards show a picture of each page seen, kept only in session memory', asyn
   await gamma.bringToFront();
   await gamma.keyboard.down('Control');
   await arcline.pressSwitcherHotkey();
-  const frame = () => gamma.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  const frame = () => gamma.frames().find((f) => f.url().includes('/tab-switcher.html')) as Frame;
   await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
   const switcher = frame();
   if (!switcher) throw new Error('switcher frame missing');
@@ -611,9 +612,9 @@ test('the page left at the hotkey gets its picture while the switcher is open', 
   // Before the page has settled long enough for its own picture.
   await page.keyboard.down('Control');
   await arcline.pressSwitcherHotkey();
-  const frame = () => page.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  const frame = () => page.frames().find((f) => f.url().includes('/tab-switcher.html')) as Frame;
   await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
-  await expect(frame()!.locator(`.row.recent .card[data-tab-id="${id}"] img.shot`)).toBeVisible();
+  await expect(frame().locator(`.row.recent .card[data-tab-id="${id}"] img.shot`)).toBeVisible();
   // A picture stored while the list is open shows up on its card without reopening.
   const alpha = await arcline.worker.evaluate(async (url) => {
     const [tab] = await chrome.tabs.query({ url });
@@ -626,7 +627,7 @@ test('the page left at the hotkey gets its picture while the switcher is open', 
     return { id: tab?.id ?? -1, data };
   }, `${arcline.serverUrl}/page/alpha`);
   await expect(
-    frame()!.locator(`.row.recent .card[data-tab-id="${alpha.id}"] img.shot`),
+    frame().locator(`.row.recent .card[data-tab-id="${alpha.id}"] img.shot`),
   ).toHaveAttribute('src', alpha.data);
   await page.keyboard.press('Escape');
   await page.keyboard.up('Control');
@@ -654,7 +655,7 @@ test('⌫ and Delete close the selected tab and keep the switcher open', async (
   await front.bringToFront();
   await front.keyboard.down('Control');
   await arcline.pressSwitcherHotkey();
-  const frame = () => front.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  const frame = () => front.frames().find((f) => f.url().includes('/tab-switcher.html')) as Frame;
   await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
   const switcher = frame();
   if (!switcher) throw new Error('switcher frame missing');
@@ -701,9 +702,9 @@ test('⌫ on the tab the switcher is drawn in closes that tab and the switcher',
   await front.bringToFront();
   await front.keyboard.down('Control');
   await arcline.pressSwitcherHotkey();
-  const frame = () => front.frames().find((f) => f.url().includes('/tab-switcher.html'));
+  const frame = () => front.frames().find((f) => f.url().includes('/tab-switcher.html')) as Frame;
   await expect.poll(() => Boolean(frame()), { timeout: 5_000 }).toBe(true);
-  await expect(frame()!.locator('[aria-selected="true"]')).toBeVisible();
+  await expect(frame().locator('[aria-selected="true"]')).toBeVisible();
   // Back to the first card: the tab in front.
   await front.keyboard.press('ArrowLeft');
   await expect

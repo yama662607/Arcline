@@ -18,6 +18,7 @@ export function readJson(file) {
 }
 
 export function sanitizeUrl(value) {
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: rejecting control characters is the point
   if (typeof value !== 'string' || !value.trim() || /[\u0000-\u001f\u007f]/u.test(value)) {
     throw new CliError('INVALID_URL', 'URL must be nonempty and contain no control characters.');
   }

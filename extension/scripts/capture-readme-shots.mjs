@@ -44,13 +44,8 @@ function copyFor(lang) {
       reading: '読書',
       folder: '今週',
       noteTitle: 'Arcline',
-      noteKicker: '',
-      noteLead: '',
-      noteItems: [],
       issueTitle: 'Amazon',
-      issueLead: '',
       studyTitle: 'ChatGPT',
-      studyLead: '仕事は落ち着いた炭色。デザインの Space だけ、少し緑を足す。',
       docsTitle: 'サイドパネル API',
       colorTitle: 'OKLCH カラー',
       arenaTitle: 'Are.na',
@@ -64,13 +59,8 @@ function copyFor(lang) {
     reading: 'Reading',
     folder: 'This week',
     noteTitle: 'Arcline',
-    noteKicker: '',
-    noteLead: '',
-    noteItems: [],
     issueTitle: 'Amazon',
-    issueLead: '',
     studyTitle: 'ChatGPT',
-    studyLead: 'Work stays a quiet charcoal. Only the Design space picks up a little green.',
     docsTitle: 'Side Panel API',
     colorTitle: 'OKLCH Color',
     arenaTitle: 'Are.na',
@@ -372,100 +362,6 @@ function smallPromoPoster(lang, overlaySrc, cmdSrc, switcherSrc) {
   </body></html>`;
 }
 
-function heroPoster(lang, overlaySrc, iconSrc) {
-  const ja = lang === 'ja';
-  const copy = ja
-    ? {
-        line1: 'アカウントはない。',
-        line2: 'このパソコンの中だけ。',
-        sub: 'Brave と Chrome の縦サイドバー',
-      }
-    : {
-        line1: 'No account.',
-        line2: 'Stays on this computer.',
-        sub: 'A vertical sidebar for Brave and Chrome',
-      };
-  return `<!doctype html><html lang="${ja ? 'ja' : 'en'}"><head><meta charset="utf-8"><style>
-    * { box-sizing: border-box; }
-    html, body { margin: 0; width: 1280px; height: 800px; overflow: hidden; }
-    body {
-      position: relative;
-      display: grid;
-      grid-template-columns: 1.18fr 0.82fr;
-      align-items: center;
-      padding: 64px 72px;
-      gap: 44px;
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Hiragino Sans", sans-serif;
-      background:
-        radial-gradient(circle at 12% 16%, rgba(255, 224, 102, 0.72), transparent 48%),
-        radial-gradient(circle at 86% 24%, rgba(62, 198, 238, 0.56), transparent 52%),
-        radial-gradient(circle at 72% 88%, rgba(149, 102, 238, 0.52), transparent 54%),
-        linear-gradient(155deg, #f9ebb2 0%, #d8f4ff 48%, #e9dcff 100%);
-      color: #161412;
-    }
-    .copy { display: flex; flex-direction: column; gap: 24px; z-index: 2; }
-    .brand {
-      display: inline-flex; align-items: center; gap: 12px; align-self: flex-start;
-      padding: 8px 18px 8px 10px; border-radius: 999px;
-      background: rgba(255, 255, 255, 0.78);
-      border: 1px solid rgba(255, 255, 255, 0.92);
-      box-shadow: 0 10px 28px rgba(40, 30, 20, 0.08);
-      font-size: 20px; font-weight: 700; letter-spacing: -.02em;
-    }
-    .brand img { width: 32px; height: 32px; border-radius: 8px; display: block; }
-    h1 {
-      margin: 0;
-      font-size: ${ja ? '74px' : '86px'};
-      font-weight: 800;
-      letter-spacing: -.045em;
-      line-height: 1.06;
-    }
-    p {
-      margin: 0;
-      font-size: 24px;
-      font-weight: 500;
-      letter-spacing: -.02em;
-      color: rgba(22, 20, 18, 0.76);
-    }
-    .preview-wrap {
-      position: relative;
-      height: 672px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-    }
-    .shot-card {
-      width: 440px;
-      height: 650px;
-      border-radius: 26px;
-      overflow: hidden;
-      background: #18181b;
-      border: 1.5px solid rgba(255, 255, 255, 0.85);
-      box-shadow:
-        0 32px 80px rgba(28, 22, 48, 0.24),
-        0 6px 18px rgba(28, 22, 48, 0.12);
-    }
-    .shot-card img {
-      width: 1280px;
-      height: 800px;
-      object-fit: cover;
-      object-position: left top;
-      transform: scale(0.84);
-      transform-origin: left top;
-      display: block;
-    }
-  </style></head><body>
-    <section class="copy">
-      <div class="brand"><img src="${iconSrc}" alt=""><span>Arcline</span></div>
-      <h1>${copy.line1}<br>${copy.line2}</h1>
-      <p>${copy.sub}</p>
-    </section>
-    <div class="preview-wrap">
-      <div class="shot-card"><img src="${overlaySrc}" alt=""></div>
-    </div>
-  </body></html>`;
-}
-
 function toolsPoster(lang, icons) {
   const ja = lang === 'ja';
   const copy = ja
@@ -736,7 +632,7 @@ async function stampCallout(context, filePath, callout) {
   );
   await page.waitForFunction(() => {
     const img = document.querySelector('img');
-    return Boolean(img && img.complete && img.naturalWidth > 0);
+    return Boolean(img?.complete && img.naturalWidth > 0);
   });
   await page.screenshot({ path: filePath });
   await page.close();
@@ -771,59 +667,6 @@ function escapeHtml(value) {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 }
 
-function sceneHtml(scene, copy) {
-  const title = escapeHtml(scene.title);
-  if (scene.kind === 'study') {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>
-      <style>
-        body { margin: 0; min-height: 100vh; background: #16181d; color: #f4f1ea;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", sans-serif;
-          padding: 64px 72px 64px 420px; }
-        p { color: #b7b1a6; font-size: 16px; max-width: 460px; }
-        .swatches { display: flex; gap: 16px; margin-top: 28px; }
-        .swatches i { width: 92px; height: 132px; border-radius: 18px; display: block; }
-      </style></head><body>
-      <h1 style="font-size:42px;letter-spacing:-.03em;margin:0 0 12px;max-width:560px">${title}</h1>
-      <p>${escapeHtml(copy.studyLead)}</p>
-      <div class="swatches">
-        <i style="background:#2a2c31"></i><i style="background:#6fbf9a"></i>
-        <i style="background:#3c6ea5"></i><i style="background:#e7e1d6"></i>
-      </div></body></html>`;
-  }
-  if (scene.kind === 'issue') {
-    return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>
-      <style>
-        body { margin: 0; min-height: 100vh; background: #f6f7f9; color: #1c1e21;
-          font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-          padding: 72px 80px 72px 430px; }
-        .id { color: #6b7280; font-size: 13px; letter-spacing: .04em; }
-        h1 { font-size: 34px; letter-spacing: -.03em; max-width: 640px; margin: 8px 0 16px; }
-        p { font-size: 17px; line-height: 1.6; max-width: 560px; color: #3f4450; }
-      </style></head><body>
-      <div class="id">ORB-214 · Orbit</div>
-      <h1>${title}</h1>
-      <p>${escapeHtml(copy.issueLead)}</p>
-      </body></html>`;
-  }
-  const items = copy.noteItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('');
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${title}</title>
-    <style>
-      body { margin: 0; min-height: 100vh; background: #f7f5f1; color: #1d1b18;
-        font-family: "Iowan Old Style", Palatino, "Times New Roman", serif;
-        padding: 76px 88px 76px 430px; }
-      .kicker { font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-        font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #8a8175; }
-      h1 { font-size: 46px; line-height: 1.12; letter-spacing: -.03em; max-width: 640px; margin: 14px 0 18px; }
-      p { font-size: 19px; line-height: 1.55; max-width: 560px; }
-      ul { padding-left: 18px; font-size: 18px; line-height: 1.7; }
-    </style></head><body>
-    <div class="kicker">${escapeHtml(copy.noteKicker)}</div>
-    <h1>${title}</h1>
-    <p>${escapeHtml(copy.noteLead)}</p>
-    <ul>${items}</ul>
-    </body></html>`;
-}
-
 const SCALE = Number(process.env.SHOT_SCALE ?? 2);
 
 async function captureLocale(lang, outDir, cwsDir) {
@@ -832,7 +675,6 @@ async function captureLocale(lang, outDir, cwsDir) {
 
   const labels = labelsFor(lang);
   const copy = copyFor(lang);
-  const scenes = scenesFor(copy);
   const profileDir = mkdtempSync(join(tmpdir(), `arcline-shots-${lang}-`));
   const useBrave = existsSync(MAC_BRAVE);
 

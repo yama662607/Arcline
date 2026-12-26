@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 
 const SYNTHETIC_ARC_SIDEBAR = {
@@ -402,48 +403,44 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
 
     const newTabPage = arcline.context
       .pages()
-      .find((p) => p.url().includes('/empty-space.html?commandBar=1'));
+      .find((p) => p.url().includes('/empty-space.html?commandBar=1')) as Page;
     expect(newTabPage).toBeTruthy();
-    await expect(newTabPage!.locator('[data-arcline-command-mode="page"]')).toBeVisible();
+    await expect(newTabPage.locator('[data-arcline-command-mode="page"]')).toBeVisible();
 
     // Bottom-right wallpaper customize button opens inline WallpaperSettingsCard & closes on Escape
-    const customizeBtn = newTabPage!.getByTestId('wallpaper-customize-btn');
+    const customizeBtn = newTabPage.getByTestId('wallpaper-customize-btn');
     await expect(customizeBtn).toBeVisible();
     await customizeBtn.click();
-    await expect(newTabPage!.getByTestId('wallpaper-customize-popover')).toBeVisible();
-    await expect(newTabPage!.getByTestId('wallpaper-settings-card')).toBeVisible();
-    await newTabPage!.keyboard.press('Escape');
-    await expect(newTabPage!.getByTestId('wallpaper-customize-popover')).toBeHidden();
+    await expect(newTabPage.getByTestId('wallpaper-customize-popover')).toBeVisible();
+    await expect(newTabPage.getByTestId('wallpaper-settings-card')).toBeVisible();
+    await newTabPage.keyboard.press('Escape');
+    await expect(newTabPage.getByTestId('wallpaper-customize-popover')).toBeHidden();
 
-    const pageInput = newTabPage!.getByRole('combobox', { name: 'Arcline コマンドバー' });
+    const pageInput = newTabPage.getByRole('combobox', { name: 'Arcline コマンドバー' });
     await pageInput.focus();
     await expect(pageInput).toBeFocused();
-    await expect(newTabPage!.locator('[data-command-item-kind="favorite"]').first()).toBeVisible();
+    await expect(newTabPage.locator('[data-command-item-kind="favorite"]').first()).toBeVisible();
 
     // Alias ranking ("docs" -> Notion @docs) & Site Search ("gh react")
     await pageInput.fill('docs');
-    const topResult = newTabPage!.locator('button[data-command-item-kind]').first();
+    const topResult = newTabPage.locator('button[data-command-item-kind]').first();
     await expect(topResult).toContainText('Notion');
     await expect(topResult).toContainText('@docs');
 
     await pageInput.fill('gh ');
     await expect(pageInput).toHaveValue('gh ');
-    await expect(newTabPage!.getByRole('button', { name: /GitHub フィルターを解除/ })).toHaveCount(
+    await expect(newTabPage.getByRole('button', { name: /GitHub フィルターを解除/ })).toHaveCount(
       0,
     );
     await pageInput.fill('gh');
     await pageInput.press('Tab');
     await pageInput.pressSequentially('react');
-    await expect(
-      newTabPage!.getByRole('button', { name: /GitHub フィルターを解除/ }),
-    ).toBeVisible();
-    await expect(
-      newTabPage!.locator('[data-command-item-kind="siteSearch"]').first(),
-    ).toBeVisible();
+    await expect(newTabPage.getByRole('button', { name: /GitHub フィルターを解除/ })).toBeVisible();
+    await expect(newTabPage.locator('[data-command-item-kind="siteSearch"]').first()).toBeVisible();
 
     // Live i18n switch & Escape clears active site-search chip/query, then closes empty New Tab back to tabA
     await arcline.setSettings({ language: 'en' });
-    const enInput = newTabPage!.getByRole('combobox', { name: 'Arcline Command Bar' });
+    const enInput = newTabPage.getByRole('combobox', { name: 'Arcline Command Bar' });
     await expect(enInput).toBeVisible();
     await enInput.press('Escape'); // clears active query + site-search chip
     await enInput.press('Escape'); // closes empty New Tab and returns directly to tabA

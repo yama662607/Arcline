@@ -300,6 +300,7 @@ export async function withTestResources<T>(
       cleanupErrors.push(error);
     }
     if (cleanupErrors.length) {
+      // biome-ignore lint/correctness/noUnsafeFinally: the thrown error carries the body's error too
       throw new AggregateError(
         bodyFailed ? [bodyError, ...cleanupErrors] : cleanupErrors,
         `Arcline test cleanup failed (profile: ${userDataDir})`,
@@ -309,6 +310,7 @@ export async function withTestResources<T>(
 }
 
 export const test = base.extend<{ arcline: ArclineFixture }>({
+  // biome-ignore lint/correctness/noEmptyPattern: Playwright requires a destructured first argument
   arcline: async ({}, use) => {
     await withTestResources(
       async ({ context, worker, extensionId, browserLabel, server, userDataDir }) => {

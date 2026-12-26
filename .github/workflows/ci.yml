@@ -21,11 +21,15 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Format check
-        run: pnpm --dir extension exec biome check . --formatter-enabled=true --linter-enabled=false --assist-enabled=false
+        run: pnpm exec biome check . --formatter-enabled=true --linter-enabled=false --assist-enabled=false
       - name: Lint
-        run: pnpm --dir extension lint
+        run: pnpm exec biome lint . --error-on-warnings
       - name: Typecheck
         run: pnpm --dir extension typecheck
+      - uses: oven-sh/setup-bun@v2
+      - name: Typecheck Raycast extension
+        working-directory: integrations/raycast
+        run: bun install --frozen-lockfile && bunx tsc --noEmit -p .
       - name: Test
         run: pnpm --dir extension test
       - name: CLI tests

@@ -2,7 +2,7 @@
 # One entry point for checking Arcline. What each layer covers, and what is still checked by
 # hand, is in .agents/skills/verify/SKILL.md.
 #
-#   scripts/verify.sh            quick: format, lint, types, unit tests, CLI tests
+#   scripts/verify.sh            quick: format, lint, types, unit tests, CLI tests, Raycast types
 #   scripts/verify.sh e2e [spec] Playwright in a real browser (builds first)
 #   scripts/verify.sh browser    extension loads with zero errors and survives reloads
 #   scripts/verify.sh keys [...] real OS key events (browser shortcuts); macOS + Brave only
@@ -15,6 +15,7 @@ layer="${1:-quick}"
 case "$layer" in
   quick)
     just check
+    just typecheck-raycast
     node --test packages/arcline-cli/test/*.test.mjs
     ;;
   e2e) just e2e "$@" ;;
@@ -22,6 +23,7 @@ case "$layer" in
   keys) node scripts/real-keys/run.mjs "$@" ;;
   all)
     just check
+    just typecheck-raycast
     node --test packages/arcline-cli/test/*.test.mjs
     just e2e
     just check-extension

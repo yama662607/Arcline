@@ -89,9 +89,11 @@ test.describe('Start Guide: Spaces step', () => {
     const windowId = await onb.evaluate(async () => (await chrome.tabs.getCurrent())?.windowId);
     const start = await onb.evaluate(
       async (w) =>
-        ((await chrome.storage.session.get('arcline:activeSpaces'))['arcline:activeSpaces'] ?? {})[
-          w as number
-        ] as string,
+        (
+          (await chrome.storage.session.get('arcline:activeSpaces'))['arcline:activeSpaces'] as
+            | Record<number, string>
+            | undefined
+        )?.[w as number],
       windowId,
     );
     const spaces = await arcline.worker.evaluate(async (rootId) => {

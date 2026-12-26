@@ -2,26 +2,43 @@
   "$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
   "files": {
     "includes": [
-      "extension/**/*.{ts,tsx,js,jsx}",
-      "docs/**/*.md",
-      "!**/dist/**",
-      "!**/playwright-report/**",
-      "!**/playwright-report*/**",
-      "!**/test-results/**",
-      "!**/test-results*/**",
-      "!**/coverage/**",
-      "!**/coverage*/**",
-      "!**/node_modules/**",
-      "!**/legacy/**"
+      "extension/src/**",
+      "extension/tests/**",
+      "extension/scripts/**",
+      "extension/*.ts",
+      "integrations/raycast/src/**",
+      "packages/arcline-cli/**/*.mjs",
+      "scripts/**/*.mjs",
+      "!**/dist",
+      "!**/node_modules"
     ]
   },
   "formatter": {
     "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
     "lineWidth": 100
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "single",
+      "semicolons": "always"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
   },
   "linter": {
     "enabled": true,
     "domains": {},
     "rules": {}
-  }
+  },
+  "overrides": [
+    {
+      "includes": ["extension/scripts/cws-submit.mjs"],
+      "linter": { "rules": { "performance": { "useDomNodeTextContent": "off" } } }
+    }
+  ]
 }

@@ -385,14 +385,16 @@ export function addPinToDocument(document, { space, url, title, folder }) {
       let child = folders[0];
       if (!child) {
         child = makeNode('folder', part);
-        (parent.children ??= []).push(child);
+        parent.children ??= [];
+        parent.children.push(child);
       }
       parent = child;
       ancestors.push(parent);
     }
   }
   const pin = { ...makeNode('url', title?.trim() || cleanUrl), url: cleanUrl };
-  (parent.children ??= []).push(pin);
+  parent.children ??= [];
+  parent.children.push(pin);
   for (const ancestor of ancestors) ancestor.date_modified = timestamp;
   document.checksum = bookmarkChecksum(document);
   if ('checksum_sha256' in document)

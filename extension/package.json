@@ -9,8 +9,6 @@
     "build:background": "vite build --config vite.background.config.ts",
     "build:overlay": "vite build --config vite.overlay.config.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "biome lint .",
-    "format": "biome format . --write",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "playwright test",

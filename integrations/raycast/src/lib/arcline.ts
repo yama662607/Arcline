@@ -691,13 +691,15 @@ export function addPinToSpaceBookmarks(
           date_last_used: '0',
           children: [],
         };
-        (targetParent.children ??= []).push(sub);
+        targetParent.children ??= [];
+        targetParent.children.push(sub);
       }
       targetParent = sub;
     }
   }
 
-  (targetParent.children ??= []).push({
+  targetParent.children ??= [];
+  targetParent.children.push({
     id: String(++maxId),
     guid: randomUUID(),
     type: 'url',

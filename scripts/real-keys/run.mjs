@@ -242,7 +242,7 @@ const scenarios = [
     expect: 'D',
     surface: 'none',
     check: async (ctx) => ((await sidePanelOpen(ctx)) ? [] : ['the side panel did not open']),
-    then: {
+    again: {
       keys: ['ctrl-down', 'shift-down', 'y', 'shift-up', 'ctrl-up', 'wait:900'],
       check: async (ctx) => ((await sidePanelOpen(ctx)) ? ['the side panel did not close'] : []),
     },
@@ -258,7 +258,7 @@ const scenarios = [
       const n = await pinnedCount(ctx, 'D');
       return n === 1 ? [] : [`page D has ${n} pins, expected 1`];
     },
-    then: {
+    again: {
       keys: ['ctrl-down', 'shift-down', 'd', 'shift-up', 'ctrl-up', 'wait:900'],
       check: async (ctx) => {
         const n = await pinnedCount(ctx, 'D');
@@ -734,11 +734,11 @@ async function runScenario(s) {
       problems.push('no command reached Arcline: macOS or another app may own this shortcut');
     }
   });
-  if (s.then && problems.length === 0) {
-    await runKeys(s.then.keys);
+  if (s.again && problems.length === 0) {
+    await runKeys(s.again.keys);
     await sleep(400);
     await withBrowser(async (ctx) => {
-      problems.push(...(await s.then.check(ctx)).map((p) => `second press: ${p}`));
+      problems.push(...(await s.again.check(ctx)).map((p) => `second press: ${p}`));
     });
   }
   return problems;

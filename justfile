@@ -32,7 +32,7 @@ deps-check:
     #!/usr/bin/env bash
     set -euo pipefail
     locked=$(grep -m1 -oE "'@biomejs/biome@[0-9]+\.[0-9]+\.[0-9]+'" pnpm-lock.yaml | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
-    installed=$(node -p "require('./extension/node_modules/@biomejs/biome/package.json').version" 2>/dev/null || echo missing)
+    installed=$(node -p "require('./node_modules/@biomejs/biome/package.json').version" 2>/dev/null || echo missing)
     if [ "$locked" != "$installed" ]; then
       echo "❌ node_modules is out of sync with pnpm-lock.yaml (biome locked=$locked installed=$installed). Run 'just setup'."
       exit 1
@@ -50,25 +50,30 @@ test *args="":
 # Formatting
 fmt-check:
     @echo "📏 Checking formatting..."
-    {{pm}} --dir extension exec biome check . --formatter-enabled=true --linter-enabled=false --assist-enabled=false
+    {{pm}} exec biome check . --formatter-enabled=true --linter-enabled=false --assist-enabled=false
 
 fmt:
     @echo "💅 Formatting code..."
-    {{pm}} --dir extension exec biome format . --write
+    {{pm}} exec biome format . --write
 
 # Linting
 lint:
     @echo "🔍 Linting..."
-    {{pm}} --dir extension exec biome lint .
+    {{pm}} exec biome lint . --error-on-warnings
 
 lint-fix:
     @echo "🧹 Fixing lint errors..."
-    {{pm}} --dir extension exec biome lint . --write
+    {{pm}} exec biome lint . --write
 
 # Typecheck
 typecheck:
     @echo "📐 Checking types..."
     {{pm}} --dir extension typecheck
+
+# Raycast extension types (its own bun lockfile, so not part of `just check`)
+typecheck-raycast:
+    @echo "📐 Checking Raycast types..."
+    cd integrations/raycast && bun install --frozen-lockfile && bunx tsc --noEmit -p .
 
 # Watch build
 dev:

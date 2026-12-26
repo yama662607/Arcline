@@ -9,7 +9,7 @@ Run checks through `scripts/verify.sh`. CI (`.github/workflows/ci.yml`) runs the
 
 | Layer | Command | Catches | Cannot see |
 | --- | --- | --- | --- |
-| quick | `scripts/verify.sh` | format, lint, types, Vitest (pure logic, engine with a Chrome mock), CLI tests | anything that needs a browser |
+| quick | `scripts/verify.sh` | format, lint, types (extension, E2E, CLI, Raycast, scripts), Vitest (pure logic, engine with a Chrome mock), CLI tests | anything that needs a browser |
 | e2e | `scripts/verify.sh e2e [spec]` | Playwright in Chromium: sidebar, overlay, Command Bar, import, MRU, restarts. The Tab Switcher opens through `arcline.pressSwitcherHotkey()` (the hotkey's handler, exposed in the Service Worker) while the test holds Control in the page | browser shortcuts, `brave://` pages, real focus |
 | browser | `scripts/verify.sh browser` | the built extension loads in Brave with zero errors and survives two reloads | behaviour |
 | keys | `scripts/verify.sh keys [--only a,b] [--repeat n] [--tabs layout] [--hotkey q\|tab] [--input-source id] [--no-build] [--keep]` | real OS key events in a throwaway Brave: extension commands, the Tab Switcher hotkey (default ⌃Q), its move keys, Space rows, `brave://` pages, the address bar, focus | needs macOS, Brave, and Accessibility permission for the terminal |
