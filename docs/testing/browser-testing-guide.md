@@ -189,6 +189,5 @@ cd extension && pnpm build
 
 ## 関連ドキュメント
 
-- [Sync Architecture](./architecture/sync-architecture.md) - データ同期アーキテクチャ
 - [Floating UI Guide](./guides/floating-ui.md) - Floating UI の技術詳細
 - [Edge Detection Debug Guide](./guides/edge-detection-debug-guide.md) - エッジ検出のデバッグ
