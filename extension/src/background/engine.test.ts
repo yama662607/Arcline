@@ -618,4 +618,138 @@ describe('Engine integration', () => {
     expect(await saved()).toContain('https://secret.example.com/');
     expect(await saved()).toContain('Private project');
   });
+
+  async function mainSpace() {
+    await engine.run({ type: 'reconcile', windowId: 1, recover: true });
+    const { ids, root } = await loadRoot();
+    const main = root.children?.find((node) => node.title === 'Main');
+    if (!main) throw new Error('Main absent after reconciliation');
+    expect(harness.tabs[0]?.groupId).not.toBe(NO_GROUP);
+    return { main: main.id, ...ids };
+  }
+
+  it('switches, cycles, reorders and deletes Spaces, retaining the last Space', async () => {
+    const { main, rootId, favoritesId } = await mainSpace();
+    const windowId = 1;
+    const other = String(await engine.run({ type: 'createSpace', windowId, name: 'Other' }));
+    await engine.run({ type: 'switchSpace', windowId, spaceId: main });
+    expect((await storage.getActiveSpaces())[1]).toBe(main);
+    await engine.run({ type: 'shiftSpace', windowId, offset: -1 });
+    expect((await storage.getActiveSpaces())[1]).toBe(other);
+    const order = async () =>
+      (await chrome.bookmarks.getChildren(rootId))
+        .filter((n) => n.id !== favoritesId)
+        .map((n) => n.id);
+    await engine.run({ type: 'moveSpace', spaceId: other, index: 0 });
+    expect(await order()).toEqual([other, main]);
+    await engine.run({ type: 'deleteSpace', windowId, spaceId: other });
+    expect((await storage.getActiveSpaces())[1]).toBe(main);
+    await engine.run({ type: 'deleteSpace', windowId, spaceId: main });
+    expect(await order()).toEqual([main]);
+  });
+
+  it('opens an existing favorite by URL, resets and replaces the URL, then reorders and removes it', async () => {
+    const { favoritesId } = await mainSpace();
+    const windowId = 1;
+    const url = 'https://one.example/';
+    const next = 'https://one.example/next';
+    const favoriteId = String(await engine.run({ type: 'addUrlFavorite', title: 'One', url }));
+    const tabId = Number(await engine.run({ type: 'openFavorite', windowId, favoriteId }));
+    expect(await engine.run({ type: 'openFavoriteByUrl', windowId, url })).toBe(tabId);
+    expect((await chrome.tabs.get(tabId)).pinned).toBe(true);
+    await chrome.tabs.update(tabId, { url: next });
+    await engine.run({ type: 'resetFavorite', windowId, favoriteId });
+    expect((await chrome.tabs.get(tabId)).url).toBe(url);
+    await chrome.tabs.update(tabId, { url: next });
+    await engine.run({ type: 'replaceFavoriteUrl', windowId, favoriteId });
+    expect((await chrome.bookmarks.get(favoriteId))[0]?.url).toBe(next);
+    const second = await engine.run({
+      type: 'addUrlFavorite',
+      title: 'Two',
+      url: 'https://two.example/',
+    });
+    const order = async () => (await chrome.bookmarks.getChildren(favoritesId)).map((n) => n.id);
+    await engine.run({ type: 'moveFavorite', favoriteId, index: 1 });
+    expect(await order()).toEqual([second, favoriteId]);
+    await engine.run({ type: 'removeFavorite', windowId, favoriteId });
+    expect(await order()).toEqual([second]);
+    expect((await storage.getBindings())[tabId]).toBeUndefined();
+  });
+
+  it('renames, opens, resets, unloads and deletes a pin without losing its parent', async () => {
+    const { main } = await mainSpace();
+    const windowId = 1;
+    const url = 'https://p.example/';
+    const { id: pinId } = await chrome.bookmarks.create({ parentId: main, title: 'Old', url });
+    await engine.run({ type: 'renameBookmark', id: pinId, title: '  New  ' });
+    expect((await chrome.bookmarks.get(pinId))[0]?.title).toBe('New');
+    const tabId = Number(await engine.run({ type: 'openPin', windowId, pinId }));
+    expect((await storage.getBindings())[tabId]).toEqual({ kind: 'pin', id: pinId });
+    await chrome.tabs.update(tabId, { url: 'https://elsewhere.example/' });
+    await engine.run({ type: 'resetPin', windowId, pinId });
+    expect((await chrome.tabs.get(tabId)).url).toBe(url);
+    await engine.run({ type: 'unloadPin', windowId, pinId });
+    expect(harness.tabs.some((t) => t.id === tabId)).toBe(false);
+    expect((await chrome.bookmarks.getChildren(main)).map((n) => n.id)).toContain(pinId);
+    await engine.run({ type: 'deleteBookmark', windowId, id: pinId });
+    expect(await chrome.bookmarks.getChildren(main)).toEqual([]);
+  });
+
+  it('toggles a tab pin, unpins it, then promotes the new pin to a favorite', async () => {
+    const { main, favoritesId } = await mainSpace();
+    const windowId = 1;
+    const tabId = 1;
+    const pinId = String(await engine.run({ type: 'togglePin', windowId, tabId }));
+    expect((await storage.getBindings())[tabId]).toEqual({ kind: 'pin', id: pinId });
+    await engine.run({ type: 'unpin', windowId, pinId, spaceId: main });
+    expect((await storage.getBindings())[tabId]).toBeUndefined();
+    expect(await chrome.bookmarks.getChildren(main)).toEqual([]);
+    const id = String(await engine.run({ type: 'togglePin', windowId, tabId }));
+    expect(await engine.run({ type: 'favoritePin', windowId, pinId: id })).toBe(id);
+    expect((await storage.getBindings())[tabId]).toEqual({ kind: 'favorite', id });
+    expect((await chrome.bookmarks.getChildren(favoritesId))[0]?.id).toBe(id);
+  });
+
+  it('duplicates, activates, reloads, mutes, moves and closes individual and grouped tabs', async () => {
+    const { main } = await mainSpace();
+    const windowId = 1;
+    const tabId = Number(await engine.run({ type: 'duplicateTab', windowId, tabId: 1 }));
+    expect((await chrome.tabs.get(tabId)).url).toBe('https://start.example.com/');
+    await engine.run({ type: 'activateTab', windowId, tabId: 1 });
+    expect((await chrome.tabs.get(1)).active).toBe(true);
+    const reload = vi.spyOn(chrome.tabs, 'reload');
+    await engine.run({ type: 'reloadTab', tabId });
+    expect(reload).toHaveBeenCalledExactlyOnceWith(tabId);
+    await engine.run({ type: 'toggleMuteTab', tabId });
+    expect((await chrome.tabs.get(tabId)).mutedInfo?.muted).toBe(true);
+    const spaceId = String(await engine.run({ type: 'createSpace', name: 'Target', windowId }));
+    await engine.run({ type: 'moveTab', tabId, windowId, spaceId });
+    expect((await storage.getGroupSpaces())[(await chrome.tabs.get(tabId)).groupId]).toBe(spaceId);
+    await engine.run({ type: 'clearSpaceTabs', windowId, spaceId });
+    expect(harness.tabs.some((t) => t.id === tabId)).toBe(false);
+    await engine.run({ type: 'openTab', windowId, spaceId: main, url: 'https://extra.example/' });
+    await engine.run({ type: 'closeTab', windowId, tabId: 1 });
+    expect(harness.tabs.some((t) => t.id === 1)).toBe(false);
+    expect(harness.tabs.some((t) => t.url === 'https://extra.example/')).toBe(true);
+  });
+
+  it('restores one archived URL, removes another, clears the rest and ignores panel close', async () => {
+    const { main } = await mainSpace();
+    await storage.setArchivedTabs(
+      ['a', 'b', 'c'].map((id) => ({
+        id,
+        title: id,
+        url: `https://archive.example/${id}`,
+        spaceName: 'Main',
+        archivedAt: 42,
+      })),
+    );
+    await engine.run({ type: 'restoreArchived', windowId: 1, archiveId: 'a', spaceId: main });
+    expect(harness.tabs.some((t) => t.url === 'https://archive.example/a')).toBe(true);
+    await engine.run({ type: 'removeArchived', archiveId: 'b' });
+    expect((await storage.getArchivedTabs()).map((e) => e.id)).toEqual(['c']);
+    await engine.run({ type: 'clearArchive' });
+    expect(await storage.getArchivedTabs()).toEqual([]);
+    await expect(engine.run({ type: 'closeNativeSidePanel' })).resolves.toBeUndefined();
+  });
 });
