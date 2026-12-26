@@ -471,12 +471,13 @@ async function cleanup() {
 }
 process.on('SIGINT', () => cleanup().then(() => process.exit(130)));
 
-// Playwright turns on focus emulation for every page while it is connected, so a page would
-// claim keyboard focus even while the address bar has it. Connect only between key runs.
+// Leave Chromium's real focus and visibility alone, including during setup and inspection.
 async function withBrowser(fn) {
   let browser;
   for (let i = 0; i < 60 && !browser; i++) {
-    browser = await chromium.connectOverCDP(`http://127.0.0.1:${PORT}`).catch(() => undefined);
+    browser = await chromium
+      .connectOverCDP(`http://127.0.0.1:${PORT}`, { noDefaults: true })
+      .catch(() => undefined);
     if (!browser) await sleep(500);
   }
   if (!browser) throw new Error(`Brave did not open its debugging port ${PORT}`);
@@ -670,6 +671,37 @@ function darkShareNearCenter(png) {
   return dark / total;
 }
 
+// Runs only in the local fixture. Keep the last focus transitions, never field contents or keys.
+function inspectProbe(start) {
+  const target = () => {
+    const active = document.activeElement;
+    if (active?.id === 'probe') return '#probe';
+    return active?.tagName.toLowerCase() ?? 'none';
+  };
+  if (start) {
+    window.__focusTrace?.stop();
+    const events = [];
+    const controller = new AbortController();
+    const record = (event) => {
+      events.push(`${event.type}>${target()}@${Math.round(performance.now())}`);
+      if (events.length > 16) events.shift();
+    };
+    for (const type of ['focus', 'blur', 'focusin', 'focusout']) {
+      window.addEventListener(type, record, { signal: controller.signal });
+    }
+    window.__focusTrace = { events, stop: () => controller.abort() };
+    document.getElementById('probe')?.focus({ preventScroll: true });
+  } else {
+    window.__focusTrace?.stop();
+  }
+  return {
+    target: target(),
+    focused: document.hasFocus(),
+    hidden: document.hidden,
+    events: window.__focusTrace?.events ?? null,
+  };
+}
+
 async function runScenario(s) {
   const problems = [];
   const before = await withBrowser(async (ctx) => {
@@ -686,8 +718,14 @@ async function runScenario(s) {
       );
       await sleep(600);
     }
-    if (s.focusProbe)
-      await pageOf(ctx, s.mru.at(-1))?.evaluate(() => document.getElementById('probe')?.focus());
+    if (s.focusProbe) {
+      const page = pageOf(ctx, s.mru.at(-1));
+      if (!page) throw new Error('focus probe page missing before the hotkey');
+      const probe = await page.evaluate(inspectProbe, true);
+      if (probe.target !== '#probe' || probe.hidden) {
+        throw new Error(`focus probe not ready before the hotkey: ${JSON.stringify(probe)}`);
+      }
+    }
     const state = await snapshot(ctx, true);
     if (!state.instrumented) await instrument(ctx);
     return state;
@@ -765,8 +803,10 @@ async function runScenario(s) {
       problems.push(`expected no switcher window, ${after.popupsCreated} opened`);
     }
     if (s.focusProbe) {
-      const focused = await pageOf(ctx, s.expect)?.evaluate(() => document.activeElement?.id);
-      if (focused !== 'probe') problems.push(`page focus moved to ${focused || 'body'}`);
+      const probe = await pageOf(ctx, s.expect)?.evaluate(inspectProbe, false);
+      if (!probe) problems.push('focus probe page missing after the hotkey');
+      else if (probe.target !== '#probe' || !probe.focused || probe.hidden || !probe.events)
+        problems.push(`focus probe after the hotkey: ${JSON.stringify(probe)}`);
     }
     if (s.check) problems.push(...(await s.check(ctx)));
     if (problems.length && after.commands === 0 && !s.session) {

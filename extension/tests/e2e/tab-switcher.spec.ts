@@ -436,6 +436,44 @@ const addModal = (page: Page) =>
     dialog.showModal();
   });
 
+test('Escape restores a lost page selection without taking focus from another field', async ({
+  arcline,
+}) => {
+  const { page } = await openOver(arcline, (p) =>
+    p.evaluate(() => {
+      const input = document.createElement('input');
+      input.id = 'probe';
+      input.value = 'sample';
+      const other = document.createElement('input');
+      other.id = 'other';
+      document.body.append(input, other);
+      input.focus();
+      input.setSelectionRange(1, 4);
+    }),
+  );
+  const probe = page.locator('#probe');
+  const cancel = async () => {
+    await page.keyboard.press('Escape');
+    await page.keyboard.up('Control');
+    await expect(page.locator('[data-arcline-tab-switcher]')).toHaveCount(0);
+    expect(await activeTabUrl(arcline)).toBe(page.url());
+  };
+  await probe.blur();
+  expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+  await cancel();
+  await expect(probe).toBeFocused({ timeout: 1500 });
+  expect(
+    await probe.evaluate((el: HTMLInputElement) => [el.selectionStart, el.selectionEnd]),
+  ).toEqual([1, 4]);
+  await page.keyboard.down('Control');
+  await arcline.pressSwitcherHotkey();
+  await expect(page.locator('[data-arcline-tab-switcher]')).toHaveCount(1);
+  const other = page.locator('#other');
+  await other.focus();
+  await cancel();
+  await expect(other).toBeFocused();
+});
+
 test('shows above a page\u2019s modal dialog, not behind it', async ({ arcline }) => {
   const { page } = await openOver(arcline, addModal);
   // The middle of the window shows the switcher, not the dialog.

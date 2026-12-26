@@ -99,6 +99,7 @@ import { createPageFit } from './page-fit';
   let switcherFrameEl: HTMLIFrameElement | null = null;
   /** Where focus was when the switcher opened, to give it back if a click moved it into the frame. */
   let switcherReturnFocus: HTMLElement | null = null;
+  let switcherCancelled = false;
   let switcherSession: string | null = null;
   let switcherReleaseSent = false;
   /** What this page last saw of the hotkey modifiers (Control, Option, Command). */
@@ -1188,11 +1189,23 @@ import { createPageFit } from './page-fit';
     if (session !== undefined && session !== switcherSession) return;
     clearTimeout(switcherReadyTimer);
     const focusWasInFrame = switcherHostEl !== null && document.activeElement === switcherHostEl;
+    const lostFocus = switcherCancelled && document.activeElement === document.body;
+    switcherCancelled = false;
     switcherSession = null;
     switcherHostEl?.remove();
     switcherHostEl = null;
     switcherFrameEl = null;
-    if (focusWasInFrame) switcherReturnFocus?.focus({ preventScroll: true });
+    // Esc can leave the body active even if focus never reached the frame. A dismiss
+    // on tab change, or a deliberate move to a different control, must keep its focus.
+    if (
+      (focusWasInFrame || lostFocus) &&
+      switcherReturnFocus?.isConnected &&
+      !document.hidden &&
+      document.hasFocus() &&
+      document.activeElement === document.body
+    ) {
+      switcherReturnFocus.focus({ preventScroll: true });
+    }
     switcherReturnFocus = null;
   }
 
@@ -1205,6 +1218,8 @@ import { createPageFit } from './page-fit';
   function sendSwitcherInput(input: SwitcherInput): void {
     const session = switcherSession;
     if (!session || !chrome.runtime?.id) return;
+    if (input.type === 'cancel') switcherCancelled = true;
+    if (input.type === 'dismiss') switcherCancelled = false;
     if (input.type === 'release') {
       if (switcherReleaseSent) return;
       switcherReleaseSent = true;
