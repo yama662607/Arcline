@@ -204,7 +204,7 @@ import { createPageFit } from './page-fit';
         top: 0;
         left: 0;
         bottom: 0;
-        border-radius: 0 14px 14px 0;
+        border-radius: 0;
         visibility: visible;
         opacity: 1;
         pointer-events: auto;
@@ -216,15 +216,13 @@ import { createPageFit } from './page-fit';
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
         background: light-dark(#e8e8eb, #1e1e1f);
-        box-shadow:
-          0.5px 0 0 light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12)),
-          2px 0 12px rgba(0, 0, 0, 0.1);
+        box-shadow: 1px 0 0 light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.1));
       }
       .arcline-glass-backing.docked {
         top: 0;
         left: 0;
         bottom: 0;
-        border-radius: 0 14px 14px 0;
+        border-radius: 0;
         box-shadow: none;
       }
       .arcline-tint {

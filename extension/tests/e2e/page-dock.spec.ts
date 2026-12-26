@@ -720,7 +720,7 @@ test.describe('Sidebar docked in the page', () => {
     expect(leaked).toEqual({ background: '', light: false });
   });
 
-  test('rounds the right corners and keeps the page visible when expanding the stage', async ({
+  test('keeps square right corners and keeps the page visible when expanding the stage', async ({
     arcline,
   }) => {
     await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR, theme: 'light' });
@@ -740,7 +740,7 @@ test.describe('Sidebar docked in the page', () => {
         ?.shadowRoot?.querySelector<HTMLElement>('.arcline-panel');
       return panel ? getComputedStyle(panel).borderRadius : '';
     });
-    expect(radiusCollapsed).toBe('0px 14px 14px 0px');
+    expect(radiusCollapsed).toBe('0px');
 
     // Expand the stage under mismatched OS (dark) vs app theme (light).
     const extFrame = page.frames().find((f) => f.url().includes('/sidepanel.html'));
@@ -762,7 +762,7 @@ test.describe('Sidebar docked in the page', () => {
           return shell ? getComputedStyle(shell).borderRadius : '';
         }),
       )
-      .toBe('0px 14px 14px 0px');
+      .toBe('0px');
 
     const pixel = await page.screenshot().then((buf) =>
       page.evaluate(async (b64) => {

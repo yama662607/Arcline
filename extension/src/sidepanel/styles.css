@@ -290,11 +290,7 @@ body,
   inset: 0 auto 0 0;
   width: var(--arcline-sidebar-w);
   height: auto;
-  border-radius: 0 14px 14px 0;
   overflow: hidden;
-  box-shadow:
-    0.5px 0 0 var(--rule),
-    2px 0 12px rgb(0 0 0 / 0.1);
 }
 
 .arcline-folder-peek {
