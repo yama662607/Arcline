@@ -4,18 +4,10 @@
 
 ## 前提条件
 
-### 開発サーバーの起動
+### 拡張全体のビルド
 
 ```bash
-cd <repo-root>
-scripts/dev.sh watch
-```
-
-または本番ビルド:
-
-```bash
-cd <repo-root>/extension
-pnpm build
+scripts/build.sh
 ```
 
 ### 拡張機能のロード
@@ -181,10 +173,10 @@ scripts/verify.sh unit
 scripts/verify.sh quick
 
 # 開発サーバー起動
-scripts/dev.sh watch
+scripts/build.sh
 
 # 本番ビルド
-cd extension && pnpm build
+scripts/build.sh
 ```
 
 ## 関連ドキュメント

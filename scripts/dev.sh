@@ -7,6 +7,14 @@ usage() {
 }
 action="${1:-help}"
 if (( $# )); then shift; fi
+if [[ "${1:-}" == --help || "${1:-}" == -h ]]; then usage; exit 0; fi
+if (( $# )); then
+  case "$action" in
+    setup) [[ $# == 1 && "$1" == --offline ]] || { usage >&2; exit 2; } ;;
+    debug-browser) [[ $# == 1 && "$1" =~ ^[1-9][0-9]{0,4}$ && "$1" -le 65535 ]] || { usage >&2; exit 2; } ;;
+    *) usage >&2; exit 2 ;;
+  esac
+fi
 case "$action" in
   setup) pnpm install --frozen-lockfile "$@" ;;
   watch) pnpm --dir extension dev "$@" ;;

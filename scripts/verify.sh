@@ -37,7 +37,8 @@ raycast() (
 )
 quick() {
   deps
-  for file in scripts/*.sh; do bash -n "$file"; done
+  for file in scripts/*.sh scripts/tests/*.sh; do bash -n "$file"; done
+  step scripts/tests/entrypoints.sh
   step pnpm exec biome check . --formatter-enabled=true --linter-enabled=false --assist-enabled=false
   lint
   types

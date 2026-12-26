@@ -47,10 +47,28 @@ const option = (name) => {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : undefined;
 };
+if (flag('--help') || flag('-h')) {
+  console.log(
+    'Usage: scripts/verify.sh keys [--list] [--only a,b] [--repeat n] [--tabs horizontal|vertical-left|vertical-right] [--hotkey q|tab] [--input-source id] [--port n] [--no-build] [--keep]',
+  );
+  process.exit(0);
+}
+for (let i = 0; i < argv.length; i++) {
+  const arg = argv[i];
+  if (['--list', '--no-build', '--keep'].includes(arg)) continue;
+  if (!['--only', '--repeat', '--tabs', '--hotkey', '--input-source', '--port'].includes(arg))
+    fail(`Unknown option: ${arg}`);
+  const value = argv[++i];
+  if (!value || value.startsWith('-')) fail(`Missing value for ${arg}`);
+}
 const BRAVE = process.env.ARCLINE_BRAVE ?? MAC_BRAVE_PATH;
 const PORT = Number(option('--port') ?? 9455);
 const only = option('--only')?.split(',');
-const repeat = Math.max(1, Number(option('--repeat') ?? 1));
+const repeat = Number(option('--repeat') ?? 1);
+if (!Number.isSafeInteger(repeat) || repeat < 1) fail('--repeat must be a positive integer');
+if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) fail('Invalid --port');
+const tabs = option('--tabs') ?? 'vertical-right';
+if (!['horizontal', 'vertical-left', 'vertical-right'].includes(tabs)) fail('Invalid --tabs');
 // The Tab Switcher hotkey: its default ⌃Q, or ⌃Tab (bound through the shortcuts page's API).
 const hotkey = option('--hotkey') ?? 'q';
 if (hotkey !== 'q' && hotkey !== 'tab') {
@@ -309,6 +327,9 @@ if (flag('--list')) {
   for (const s of scenarios) console.log(`${s.name.padEnd(16)} ${s.what}`);
   process.exit(0);
 }
+for (const name of only ?? []) {
+  if (!scenarios.some((s) => s.name === name)) fail(`Unknown --only scenario: ${name}`);
+}
 const chosen = only ? scenarios.filter((s) => only.includes(s.name)) : scenarios;
 const selected = Array.from({ length: repeat }, () => chosen).flat();
 if (selected.length === 0) {
@@ -390,7 +411,6 @@ const profile = mkdtempSync(join(tmpdir(), 'arcline-real-keys-'));
 // Lay the browser out like the one Arcline is used in: vertical tabs on the right. The page area,
 // where the Tab Switcher frame is centered and the sidebar edge lives, moves with them.
 // `--tabs horizontal` checks the default layout instead.
-const tabs = option('--tabs') ?? 'vertical-right';
 mkdirSync(join(profile, 'Default'), { recursive: true });
 writeFileSync(
   join(profile, 'Default', 'Preferences'),

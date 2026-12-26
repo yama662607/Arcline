@@ -54,6 +54,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 
 | Feature | Check |
 | --- | --- |
+| Script arguments | quick: `scripts/tests/entrypoints.sh` runs clean against a temporary directory and checks that invalid key options fail before browser startup |
 | Spaces, pins, favorites derived from bookmarks | quick: `derive`, `engine` |
 | Move to another Space | quick: `sidebar-menus`, e2e: `sidebar-menus` (pin, folder and live tab destinations), `edge-hover` (tab submenu) |
 | Sidebar dialogs (Settings, Theme, Space) | e2e: `sidebar-dialogs` (simulated missing `closedBy`), `edge-hover` (native dismiss), `sidebar-workflows` |
