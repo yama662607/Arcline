@@ -48,7 +48,7 @@ Privacy answers, permission justifications, category, homepage and support URLs 
 
 ## 3. GitHub Release
 
-GitHub tag `1.0.0` is `2cab6d5`. Tag `1.0.2` is `ec7c868`. Tag `1.0.3` is `c969373`. Tag `1.0.4` is `f40bb94`. Tag `1.0.5` is the current source release. `1.0.1` was not tagged or uploaded. Do not move the `1.0.0`, `1.0.2`, or `1.0.3` tags.
+GitHub tag `1.0.0` is `2cab6d5`. Tag `1.0.2` is `ec7c868`. Tag `1.0.3` is `c969373`. Tag `1.0.4` is `f40bb94`. Tag `1.0.5` is the current published release. `1.0.6` is prepared locally (not yet pushed, tagged, or submitted). `1.0.1` was not tagged or uploaded. Do not move the `1.0.0`, `1.0.2`, or `1.0.3` tags.
 
 The `1.0.2` asset `arcline-1.0.2-cws.zip` was uploaded on 2026-11-28 (268335 bytes, sha256 `9a8b9e2e231ce808b46f6043d84efb8b7a0e09bda0df35d6df25149c2ead16c5`). That zip is older than the store submission: it does not include the context-menu fix. The Chrome Web Store review approved a later local zip from 2026-11-29. That 1.0.2 package stayed live until 1.0.4 was published on 2026-12-08.
 

@@ -6,7 +6,7 @@ It is completely free and open source. Requests and pull requests of all kinds a
 Key Features
 
 1. Sidebar (⌃G)
-Hover the left edge and it slides out at 0px of layout width. ⌃G, or the dock button at the bottom left, pins it into the browser side panel. Page zoom does not resize it. On chrome:// and brave:// pages it uses the browser's own side panel.
+Hover the left edge and it slides out at 0px of layout width. ⌃G, or the dock button at the bottom left, docks it beside the page inside the tab and adjusts the layout locally so content stays clear. Drag its right edge to resize. Page zoom does not resize it. On chrome:// and brave:// pages it falls back to the browser's own side panel, left-aligned and resizable.
 
 2. Command Bar (⌘T)
 ⌘T on any page searches the web (Google, DuckDuckGo, or Brave), open tabs, Favorites, Space pins and folders, history, and archived tabs. Type a site's short name and press Tab to search inside that site.
