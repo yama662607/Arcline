@@ -204,10 +204,11 @@ import { createPageFit } from './page-fit';
         top: 0;
         left: 0;
         bottom: 0;
-        border-radius: 0;
+        border-radius: 0 14px 14px 0;
         visibility: visible;
         opacity: 1;
         pointer-events: auto;
+        overscroll-behavior: none;
         transform: none;
         transition: none;
         will-change: auto;
@@ -215,13 +216,15 @@ import { createPageFit } from './page-fit';
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
         background: light-dark(#e8e8eb, #1e1e1f);
-        box-shadow: 1px 0 0 light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.1));
+        box-shadow:
+          0.5px 0 0 light-dark(rgba(0, 0, 0, 0.12), rgba(255, 255, 255, 0.12)),
+          2px 0 12px rgba(0, 0, 0, 0.1);
       }
       .arcline-glass-backing.docked {
         top: 0;
         left: 0;
         bottom: 0;
-        border-radius: 0;
+        border-radius: 0 14px 14px 0;
         box-shadow: none;
       }
       .arcline-tint {
@@ -507,7 +510,8 @@ import { createPageFit } from './page-fit';
     if (stageExpanded) {
       // Paint the exact Space-tinted glass backing BEFORE resizing the cross-origin iframe
       // so Chromium's 1-frame OOPIF resize re-rasterization never flashes blank.
-      if (glassBackdropEl) {
+      // Docked mode is already opaque and keeps no backing blur layer behind itself.
+      if (!docked && glassBackdropEl) {
         glassBackdropEl.classList.add('active');
         void glassBackdropEl.offsetWidth;
       }
@@ -596,6 +600,15 @@ import { createPageFit } from './page-fit';
     cmdModal.setAttribute('data-arcline-command-modal', 'true');
 
     panel.append(resize);
+    panel.addEventListener(
+      'wheel',
+      (e) => {
+        if (!stageExpanded || toUnzoomedPx(e.clientX) <= settings.overlayWidthPx) {
+          e.preventDefault();
+        }
+      },
+      { passive: false },
+    );
     root.append(style, edge, glassBackdrop, panel, badge, cmdModal);
     document.documentElement.append(host);
 
@@ -949,9 +962,9 @@ import { createPageFit } from './page-fit';
     clearReloadNotice();
     const iframe = document.createElement('iframe');
     iframe.className = 'arcline-frame';
-    iframe.style.colorScheme = window.matchMedia('(prefers-color-scheme: dark)').matches
-      ? 'dark'
-      : 'light';
+    // Must match sidepanel.html's :root `color-scheme: light dark`; any mismatch makes Chromium
+    // paint an opaque white/dark canvas across the whole page when the stage expands.
+    iframe.style.colorScheme = 'light dark';
     iframe.setAttribute('title', 'Arcline Sidebar');
     iframe.setAttribute('allow', 'clipboard-write');
     iframe.src = src;
@@ -1621,7 +1634,6 @@ import { createPageFit } from './page-fit';
       msg?.type === 'arcline:overlay-scheme' &&
       (msg.scheme === 'light' || msg.scheme === 'dark')
     ) {
-      if (iframeEl) iframeEl.style.colorScheme = msg.scheme;
       resizeBadgeEl?.classList.toggle('light', msg.scheme === 'light');
       if (
         !docked &&

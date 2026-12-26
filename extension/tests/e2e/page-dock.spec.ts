@@ -719,4 +719,116 @@ test.describe('Sidebar docked in the page', () => {
     });
     expect(leaked).toEqual({ background: '', light: false });
   });
+
+  test('rounds the right corners and keeps the page visible when expanding the stage', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR, theme: 'light' });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Stage transparency</title>
+      <style>body { margin: 0; height: 2400px; background: rgb(255, 85, 0); }</style>
+      <div>page</div>`,
+    );
+    await page.emulateMedia({ colorScheme: 'dark' });
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+
+    const radiusCollapsed = await page.evaluate(() => {
+      const panel = document
+        .getElementById('arcline-overlay-host')
+        ?.shadowRoot?.querySelector<HTMLElement>('.arcline-panel');
+      return panel ? getComputedStyle(panel).borderRadius : '';
+    });
+    expect(radiusCollapsed).toBe('0px 14px 14px 0px');
+
+    // Expand the stage under mismatched OS (dark) vs app theme (light).
+    const extFrame = page.frames().find((f) => f.url().includes('/sidepanel.html'));
+    expect(extFrame).toBeTruthy();
+    await extFrame?.evaluate(() => {
+      const shell = document.querySelector<HTMLElement>('.arcline-shell');
+      if (shell) shell.dataset.stageExpanded = 'true';
+    });
+    await page.evaluate(() => {
+      const panel = document
+        .getElementById('arcline-overlay-host')
+        ?.shadowRoot?.querySelector<HTMLElement>('.arcline-panel');
+      panel?.classList.add('stage-expanded');
+    });
+    await expect
+      .poll(() =>
+        extFrame?.evaluate(() => {
+          const shell = document.querySelector<HTMLElement>('.arcline-shell');
+          return shell ? getComputedStyle(shell).borderRadius : '';
+        }),
+      )
+      .toBe('0px 14px 14px 0px');
+
+    const pixel = await page.screenshot().then((buf) =>
+      page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext('2d');
+        g?.drawImage(img, 0, 0);
+        return g ? [...g.getImageData(600, 200, 1, 1).data] : [];
+      }, buf.toString('base64')),
+    );
+    expect(pixel.slice(0, 3)).toEqual([255, 85, 0]);
+    expect(
+      await extFrame?.evaluate(() => getComputedStyle(document.documentElement).colorScheme),
+    ).toBe('light dark');
+
+    // Also verify the opposite mismatch: OS light + app dark theme.
+    await page.emulateMedia({ colorScheme: 'light' });
+    await arcline.setSettings({ theme: 'dark' });
+    await expect
+      .poll(() => extFrame?.evaluate(() => document.documentElement.getAttribute('data-theme')))
+      .toBe('dark');
+    const pixelDark = await page.screenshot().then((buf) =>
+      page.evaluate(async (b64) => {
+        const img = new Image();
+        img.src = `data:image/png;base64,${b64}`;
+        await img.decode();
+        const c = document.createElement('canvas');
+        c.width = img.width;
+        c.height = img.height;
+        const g = c.getContext('2d');
+        g?.drawImage(img, 0, 0);
+        return g ? [...g.getImageData(600, 200, 1, 1).data] : [];
+      }, buf.toString('base64')),
+    );
+    expect(pixelDark.slice(0, 3)).toEqual([255, 85, 0]);
+  });
+
+  test('scrolling inside the docked sidebar or resize edge never scrolls the page', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Scroll contain</title>
+      <style>body { margin: 0; height: 3000px; }</style>
+      <div>tall page</div>`,
+    );
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(sidebar.locator('[data-arcline-ready="true"]')).toBeVisible();
+
+    for (const [x, y, dy] of [
+      [140, 400, 500],
+      [140, 400, -500],
+      [140, 20, 500],
+      [140, 780, 500],
+      [SIDEBAR - 2, 400, 500],
+    ] as const) {
+      await page.mouse.move(x, y);
+      await page.mouse.wheel(0, dy);
+      await page.waitForTimeout(100);
+      const sy = await page.evaluate(() => window.scrollY);
+      expect(sy, `wheel at (${x}, ${y}) dy=${dy}`).toBe(0);
+    }
+  });
 });
