@@ -37,6 +37,20 @@ describe('EdgeHoverMachine', () => {
     expect(onOpen).not.toHaveBeenCalled();
   });
 
+  it('opens at exactly 100 ms and cancels a 99 ms graze', () => {
+    const { machine, onOpen } = createMachine({ openDelayMs: 100 });
+    machine.handlePointerMove(2, 0);
+    vi.advanceTimersByTime(99);
+    machine.handlePointerMove(400, 0);
+    vi.advanceTimersByTime(160);
+    expect(onOpen).not.toHaveBeenCalled();
+    machine.handlePointerMove(2, 0);
+    vi.advanceTimersByTime(99);
+    expect(onOpen).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(onOpen).toHaveBeenCalledOnce();
+  });
+
   it('opens on deliberate dwell even with stationary duplicate move events', () => {
     const { machine, onOpen } = createMachine();
     machine.handlePointerMove(2, 0);

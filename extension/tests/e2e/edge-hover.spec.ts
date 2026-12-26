@@ -74,11 +74,45 @@ test.describe('Left-edge auto-hide hover overlay', () => {
     expect(startupFrames.every((f) => f.visibility === 'hidden' && f.opacity === 0)).toBe(true);
     expect((await readOverlayState(page)).iframeHasSrc).toBe(false);
 
-    // 2. Accidental graze (< openDelayMs) must NOT open or load iframe
-    await page.mouse.move(400, 300);
-    await page.mouse.move(2, 300);
-    await page.waitForTimeout(35);
-    await page.mouse.move(400, 300);
+    // 2. A cold browser can spend longer than the 100ms dwell just acknowledging
+    // the two moves. Measure the gesture in the page. Only discard real long holds,
+    // never retry a short graze that opened the panel or loaded an iframe.
+    const durations: number[] = [];
+    await expect
+      .poll(
+        async () => {
+          if (durations.length) {
+            await expect.poll(async () => (await readOverlayState(page)).open).toBe(false);
+            await page.reload();
+            await expect.poll(async () => (await readOverlayState(page)).hostPresent).toBe(true);
+            expect((await readOverlayState(page)).iframeHasSrc).toBe(false);
+          }
+          await page.mouse.move(400, 300);
+          await page.evaluate(() => {
+            const moves: number[][] = [];
+            const record = (event: PointerEvent) => {
+              moves.push([event.clientX, performance.now()]);
+              if (event.clientX === 400) window.removeEventListener('pointermove', record, true);
+            };
+            window.addEventListener('pointermove', record, true);
+            Object.assign(window, { grazeMoves: moves });
+          });
+          await page.mouse.move(2, 300);
+          await page.waitForTimeout(35);
+          await page.mouse.move(400, 300);
+          const moves = await page.evaluate(
+            () => (window as unknown as { grazeMoves: [number, number][] }).grazeMoves,
+          );
+          expect(moves.map(([x]) => x)).toEqual([2, 400]);
+          const duration = (moves[1]?.[1] ?? Infinity) - (moves[0]?.[1] ?? 0);
+          durations.push(duration);
+          return duration;
+        },
+        { intervals: [250, 500, 1000], message: 'real time at edge in ms' },
+      )
+      .toBeLessThan(100);
+    if (durations.length > 1)
+      test.info().annotations.push({ type: 'input delay (ms)', description: durations.join(', ') });
     await page.waitForTimeout(160);
     expect((await readOverlayState(page)).open).toBe(false);
     expect((await readOverlayState(page)).iframeHasSrc).toBe(false);
@@ -392,15 +426,25 @@ test.describe('Left-edge auto-hide hover overlay', () => {
       )
       .toBe(savedScrollTop);
 
-    const expectRestoredScroll = (tab: Page) =>
-      expect
-        .poll(() =>
-          tab
-            .frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]')
-            .locator('main.arcline-scroll')
-            .evaluate((el, saved) => Math.abs(el.scrollTop - saved), savedScrollTop),
-        )
-        .toBeLessThanOrEqual(20);
+    const expectRestoredScroll = async (tab: Page) => {
+      const list = tab
+        .frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]')
+        .locator('main.arcline-scroll');
+      const metrics = () =>
+        list.evaluate((el) => ({
+          top: el.scrollTop,
+          room: el.scrollHeight - el.clientHeight,
+          width: innerWidth,
+          height: innerHeight,
+        }));
+      const height = await tab.evaluate(() => window.innerHeight - 12);
+      await expect.poll(metrics).toMatchObject({ top: savedScrollTop, width: 290, height });
+      // Check again after the save timer and the guard against our own storage event.
+      await tab.waitForTimeout(180);
+      const after = await metrics();
+      expect(after.room, JSON.stringify(after)).toBeGreaterThanOrEqual(savedScrollTop);
+      expect(after.top, JSON.stringify(after)).toBe(savedScrollTop);
+    };
 
     await page.goto(`${arcline.serverUrl}/page/beta`);
     await expect.poll(async () => (await readOverlayState(page)).open).toBe(true);
