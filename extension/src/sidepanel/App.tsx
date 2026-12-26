@@ -1,24 +1,18 @@
-import { Check, ChevronLeft, ChevronRight, Link2, Search, X } from 'lucide-react';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { isNeutralHue } from '../core/colors';
+import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSidebarHost } from './hooks/use-sidebar-host';
 import { debugWarn } from '../core/debug-log';
-import { DEFAULT_SETTINGS } from '../core/settings';
+import { useQuickSearch, type QuickSearchHit } from './hooks/use-quick-search';
 import { matchFavoriteShortcut } from '../core/shortcut-keys';
 import { buildSpaceBackgroundCss, primaryHueFromTheme } from '../core/space-theme';
 import type { ImportedSidebar, PinnedNode, Space, SpaceTheme } from '../core/types';
-import { webHost } from '../core/url-host';
-import {
-  resolveColorScheme,
-  spaceHueOf,
-  useRootSpaceHue,
-  useSystemDark,
-} from '../shared/appearance';
+import { QuickSearchBar, QuickSearchResults } from './components/QuickSearch';
+
 import { useSidebarData } from '../shared/use-sidebar-data';
 import { saveSettings, sendCommand } from '../shared/api';
 import { ArchiveFan } from './components/ArchiveFan';
 import { ContextMenu, type ContextMenuState } from './components/ContextMenu';
-import { Favicon } from '../shared/Favicon';
-import { FOLDER_PEEK_WIDTH } from './components/FolderPeek';
+
 import { FavoritesGrid } from './components/FavoritesGrid';
 import { PinnedTree } from './components/PinnedTree';
 import { SettingsModal, type SettingsTabId } from './components/SettingsModal';
@@ -29,47 +23,11 @@ import { SpaceThemeModal } from './components/SpaceThemeModal';
 import { TemporaryTabs } from './components/TemporaryTabs';
 import { UpdateNotice } from './components/UpdateNotice';
 import { useScrollRestore } from './hooks/use-scroll-restore';
-import { POINTER_LEFT_SIDEBAR_EVENT } from './hooks/use-folder-peek';
+
 import { useSpaceSwipe } from './hooks/use-space-swipe';
 import { useT } from '../shared/i18n';
 import { buildSidebarMenus, type DialogState } from './sidebar-menus';
 import { isImeComposing } from '../core/ime';
-
-interface QuickSearchHit {
-  key: string;
-  kind: 'favorite' | 'pin' | 'tab' | 'archived';
-  id: string | number;
-  title: string;
-  url: string;
-  spaceName?: string;
-  favIconUrl?: string;
-}
-
-/** Gap between the viewport and the floating overlay sidebar (`top`/`left` of `.arcline-panel`). */
-const OVERLAY_STAGE_INSET_PX = 6;
-/** The full-viewport stage is always far wider than the sidebar; a drag-resize step is not. */
-const STAGE_MIN_EXTRA_PX = 24;
-/** Space between the sidebar's right edge and a folder preview. */
-const FLYOUT_GAP_PX = 12;
-
-function collectPins(nodes: PinnedNode[], spaceName: string): QuickSearchHit[] {
-  const hits: QuickSearchHit[] = [];
-  for (const n of nodes) {
-    if (n.kind === 'pin') {
-      hits.push({
-        key: `pin-${n.id}`,
-        kind: 'pin',
-        id: n.id,
-        title: n.title,
-        url: n.url,
-        spaceName,
-      });
-    } else {
-      hits.push(...collectPins(n.children, spaceName));
-    }
-  }
-  return hits;
-}
 
 function isRestrictedTabUrl(url?: string): boolean {
   if (!url) return false;
@@ -84,9 +42,8 @@ export function App() {
   const { windowId, state, setState, settings, setSettings, archivedTabs, reload } = useSidebarData(
     { reconcileOnMount: true },
   );
-  const [query, setQuery] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
-  const [selectedHitIdx, setSelectedHitIdx] = useState(0);
+  const search = useQuickSearch(state, archivedTabs);
+  const { query, searchOpen, setQuery, setSearchOpen, searchInputRef } = search;
   const [menu, setMenu] = useState<ContextMenuState | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renamingSpace, setRenamingSpace] = useState(false);
@@ -95,10 +52,9 @@ export function App() {
   const [previewTheme, setPreviewTheme] = useState<SpaceTheme | null>(null);
   const [archiveFanOpen, setArchiveFanOpen] = useState(false);
 
-  const [copiedUrl, setCopiedUrl] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   const [folderPeekOpen, setFolderPeekOpen] = useState(false);
-  const [hostSidebarWidth, setHostSidebarWidth] = useState<number>(DEFAULT_SETTINGS.overlayWidthPx);
+
   const [toast, setToast] = useState<string | null>(null);
   const [spaceAnimDir, setSpaceAnimDir] = useState<'left' | 'right' | null>(null);
 
@@ -114,24 +70,10 @@ export function App() {
     setDialog((current) => (current?.kind === kind ? null : current));
   }, []);
 
-  const shellRef = useRef<HTMLDivElement>(null);
   const mainScrollRef = useRef<HTMLElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const spaceAnimTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-
-  const isOverlay = useMemo(
-    () => new URLSearchParams(window.location.search).get('mode') === 'overlay',
-    [],
-  );
-  const isStandaloneNativeSidePanel = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    return !params.get('mode') && !params.get('windowId');
-  }, []);
-
-  const stageExpanded = Boolean(
-    isOverlay && (settingsOpen || spaceModal || themeModalSpace || menu || folderPeekOpen),
-  );
 
   // A folder preview keeps the overlay open but must not block the two-finger Space swipe.
   const gestureLocked = Boolean(
@@ -146,27 +88,6 @@ export function App() {
       searchOpen,
   );
   const overlayLocked = gestureLocked || folderPeekOpen;
-
-  // Register live port when mounted inside the browser's native Side Panel so Ctrl+B can toggle it closed
-  // and switching back to normal webpages can auto-close it. On restricted pages (brave://extensions, etc.),
-  // the panel intentionally stays open when the cursor leaves because left-edge hover cannot reopen it there.
-  useEffect(() => {
-    if (!isStandaloneNativeSidePanel || !chrome.runtime?.connect) return;
-    let port: chrome.runtime.Port | undefined;
-    try {
-      port = chrome.runtime.connect({ name: 'arcline:native-sidepanel' });
-      port.onMessage.addListener((msg: unknown) => {
-        const data = msg as { type?: string } | undefined;
-        if (data?.type !== 'arcline:close-sidepanel') return;
-        window.close();
-      });
-    } catch {
-      return undefined;
-    }
-    return () => {
-      port?.disconnect();
-    };
-  }, [isStandaloneNativeSidePanel]);
 
   const showToast = useCallback((message: string) => {
     setToast(message);
@@ -194,129 +115,6 @@ export function App() {
     ready: state.spaces.length > 0,
   });
 
-  // Sync sidebar width CSS token with host overlay metrics
-  useEffect(() => {
-    document.documentElement.style.setProperty('--arcline-sidebar-w', `${hostSidebarWidth}px`);
-  }, [hostSidebarWidth]);
-
-  useEffect(() => {
-    setHostSidebarWidth(settings.overlayWidthPx);
-  }, [settings.overlayWidthPx]);
-
-  // Keep left-edge hover overlay open while interacting with menus, modals, inline rename, or drag
-  useEffect(() => {
-    if (!isOverlay || window.parent === window) return;
-    window.parent.postMessage({ type: 'arcline:overlay-lock', locked: overlayLocked }, '*');
-  }, [isOverlay, overlayLocked]);
-
-  // Expand overlay iframe transparently to full viewport when centered modals or overflowing menus open
-  const lastPointerRef = useRef<{ x: number; y: number } | null>(null);
-  useEffect(() => {
-    if (!isOverlay) return;
-    const track = (e: PointerEvent) => {
-      lastPointerRef.current = { x: e.clientX, y: e.clientY };
-    };
-    window.addEventListener('pointermove', track, { passive: true });
-    return () => window.removeEventListener('pointermove', track);
-  }, [isOverlay]);
-  useEffect(() => {
-    if (!isOverlay || window.parent === window) return;
-    // On collapse, tell the host whether the pointer is off the sidebar: the stage was covering the
-    // page, so only this frame knows where the pointer is.
-    const point = lastPointerRef.current;
-    const shell = shellRef.current?.getBoundingClientRect();
-    const pointerOutside = Boolean(
-      !stageExpanded &&
-        point &&
-        shell &&
-        (point.x < shell.left ||
-          point.x > shell.right ||
-          point.y < shell.top ||
-          point.y > shell.bottom),
-    );
-    window.parent.postMessage(
-      { type: 'arcline:overlay-stage', expanded: stageExpanded, pointerOutside },
-      '*',
-    );
-  }, [isOverlay, stageExpanded]);
-
-  // Pin the shell to the sidebar frame exactly while the iframe is actually full-viewport. The host
-  // resizes the iframe after our request; deciding from the iframe's own size inside `resize` (which
-  // runs in the same rendering update as the new size) keeps the shell from spreading across the page
-  // or shifting 6px for a frame on expand and collapse. A host-metrics round trip arrives too late on
-  // 120Hz displays.
-  const stageRequestedRef = useRef(stageExpanded);
-  stageRequestedRef.current = stageExpanded;
-  const sidebarWidthRef = useRef(hostSidebarWidth);
-  sidebarWidthRef.current = hostSidebarWidth;
-  const syncStageLayout = useCallback(() => {
-    const shell = shellRef.current;
-    if (!shell) return;
-    const iframeIsWide = window.innerWidth > sidebarWidthRef.current + STAGE_MIN_EXTRA_PX;
-    const wasExpanded = shell.dataset.stageExpanded === 'true';
-    const expanded = isOverlay && iframeIsWide && (stageRequestedRef.current || wasExpanded);
-    shell.dataset.stageExpanded = expanded ? 'true' : 'false';
-  }, [isOverlay]);
-  useLayoutEffect(syncStageLayout);
-  useEffect(() => {
-    window.addEventListener('resize', syncStageLayout);
-    return () => window.removeEventListener('resize', syncStageLayout);
-  }, [syncStageLayout]);
-
-  const flyoutLeft = (isOverlay ? OVERLAY_STAGE_INSET_PX : 0) + hostSidebarWidth + FLYOUT_GAP_PX;
-  // The overlay stage spans the page; the browser's Side Panel is only as wide as itself, so a
-  // preview beside the sidebar would be cut off there.
-  const peekFits = useCallback(
-    () => isOverlay || window.innerWidth >= flyoutLeft + FOLDER_PEEK_WIDTH + 8,
-    [isOverlay, flyoutLeft],
-  );
-
-  useEffect(() => {
-    if (!isOverlay || window.parent === window) return;
-    const notifyEnter = () => {
-      window.parent.postMessage({ type: 'arcline:overlay-enter' }, '*');
-    };
-    const notifyLeave = (e: PointerEvent) => {
-      if (e.relatedTarget !== null) return;
-      window.parent.postMessage({ type: 'arcline:overlay-leave' }, '*');
-    };
-    const onHostMessage = (e: MessageEvent) => {
-      if (!e.isTrusted || e.source !== window.parent) return;
-      const msg = e.data as { type?: string; sidebarWidth?: number } | undefined;
-      if (msg?.type === 'arcline:host-pointer-outside') {
-        window.dispatchEvent(new Event(POINTER_LEFT_SIDEBAR_EVENT));
-        return;
-      }
-      if (
-        msg?.type === 'arcline:host-metrics' &&
-        typeof msg.sidebarWidth === 'number' &&
-        Number.isFinite(msg.sidebarWidth)
-      ) {
-        setHostSidebarWidth(Math.max(200, Math.min(600, Math.round(msg.sidebarWidth))));
-      }
-    };
-    const onDragStart = () => setIsDragging(true);
-    const onDragEnd = () => setIsDragging(false);
-
-    window.parent.postMessage({ type: 'arcline:request-metrics' }, '*');
-    document.documentElement.addEventListener('pointerenter', notifyEnter);
-    document.documentElement.addEventListener('pointerdown', notifyEnter, true);
-    document.documentElement.addEventListener('pointerleave', notifyLeave);
-    window.addEventListener('message', onHostMessage);
-    window.addEventListener('dragstart', onDragStart, true);
-    window.addEventListener('dragend', onDragEnd, true);
-    window.addEventListener('drop', onDragEnd, true);
-    return () => {
-      document.documentElement.removeEventListener('pointerenter', notifyEnter);
-      document.documentElement.removeEventListener('pointerdown', notifyEnter, true);
-      document.documentElement.removeEventListener('pointerleave', notifyLeave);
-      window.removeEventListener('message', onHostMessage);
-      window.removeEventListener('dragstart', onDragStart, true);
-      window.removeEventListener('dragend', onDragEnd, true);
-      window.removeEventListener('drop', onDragEnd, true);
-    };
-  }, [isOverlay]);
-
   const activeSpaceIndex = useMemo(() => {
     const idx = state.spaces.findIndex((s) => s.id === state.activeSpaceId);
     return Math.max(idx, 0);
@@ -325,38 +123,24 @@ export function App() {
   const activeSpace: Space | undefined = state.spaces[activeSpaceIndex] ?? state.spaces[0];
 
   const activeTheme = previewTheme ?? activeSpace?.theme;
-  const systemDark = useSystemDark();
-  const resolvedScheme = resolveColorScheme(activeTheme?.appearance, settings.theme, systemDark);
-  const spaceHue = spaceHueOf(activeTheme, activeSpace?.hue);
-
-  // Sync space hue (including neutral charcoal) to :root
-  useRootSpaceHue(spaceHue);
-
-  useEffect(() => {
-    if (activeTheme?.appearance === 'light' || activeTheme?.appearance === 'dark') {
-      document.documentElement.setAttribute('data-theme', activeTheme.appearance);
-    } else if (settings.theme === 'system') {
-      document.documentElement.removeAttribute('data-theme');
-    } else {
-      document.documentElement.setAttribute('data-theme', settings.theme);
-    }
-    if (isOverlay && window.parent !== window) {
-      const hue = spaceHue;
-      const backdrop = activeTheme
-        ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, true)
-        : isNeutralHue(hue)
-          ? resolvedScheme === 'dark'
-            ? 'rgba(30, 30, 31, 0.94)'
-            : 'rgba(232, 232, 235, 0.94)'
-          : resolvedScheme === 'dark'
-            ? `linear-gradient(175deg, oklch(0.205 0.028 ${hue} / 0.94), oklch(0.185 0.024 ${hue + 38} / 0.94))`
-            : `linear-gradient(175deg, oklch(0.84 0.036 ${hue} / 0.94), oklch(0.79 0.044 ${hue + 52} / 0.94))`;
-      window.parent.postMessage(
-        { type: 'arcline:overlay-scheme', scheme: resolvedScheme, backdrop },
-        '*',
-      );
-    }
-  }, [settings.theme, activeTheme, spaceHue, isOverlay, resolvedScheme]);
+  const {
+    isOverlay,
+    isStandaloneNativeSidePanel,
+    stageExpanded,
+    shellRef,
+    hostSidebarWidth,
+    flyoutLeft,
+    flyoutTop,
+    peekFits,
+    resolvedScheme,
+  } = useSidebarHost({
+    settings,
+    activeTheme,
+    activeHue: activeSpace?.hue,
+    needsStage: Boolean(dialog || menu || folderPeekOpen),
+    overlayLocked,
+    setIsDragging,
+  });
 
   const runCmd = useCallback(
     async <T = unknown>(cmd: Parameters<typeof sendCommand>[0]): Promise<T> => {
@@ -449,58 +233,6 @@ export function App() {
     fallbackWidth: hostSidebarWidth,
   });
 
-  const searchResults = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    const hits: QuickSearchHit[] = [];
-    for (const fav of state.favorites) {
-      if (fav.title.toLowerCase().includes(q) || fav.url.toLowerCase().includes(q)) {
-        hits.push({
-          key: `fav-${fav.id}`,
-          kind: 'favorite',
-          id: fav.id,
-          title: fav.title,
-          url: fav.url,
-          spaceName: 'Favorite',
-        });
-      }
-    }
-    for (const space of state.spaces) {
-      for (const pin of collectPins(space.pinned, space.name)) {
-        if (pin.title.toLowerCase().includes(q) || pin.url.toLowerCase().includes(q)) {
-          hits.push(pin);
-        }
-      }
-      for (const tid of space.tabIds) {
-        const tab = state.tabs.get(tid);
-        if (tab && (tab.title.toLowerCase().includes(q) || tab.url.toLowerCase().includes(q))) {
-          hits.push({
-            key: `tab-${tab.id}`,
-            kind: 'tab',
-            id: tab.id,
-            title: tab.title,
-            url: tab.url,
-            spaceName: `${space.name} (Open)`,
-            favIconUrl: tab.favIconUrl,
-          });
-        }
-      }
-    }
-    for (const entry of archivedTabs) {
-      if (entry.title.toLowerCase().includes(q) || entry.url.toLowerCase().includes(q)) {
-        hits.push({
-          key: `arc-${entry.id}`,
-          kind: 'archived',
-          id: entry.id,
-          title: entry.title,
-          url: entry.url,
-          spaceName: 'Archive',
-        });
-      }
-    }
-    return hits.slice(0, 30);
-  }, [query, state.favorites, state.spaces, state.tabs, archivedTabs]);
-
   const openRestrictedSidePanelIfNeeded = useCallback(
     (url?: string) => {
       if (!isOverlay || windowId === null || !isRestrictedTabUrl(url)) return;
@@ -562,15 +294,6 @@ export function App() {
     },
     [windowId, activeSpace, openRestrictedSidePanelIfNeeded, runCmd, activateTabWithFallback],
   );
-
-  useEffect(() => {
-    if (searchOpen) {
-      requestAnimationFrame(() => {
-        searchInputRef.current?.focus();
-        searchInputRef.current?.select();
-      });
-    }
-  }, [searchOpen]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -655,7 +378,6 @@ export function App() {
   } = menus;
 
   const activeTab = state.activeTabId !== undefined ? state.tabs.get(state.activeTabId) : undefined;
-  const activeHostLabel = webHost(activeTab?.url) ?? '';
 
   const customBackground = activeTheme
     ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, isOverlay)
@@ -697,94 +419,13 @@ export function App() {
         </div>
       )}
 
-      {/* Optional Top URL / Quick-Search Pill Bar (hidden by default; shown when enabled in Settings or triggered via ⌘K) */}
-      {settings.showTopBar || searchOpen || query ? (
-        <header className="flex shrink-0 items-center px-3 pt-2.5 pb-1.5">
-          <div
-            className="flex h-[34px] flex-1 items-center gap-1.5 rounded-[10px] px-2.5 transition-[background-color,box-shadow] duration-150"
-            style={{
-              backgroundColor: searchOpen ? 'var(--pill)' : 'var(--urlbar)',
-              boxShadow: 'var(--pill-shadow)',
-            }}
-          >
-            <Search
-              size={13}
-              className="shrink-0"
-              style={{ color: 'var(--ink-muted)', opacity: searchOpen ? 0.9 : 0.7 }}
-            />
-            <input
-              ref={searchInputRef}
-              type="search"
-              value={query}
-              onFocus={() => setSearchOpen(true)}
-              onBlur={() => {
-                if (!query) setSearchOpen(false);
-              }}
-              onChange={(e) => {
-                setSearchOpen(true);
-                setQuery(e.target.value);
-                setSelectedHitIdx(0);
-              }}
-              onKeyDown={(e) => {
-                if (!searchResults.length || isImeComposing(e)) return;
-                if (e.key === 'ArrowDown') {
-                  e.preventDefault();
-                  setSelectedHitIdx((i) => (i + 1) % searchResults.length);
-                } else if (e.key === 'ArrowUp') {
-                  e.preventDefault();
-                  setSelectedHitIdx((i) => (i - 1 + searchResults.length) % searchResults.length);
-                } else if (e.key === 'Enter') {
-                  e.preventDefault();
-                  const hit = searchResults[selectedHitIdx];
-                  if (hit) openSearchHit(hit);
-                }
-              }}
-              placeholder={activeHostLabel || t('sidebar.search.placeholder')}
-              aria-label={t('sidebar.search.label')}
-              className="w-full border-0 bg-transparent text-[13px] outline-none placeholder:text-[var(--ink-muted)]"
-            />
-            {query ? (
-              <button
-                type="button"
-                aria-label={t('sidebar.search.clear')}
-                onClick={() => {
-                  setQuery('');
-                  setSearchOpen(false);
-                }}
-                className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md hover:bg-[var(--hover)] cursor-pointer"
-                style={{ color: 'var(--ink-muted)' }}
-              >
-                <X size={12} />
-              </button>
-            ) : (
-              activeTab?.url &&
-              /^https?:\/\//i.test(activeTab.url) && (
-                <button
-                  type="button"
-                  title={t('sidebar.search.copyCurrentUrl')}
-                  aria-label={t('sidebar.search.copyCurrentUrl')}
-                  onClick={() => {
-                    void navigator.clipboard
-                      .writeText(activeTab.url)
-                      .then(() => {
-                        setCopiedUrl(true);
-                        showToast(t('common.toast.urlCopied'));
-                        setTimeout(() => setCopiedUrl(false), 1400);
-                      })
-                      .catch(debugWarn('sidebar: clipboard.writeText'));
-                  }}
-                  className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all hover:bg-[var(--hover)] active:scale-90 cursor-pointer"
-                  style={{ color: copiedUrl ? 'var(--accent)' : 'var(--ink-muted)' }}
-                >
-                  {copiedUrl ? <Check size={13} /> : <Link2 size={13} />}
-                </button>
-              )
-            )}
-          </div>
-        </header>
-      ) : (
-        <div aria-hidden="true" className="h-2 shrink-0" />
-      )}
+      <QuickSearchBar
+        search={search}
+        openSearchHit={openSearchHit}
+        activeTab={activeTab}
+        showTopBar={settings.showTopBar}
+        showToast={showToast}
+      />
 
       {/* Global Favorites Grid — authentic 4-column Arc tiles */}
       <FavoritesGrid
@@ -819,48 +460,7 @@ export function App() {
         onContextMenu={openBlankAreaMenu}
       >
         {query.trim() ? (
-          <section aria-label={t('sidebar.search.results')} className="px-2 py-1">
-            {searchResults.length === 0 ? (
-              <p className="py-6 text-center text-[12px]" style={{ color: 'var(--text-muted)' }}>
-                {t('sidebar.search.noResults')}
-              </p>
-            ) : (
-              <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
-                {searchResults.map((hit, idx) => (
-                  <li key={hit.key}>
-                    <button
-                      type="button"
-                      onClick={() => openSearchHit(hit)}
-                      onMouseEnter={() => setSelectedHitIdx(idx)}
-                      className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors cursor-pointer"
-                      style={{
-                        backgroundColor: idx === selectedHitIdx ? 'var(--bg-hover)' : undefined,
-                      }}
-                    >
-                      <Favicon
-                        url={hit.url}
-                        favIconUrl={hit.favIconUrl}
-                        title={hit.title}
-                        size={15}
-                      />
-                      <span className="min-w-0 flex-1 truncate text-[12.5px]">{hit.title}</span>
-                      {hit.spaceName && (
-                        <span
-                          className="shrink-0 rounded px-1.5 py-0.5 text-[10px]"
-                          style={{
-                            backgroundColor: 'var(--bg-surface)',
-                            color: 'var(--text-muted)',
-                          }}
-                        >
-                          {hit.spaceName}
-                        </span>
-                      )}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          <QuickSearchResults search={search} openSearchHit={openSearchHit} />
         ) : (
           <div
             className={`arcline-space-stage flex flex-1 flex-col ${
@@ -955,7 +555,7 @@ export function App() {
               onPinContextMenu={openPinMenu}
               onFolderContextMenu={openFolderMenu}
               flyoutLeft={flyoutLeft}
-              flyoutTop={isOverlay ? OVERLAY_STAGE_INSET_PX : 0}
+              flyoutTop={flyoutTop}
               onPeekActive={setFolderPeekOpen}
               peekDisabled={Boolean(
                 menu ||
