@@ -329,8 +329,17 @@ test.describe('Sidebar docked in the page', () => {
       return Object.values(boxes).map((box) => box.width);
     };
     await expect.poll(widths, { timeout: 3000 }).toEqual([400, 200, 150, 1000]);
+    await page.evaluate(() => {
+      const rule = document.styleSheets[0]?.cssRules[2] as CSSStyleRule;
+      rule.style.setProperty('margin-left', '10vw');
+      document.dispatchEvent(new Event('scrollend'));
+    });
+    await expect
+      .poll(async () => (await readBoxes(page)).edited?.left, { timeout: 2000 })
+      .toBe(380);
     await arcline.setSettings({ overlayWidthPx: 320 });
     await expect.poll(widths).toEqual([384, 192, 144, 960]);
+    expect((await readBoxes(page)).edited?.left).toBe(416);
     await arcline.setSettings({ sidebarDocked: false });
     await expect.poll(widths).toEqual([512, 256, 192, 110]);
     expect(
@@ -339,11 +348,12 @@ test.describe('Sidebar docked in the page', () => {
         const edited = (rules[2] as CSSStyleRule).style;
         return [
           edited.width,
+          edited.marginLeft,
           edited.getPropertyPriority('width'),
           (rules[3] as CSSMediaRule).media.mediaText,
         ];
       }),
-    ).toEqual(['15vw', 'important', '(min-width: 1050px)']);
+    ).toEqual(['15vw', '10vw', 'important', '(min-width: 1050px)']);
     expect(errors).toEqual([]);
   });
 
@@ -414,6 +424,7 @@ test.describe('Sidebar docked in the page', () => {
     await page.evaluate(() => {
       window.scrollTo(0, 100);
       document.body.classList.add('scrolled');
+      document.querySelector('#drawer')?.setAttribute('aria-busy', 'true');
     });
     await expect(drawer).toHaveCSS('left', `${SIDEBAR + 240}px`);
     await expect(drawer).toHaveCSS('border-top-left-radius', '20px');

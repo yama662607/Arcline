@@ -77,6 +77,7 @@ export function createSheetFit(): SheetFit {
   // Held strongly: a rule met again must be recognised, or it would be rewritten twice.
   const queries = new Map<MediaList, Rewrite>();
   const blocks = new Map<StyledRule, BlockRewrite>();
+  const writtenBlocks = new WeakMap<StyledRule, string>();
   let read = new WeakMap<CSSStyleSheet, { count: number; last: CSSRule | undefined }>();
   let answers = new Map<string, string | null>();
   let measuredFor = '';
@@ -103,11 +104,13 @@ export function createSheetFit(): SheetFit {
     entry.written = next === null ? null : media.mediaText;
   }
 
-  function applyBlock({ style }: StyledRule, block: BlockRewrite): void {
+  function applyBlock(rule: StyledRule, block: BlockRewrite): void {
+    const { style } = rule;
     for (const [prop, entry] of block) {
       style.setProperty(prop, rebaseViewportUnits(entry.original, inset), entry.priority);
       entry.written = style.getPropertyValue(prop);
     }
+    writtenBlocks.set(rule, style.cssText);
   }
 
   function addQuery(media: MediaList | undefined): void {
@@ -204,18 +207,10 @@ export function createSheetFit(): SheetFit {
       if (media.mediaText !== (written ?? original)) queries.delete(media);
     }
     for (const [rule, block] of blocks) {
-      const { style } = rule;
-      for (const [prop, { written, priority }] of block) {
-        if (
-          style.getPropertyValue(prop) === written &&
-          style.getPropertyPriority(prop) === priority
-        )
-          continue;
-        // Re-read this rule from its latest declarations, without rebasing unchanged lengths twice.
-        restoreBlock(rule, block);
-        blocks.delete(rule);
-        break;
-      }
+      // A page can add a new vw declaration without touching the ones already fitted.
+      if (writtenBlocks.get(rule) === rule.style.cssText) continue;
+      restoreBlock(rule, block);
+      blocks.delete(rule);
     }
   }
 

@@ -660,6 +660,11 @@ export function createPageFit(): PageFit {
     }
     const target = record.target as StyledElement;
     if (isOwnElement(target)) return 0;
+    // A component may report progress or accessibility state on the sliding box
+    // itself. Leave its animation alone until it finishes, unless the page edits
+    // the style or class directly (for example, to reverse the same slide).
+    if (record.attributeName !== 'style' && record.attributeName !== 'class' && moving(target))
+      return 0;
     touched.add(target);
     // A class high up can turn any descendant into a fixed box.
     if (record.attributeName !== 'style' && (target.firstElementChild || saved.has(target))) {
