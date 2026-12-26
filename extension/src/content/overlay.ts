@@ -63,6 +63,7 @@ import { createPageFit } from './page-fit';
   let stageExpanded = false;
   const framePorts = new WeakMap<HTMLIFrameElement, MessagePort>();
   let commandBarOpen = false;
+  let previewRevision = 0;
   let commandBarOpenSeq = 0;
   let tabHidden = false;
   let nativeSidePanelOpen = false;
@@ -525,6 +526,7 @@ import { createPageFit } from './page-fit';
   function setStageExpanded(expanded: boolean): void {
     if (stageExpanded === expanded) return;
     stageExpanded = expanded && isSidebarShown();
+    previewRevision += 1;
     if (stageExpanded) {
       // Paint the exact Space-tinted glass backing BEFORE resizing the cross-origin iframe
       // so Chromium's 1-frame OOPIF resize re-rasterization never flashes blank.
@@ -774,6 +776,7 @@ import { createPageFit } from './page-fit';
     if (next !== docked) {
       const keepStage = stageExpanded;
       docked = next;
+      previewRevision += 1;
       // Closes the hover sidebar when docking, and turns the edge back on when undocking.
       suppressStateReport = docked;
       preserveStage = keepStage;
@@ -1062,6 +1065,7 @@ import { createPageFit } from './page-fit';
     overlayAuthRetries = 0;
     ensureSidebarIframeMounted();
     panelEl.classList.add('open');
+    previewRevision += 1;
     postHostMetrics();
     reportOverlayState('open');
   }
@@ -1104,6 +1108,7 @@ import { createPageFit } from './page-fit';
       cmdRevealTimer = undefined;
     }
     commandBarOpen = true;
+    previewRevision += 1;
     cmdBackdropEl.classList.add('open');
     applyZoomCompensation();
     // Reuse the iframe while this tab stays open so history and the sidebar snapshot are not
@@ -1611,8 +1616,10 @@ import { createPageFit } from './page-fit';
     if (!e.isTrusted || !EXT_ORIGIN || e.origin !== EXT_ORIGIN) return;
     if (switcherFrameEl?.contentWindow && e.source === switcherFrameEl.contentWindow) {
       const type = (e.data as { type?: string } | undefined)?.type;
-      if (type === FRAME_MESSAGE.switcherReady) switcherFrameEl.classList.add('ready');
-      else if (type === FRAME_MESSAGE.switcherClosed) closeTabSwitcher();
+      if (type === FRAME_MESSAGE.switcherReady) {
+        previewRevision += 1;
+        switcherFrameEl.classList.add('ready');
+      } else if (type === FRAME_MESSAGE.switcherClosed) closeTabSwitcher();
       return;
     }
     const frame =
@@ -1817,14 +1824,21 @@ import { createPageFit } from './page-fit';
     // until it is drawn (`ready`), and stays drawn for its session, so "not ready after" means
     // it was not in the picture.
     if (msg?.arclinePreviewClear) {
+      const visible = panelEl?.isConnected && getComputedStyle(panelEl).visibility === 'visible';
+      // Closing starts a fade. Until visibility changes the hover sidebar is still in the bitmap.
+      const dockedRight = docked && visible ? panelEl?.getBoundingClientRect().right : undefined;
       sendResponse({
         clear:
+          !firstPaint.held &&
           !machine.isOpen &&
+          (docked ? dockedRight !== undefined && dockedRight > 0 : !visible) &&
           !stageExpanded &&
+          !panelEl?.classList.contains('resizing') &&
+          !glassBackdropEl?.classList.contains('active') &&
           !commandBarOpen &&
           !switcherFrameEl?.classList.contains('ready'),
-        // The docked sidebar is always in the picture: how much of its width to cut off.
-        dockedShare: docked ? settings.overlayWidthPx / toUnzoomedPx(window.innerWidth) : 0,
+        dockedShare: (dockedRight ?? 0) / window.innerWidth,
+        revision: `${performance.timeOrigin}/${previewRevision}`,
       });
       return false;
     }

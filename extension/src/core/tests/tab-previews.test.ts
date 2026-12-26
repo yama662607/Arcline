@@ -45,6 +45,7 @@ describe('tab previews', () => {
   it('leaves the docked sidebar out of the picture', () => {
     const { sx, sw } = previewCrop(1600, 2400, 0.25);
     expect([sx, sw]).toEqual([400, 1200]);
+    expect(previewCrop(1601, 2400, 0.25).sx).toBe(401);
     const wide = previewCrop(3200, 800, 0.25);
     expect(wide.sx).toBeGreaterThanOrEqual(800);
     expect(wide.sx + wide.sw / 2).toBe(2000);

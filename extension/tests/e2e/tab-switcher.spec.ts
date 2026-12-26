@@ -727,3 +727,90 @@ test('⌫ on the tab the switcher is drawn in closes that tab and the switcher',
     ),
   ).toBe('closed-origin');
 });
+
+test('a closing hover sidebar is still in the picture until its fade ends', async ({ arcline }) => {
+  const page = await arcline.context.newPage();
+  await page.goto(`${arcline.serverUrl}/page/fade`);
+  const id = await arcline.worker.evaluate(
+    async (url) => (await chrome.tabs.query({ url }))[0]?.id,
+    page.url(),
+  );
+  if (id === undefined) throw new Error('missing tab');
+  await arcline.worker.evaluate(
+    (tabId) => chrome.tabs.sendMessage(tabId, { arclineOverlay: 'open' }),
+    id,
+  );
+  const panel = page.locator('#arcline-overlay-host .arcline-panel');
+  await expect(panel).toHaveCSS('opacity', '1');
+  const clear = () =>
+    arcline.worker.evaluate(
+      async (tabId) => (await chrome.tabs.sendMessage(tabId, { arclinePreviewClear: true })).clear,
+      id,
+    );
+  expect(await clear()).toBe(false);
+  // Hold the browser's real fade mid-way to avoid timing the round trip.
+  await panel.evaluate((el) => {
+    el.addEventListener(
+      'transitionrun',
+      () => {
+        for (const animation of el.getAnimations()) {
+          animation.pause();
+          animation.currentTime = 50;
+        }
+      },
+      { once: true },
+    );
+  });
+  await arcline.worker.evaluate(
+    (tabId) => chrome.tabs.sendMessage(tabId, { arclineOverlay: 'close' }),
+    id,
+  );
+  await expect
+    .poll(() => panel.evaluate((el) => Number(getComputedStyle(el).opacity)))
+    .toBeLessThan(1);
+  expect(await panel.evaluate((el) => Number(getComputedStyle(el).opacity))).toBeGreaterThan(0);
+  expect(await clear()).toBe(false);
+  await panel.evaluate((el) => {
+    for (const animation of el.getAnimations()) animation.finish();
+  });
+  await expect(panel).toBeHidden();
+  await expect.poll(clear).toBe(true);
+});
+
+test('the saved picture starts at the page even beside a wide docked sidebar', async ({
+  arcline,
+}) => {
+  await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: 459, theme: 'dark' });
+  const page = await arcline.context.newPage();
+  await page.route('**/solid', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: '<!doctype html><style>body{margin:0;background:#20ec41;height:100vh}</style><body></body>',
+    }),
+  );
+  await page.goto(`${arcline.serverUrl}/solid`);
+  await expect(
+    page.frameLocator('#arcline-overlay-host iframe').locator('.arcline-shell'),
+  ).toBeVisible();
+  const preview = () =>
+    arcline.worker.evaluate(async (url) => {
+      const id = (await chrome.tabs.query({ url }))[0]?.id;
+      const key = `arcline:preview:${id}`;
+      const picture = (await chrome.storage.session.get(key))[key] as
+        | { url: string; data: string }
+        | undefined;
+      if (picture?.url !== url) return;
+      const image = await createImageBitmap(await (await fetch(picture.data)).blob());
+      const ctx = new OffscreenCanvas(image.width, image.height).getContext('2d');
+      if (!ctx) throw new Error('no canvas');
+      ctx.drawImage(image, 0, 0);
+      // JPEG and WebP conversion affect the exact colour. Even the first few columns
+      // must be green throughout, with no dark sidebar tiles or text.
+      const pixels = ctx.getImageData(2, 0, 8, image.height).data;
+      image.close();
+      let leastGreen = 255;
+      for (let i = 1; i < pixels.length; i += 4) leastGreen = Math.min(leastGreen, pixels[i] ?? 0);
+      return leastGreen;
+    }, page.url());
+  await expect.poll(preview).toBeGreaterThan(200);
+});

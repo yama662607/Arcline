@@ -40,7 +40,7 @@ beforeEach(() => {
     tabs: {
       query: async () => [tab],
       get: async () => tab,
-      sendMessage: async () => ({ clear: true }),
+      sendMessage: async () => ({ clear: true, dockedShare: 0, revision: 'original' }),
       captureVisibleTab,
       onActivated: listener,
       onUpdated: listener,
@@ -96,6 +96,7 @@ describe('page pictures and the setting', () => {
     let calls = 0;
     (chrome.tabs as { sendMessage: unknown }).sendMessage = vi.fn(async () => ({
       clear: true,
+      revision: 'original',
       dockedShare: calls++ === 0 ? 0.25 : 0,
     }));
     await make(async () => true).captureAtHotkey(1);
@@ -103,4 +104,113 @@ describe('page pictures and the setting', () => {
     expect(captureVisibleTab).toHaveBeenCalledOnce();
     expect(pictures()).toEqual([]);
   });
+});
+
+describe('capture boundaries', () => {
+  it.each([
+    undefined,
+    {},
+    { clear: true, dockedShare: Number.NaN, revision: 'original' },
+    { clear: true, dockedShare: -0.1, revision: 'original' },
+    { clear: true, dockedShare: 1, revision: 'original' },
+  ])('skips web pages without a valid clear reply (%j)', async (reply) => {
+    (chrome.tabs as { sendMessage: unknown }).sendMessage = vi.fn(async () => reply);
+    await make(async () => true).captureAtHotkey(1);
+    expect(captureVisibleTab).not.toHaveBeenCalled();
+  });
+
+  it('keeps file previews without a content script', async () => {
+    const file = { ...tab, url: 'file:///tmp/example.txt' };
+    Object.assign(chrome.tabs, {
+      query: async () => [file],
+      get: async () => file,
+      sendMessage: async () => {
+        throw new Error('No content script');
+      },
+    });
+    await make(async () => true).captureAtHotkey(1);
+    await vi.waitFor(() => expect(pictures()).toHaveLength(1));
+  });
+
+  it('does not capture Incognito windows, even with a stale active tab', async () => {
+    Object.assign(chrome.windows, { get: async () => ({ state: 'normal', incognito: true }) });
+    await make(async () => true).captureAtHotkey(1);
+    expect(captureVisibleTab).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    undefined,
+    { clear: true, dockedShare: 0.2505, revision: 'original' },
+    { clear: true, dockedShare: 0.25, revision: 'next' },
+    { clear: true, dockedShare: NaN, revision: 'original' },
+  ])('discards the capture if confirmation changed or was lost (%j)', async (reply) => {
+    let first = true;
+    Object.assign(chrome.tabs, {
+      sendMessage: async () => {
+        if (!first) return reply;
+        first = false;
+        return { clear: true, dockedShare: 0.25, revision: 'original' };
+      },
+    });
+    await make(async () => true).captureAtHotkey(1);
+    expect(captureVisibleTab).toHaveBeenCalledOnce();
+    await settle();
+    expect(pictures()).toEqual([]);
+  });
+
+  it('drops a capture if the tab navigated while the bitmap was being made', async () => {
+    const get = vi.fn(async () => ({ ...tab, url: 'https://example.com/next' }));
+    Object.assign(chrome.tabs, { get });
+    await make(async () => true).captureAtHotkey(1);
+    await vi.waitFor(() => expect(get).toHaveBeenCalled());
+    expect(pictures()).toEqual([]);
+  });
+
+  it('cannot repopulate the cache after clear, even if pictures were immediately turned back on', async () => {
+    const previews = make(async () => true);
+    await previews.captureAtHotkey(1);
+    previews.clear();
+    await settle();
+    expect(pictures()).toEqual([]);
+  });
+
+  it('removes old Incognito and malformed entries at startup', async () => {
+    const key = PREVIEW_KEY_PREFIX + tab.id;
+    session[key] = { data: 'old', url: tab.url, at: 0 };
+    session[PREVIEW_KEY_PREFIX + 2] = { data: 'incomplete' };
+    Object.assign(chrome.tabs, {
+      query: async () => [
+        { ...tab, incognito: true },
+        { ...tab, id: 2 },
+      ],
+    });
+    make(async () => true);
+    await settle();
+    expect(pictures()).toEqual([]);
+  });
+});
+
+it('discards a bitmap taken across a switch away and back in the same window', async () => {
+  let activated: ((event: { windowId: number; tabId: number }) => void) | undefined;
+  Object.assign(chrome.tabs, {
+    onActivated: {
+      addListener: (callback: typeof activated) => {
+        activated = callback;
+      },
+    },
+  });
+  const previews = make(async () => true);
+  captureVisibleTab.mockImplementationOnce(async () => {
+    activated?.({ windowId: 1, tabId: 2 });
+    activated?.({ windowId: 1, tabId: 1 });
+    return 'data:image/jpeg;base64,AAAA';
+  });
+  try {
+    await previews.captureAtHotkey(1);
+    expect(captureVisibleTab).toHaveBeenCalledOnce();
+    await settle();
+    expect(pictures()).toEqual([]);
+  } finally {
+    previews.clear();
+  }
 });

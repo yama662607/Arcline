@@ -32,6 +32,9 @@ export interface TabPreviewsDeps {
 export function createTabPreviews(deps: TabPreviewsDeps) {
   const timers = new Map<number, ReturnType<typeof setTimeout>>();
   let lastCaptureAt = 0;
+  let generation = 0;
+  // Detect A → B → A changes even when both active-tab queries return A.
+  const capturing = new Map<number, symbol>();
   let writes: Promise<void> = Promise.resolve();
 
   function schedule(windowId: number, delay = SETTLE_MS): void {
@@ -84,11 +87,19 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     return writes;
   }
 
-  function save(tabId: number, url: string, data: string): Promise<void> {
+  function save(tabId: number, url: string, data: string, started: number): Promise<void> {
     return queue('save', async () => {
       // The tab may have closed while the picture was being made: its `forget` has run already.
       // Pictures may have been turned off meanwhile too, and `clear` run.
-      if (!(await chrome.tabs.get(tabId).catch(() => null)) || !(await deps.isEnabled())) return;
+      const tab = await chrome.tabs.get(tabId).catch(() => null);
+      if (
+        !tab ||
+        tab.incognito ||
+        tab.url !== url ||
+        !(await deps.isEnabled()) ||
+        started !== generation
+      )
+        return;
       const at = Date.now();
       const index = await readIndex();
       index[tabId] = { at, bytes: data.length + url.length };
@@ -96,12 +107,20 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
       for (const id of drop) delete index[id];
       // Room first: entries outside the index would hold memory the limits do not count.
       if (drop.length > 0) await chrome.storage.session.remove(drop.map(previewKey));
+      if (drop.includes(tabId)) {
+        await chrome.storage.session.set({ [PREVIEW_INDEX_KEY]: index });
+        return;
+      }
       const entry: PreviewEntry = { url, at, data };
       await chrome.storage.session.set({ [previewKey(tabId)]: entry, [PREVIEW_INDEX_KEY]: index });
     });
   }
 
   function clear(): void {
+    generation += 1;
+    capturing.clear();
+    for (const timer of timers.values()) clearTimeout(timer);
+    timers.clear();
     void queue('clear', async () => {
       const all = await chrome.storage.session.get(null);
       const held = Object.keys(all).filter((key) => key.startsWith(PREVIEW_KEY_PREFIX));
@@ -130,14 +149,24 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
         chrome.storage.session.get(null),
         chrome.tabs.query({}),
       ]);
-      const open = new Set(tabs.map((t) => t.id));
+      const open = new Set(tabs.filter((t) => !t.incognito).map((t) => t.id));
+      const enabled =
+        !Object.keys(all).some((key) => key.startsWith(PREVIEW_KEY_PREFIX)) ||
+        (await deps.isEnabled());
       const index: PreviewIndex = {};
       const gone: string[] = [];
       for (const [key, value] of Object.entries(all)) {
         if (!key.startsWith(PREVIEW_KEY_PREFIX)) continue;
         const id = Number(key.slice(PREVIEW_KEY_PREFIX.length));
         const entry = value as PreviewEntry;
-        if (!open.has(id) || typeof entry?.data !== 'string') gone.push(key);
+        if (
+          !enabled ||
+          !open.has(id) ||
+          typeof entry?.data !== 'string' ||
+          typeof entry.url !== 'string' ||
+          !Number.isFinite(entry.at)
+        )
+          gone.push(key);
         else index[id] = { at: entry.at, bytes: entry.data.length + entry.url.length };
       }
       const drop = previewsToEvict(index);
@@ -148,16 +177,21 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
     });
   }
 
-  /**
-   * How much of the window's width the docked sidebar takes, or null when something of Arcline
-   * (hover sidebar, Command Bar, drawn switcher list) covers the page.
-   */
-  async function pageClear(tabId: number): Promise<number | null> {
-    // A page without the content script (a file, a page loaded before Arcline) has none of them.
+  /** null means covered (try again later), undefined means no trustworthy reading. */
+  async function pageClear(tabId: number, url: string) {
+    // The manifest never injects the overlay in files. On HTTP(S) an unreachable
+    // script can still have a visible panel, for example during an extension update.
+    if (url.startsWith('file:')) return { dockedShare: 0, revision: '' };
     const page = (await chrome.tabs
       .sendMessage(tabId, { arclinePreviewClear: true }, { frameId: 0 })
-      .catch(() => undefined)) as { clear?: boolean; dockedShare?: number } | undefined;
-    return page?.clear === false ? null : (page?.dockedShare ?? 0);
+      .catch(() => undefined)) as
+      | { clear?: boolean; dockedShare?: number; revision?: string }
+      | undefined;
+    if (page?.clear === false) return null;
+    if (page?.clear !== true || typeof page.revision !== 'string') return;
+    const share = page.dockedShare;
+    if (typeof share !== 'number' || !Number.isFinite(share) || share < 0 || share >= 1) return;
+    return { dockedShare: share, revision: page.revision };
   }
 
   /**
@@ -179,46 +213,75 @@ export function createTabPreviews(deps: TabPreviewsDeps) {
       if (!atHotkey) schedule(windowId, wait);
       return;
     }
-    // Taken now, before anything async, so two windows cannot both pass the gap.
-    lastCaptureAt = Date.now();
-    const [[tab], win, enabled] = await Promise.all([
-      chrome.tabs.query({ active: true, windowId }),
-      chrome.windows.get(windowId).catch(() => null),
-      deps.isEnabled(),
-    ]);
-    if (
-      !enabled ||
-      tab?.id === undefined ||
-      tab.incognito ||
-      tab.discarded ||
-      tab.status !== 'complete' ||
-      !isCapturableUrl(tab.url) ||
-      // A minimized window has nothing on screen to take.
-      win?.state === 'minimized'
-    ) {
-      return;
+    const started = generation;
+    const attempt = Symbol();
+    capturing.set(windowId, attempt);
+    try {
+      const [[tab], win, enabled] = await Promise.all([
+        chrome.tabs.query({ active: true, windowId }),
+        chrome.windows.get(windowId).catch(() => null),
+        deps.isEnabled(),
+      ]);
+      if (
+        !enabled ||
+        tab?.id === undefined ||
+        tab.incognito ||
+        tab.discarded ||
+        tab.status !== 'complete' ||
+        !tab.url ||
+        !isCapturableUrl(tab.url) ||
+        !win ||
+        win.incognito ||
+        win.state === 'minimized'
+      )
+        return;
+      const before = await pageClear(tab.id, tab.url);
+      if (capturing.get(windowId) !== attempt) return;
+      if (!before) {
+        if (!atHotkey && before === null) schedule(windowId, SETTLE_MS * 3);
+        return;
+      }
+      // Reserve the gap next to the actual capture, after any slow page responses.
+      const remaining = lastCaptureAt + MIN_GAP_MS - Date.now();
+      if (remaining > 0) {
+        if (!atHotkey) schedule(windowId, remaining);
+        return;
+      }
+      lastCaptureAt = Date.now();
+      const shot = await chrome.tabs
+        .captureVisibleTab(windowId, { format: 'jpeg', quality: 85 })
+        .catch(() => null);
+      if (!shot) return;
+      const [[after], confirmed] = await Promise.all([
+        chrome.tabs.query({ active: true, windowId }),
+        pageClear(tab.id, tab.url),
+      ]);
+      if (
+        capturing.get(windowId) !== attempt ||
+        after?.id !== tab.id ||
+        after.incognito ||
+        after.discarded ||
+        after.status !== 'complete' ||
+        after.url !== tab.url ||
+        !confirmed ||
+        before.dockedShare !== confirmed.dockedShare ||
+        before.revision !== confirmed.revision ||
+        (!atHotkey && deps.isSwitcherOpen())
+      )
+        return;
+      taken();
+      await save(tab.id, tab.url, await shrink(shot, before.dockedShare), started);
+    } finally {
+      if (capturing.get(windowId) === attempt) capturing.delete(windowId);
     }
-    const beforeShare = await pageClear(tab.id);
-    if (beforeShare === null) {
-      if (!atHotkey) schedule(windowId, SETTLE_MS * 3);
-      return;
-    }
-    const shot = await chrome.tabs
-      .captureVisibleTab(windowId, { format: 'jpeg', quality: 85 })
-      .catch(() => null);
-    taken();
-    if (!shot) return;
-    // Still the same page in front, and nothing of Arcline drawn over it or resized since.
-    const [after] = await chrome.tabs.query({ active: true, windowId });
-    if (after?.id !== tab.id || after.url !== tab.url) return;
-    if (!atHotkey && deps.isSwitcherOpen()) return;
-    const afterShare = await pageClear(tab.id);
-    if (afterShare === null || Math.abs(beforeShare - afterShare) > 0.001) return;
-    await save(tab.id, tab.url ?? '', await shrink(shot, beforeShare));
   }
 
-  chrome.tabs.onActivated.addListener(({ windowId }) => schedule(windowId));
+  chrome.tabs.onActivated.addListener(({ windowId }) => {
+    capturing.delete(windowId);
+    schedule(windowId);
+  });
   chrome.tabs.onUpdated.addListener((_id, change, tab) => {
+    if (tab.active && (change.url || change.status === 'loading')) capturing.delete(tab.windowId);
     if (tab.active && (change.status === 'complete' || change.url)) schedule(tab.windowId);
   });
   chrome.windows.onFocusChanged.addListener((windowId) => {

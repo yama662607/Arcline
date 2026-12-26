@@ -63,7 +63,7 @@ export function previewCrop(
   dockedShare = 0,
 ): { sx: number; sy: number; sw: number; sh: number } {
   const ratio = PREVIEW_WIDTH / PREVIEW_HEIGHT;
-  const sidebar = Math.round(width * dockedShare);
+  const sidebar = Math.ceil(width * dockedShare);
   if (sidebar > 0) {
     const page = previewCrop(width - sidebar, height);
     return { ...page, sx: page.sx + sidebar };
