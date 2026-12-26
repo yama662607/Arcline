@@ -1,3 +1,4 @@
+import { useSidebarDialog } from '../hooks/use-sidebar-dialog';
 import { Ban, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SPACE_PRESETS } from '../../core/colors';
@@ -21,12 +22,15 @@ interface SpaceModalProps {
   sidebarWidthPx?: number;
 }
 
-export function SpaceModal({ target, onClose, onSubmit, sidebarWidthPx = 290 }: SpaceModalProps) {
+export function SpaceModal({ target, onClose, onSubmit, sidebarWidthPx }: SpaceModalProps) {
   const t = useT();
   const titleId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { dialogRef, backdropCloseRef, dialogProps } = useSidebarDialog({
+    sidebarWidthPx,
+    onClose,
+    fallbackDismiss: true,
+  });
   const nameInputRef = useRef<HTMLInputElement>(null);
-  const backdropCloseRef = useRef(false);
   const [name, setName] = useState('');
   const [hue, setHue] = useState(235);
   const [icon, setIcon] = useState('');
@@ -51,57 +55,6 @@ export function SpaceModal({ target, onClose, onSubmit, sidebarWidthPx = 290 }: 
     }
   }, [target]);
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    const handleClose = () => {
-      dialog.returnValue = '';
-      const backdropOutsideSidebar = backdropCloseRef.current;
-      backdropCloseRef.current = false;
-      onClose({ backdropOutsideSidebar });
-    };
-    const handlePointerDown = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      const outsideDialog =
-        e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      backdropCloseRef.current = outsideDialog && e.clientX > sidebarWidthPx + 14;
-    };
-
-    dialog.addEventListener('close', handleClose);
-    dialog.addEventListener('pointerdown', handlePointerDown);
-
-    // Fallback for click-outside dismiss if `closedby` is unsupported
-    if (!('closedBy' in HTMLDialogElement.prototype)) {
-      let pressedOutside = false;
-      const isOutside = (e: PointerEvent) => {
-        const r = dialog.getBoundingClientRect();
-        return (
-          e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
-        );
-      };
-      const onDown = (e: PointerEvent) => {
-        pressedOutside = isOutside(e);
-      };
-      const onUp = (e: PointerEvent) => {
-        if (pressedOutside && isOutside(e)) dialog.close();
-      };
-      dialog.addEventListener('pointerdown', onDown);
-      dialog.addEventListener('pointerup', onUp);
-      return () => {
-        dialog.removeEventListener('close', handleClose);
-        dialog.removeEventListener('pointerdown', handlePointerDown);
-        dialog.removeEventListener('pointerdown', onDown);
-        dialog.removeEventListener('pointerup', onUp);
-      };
-    }
-
-    return () => {
-      dialog.removeEventListener('close', handleClose);
-      dialog.removeEventListener('pointerdown', handlePointerDown);
-    };
-  }, [onClose, sidebarWidthPx]);
-
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = name.trim();
@@ -112,10 +65,9 @@ export function SpaceModal({ target, onClose, onSubmit, sidebarWidthPx = 290 }: 
 
   return (
     <dialog
-      ref={dialogRef}
+      {...dialogProps}
       aria-labelledby={titleId}
       data-arcline-space-dialog="true"
-      {...({ closedby: 'any' } as Record<string, string>)}
       className="arcline-dialog arcline-space-dialog"
     >
       {target && (

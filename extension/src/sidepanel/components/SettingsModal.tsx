@@ -1,3 +1,4 @@
+import { useSidebarDialog } from '../hooks/use-sidebar-dialog';
 import {
   Archive,
   Check,
@@ -120,13 +121,15 @@ export function SettingsModal({
   onRemoveArchived,
   onClearArchive,
   onConfirmImport,
-  sidebarWidthPx = 290,
+  sidebarWidthPx,
 }: SettingsModalProps) {
   const t = useT();
   const titleId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
+  const { dialogRef, backdropCloseRef, dialogProps } = useSidebarDialog({
+    sidebarWidthPx,
+    onClose,
+  });
   const importInputRef = useRef<HTMLInputElement>(null);
-  const backdropCloseRef = useRef(false);
   const [tab, setTab] = useState<SettingsTabId>(initialTab);
   const [archiveQuery, setArchiveQuery] = useState('');
   const [pathOs, setPathOs] = useState<ArcPathOs>(() => defaultArcPathOs());
@@ -154,29 +157,6 @@ export function SettingsModal({
       dialog.close();
     }
   }, [open, initialTab]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const handleClose = () => {
-      dialog.returnValue = '';
-      const backdropOutsideSidebar = backdropCloseRef.current;
-      backdropCloseRef.current = false;
-      onClose({ backdropOutsideSidebar });
-    };
-    const handlePointerDown = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      const outsideDialog =
-        e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      backdropCloseRef.current = outsideDialog && e.clientX > sidebarWidthPx + 14;
-    };
-    dialog.addEventListener('close', handleClose);
-    dialog.addEventListener('pointerdown', handlePointerDown);
-    return () => {
-      dialog.removeEventListener('close', handleClose);
-      dialog.removeEventListener('pointerdown', handlePointerDown);
-    };
-  }, [onClose, sidebarWidthPx]);
 
   const { parsed, parseError } = useMemo<{
     parsed: ImportedSidebar | null;
@@ -367,10 +347,9 @@ export function SettingsModal({
 
   return (
     <dialog
-      ref={dialogRef}
+      {...dialogProps}
       aria-labelledby={titleId}
       data-arcline-settings-dialog="true"
-      {...({ closedby: 'any' } as Record<string, string>)}
       className="arcline-dialog arcline-settings-dialog"
     >
       <div className="arcline-settings-layout">

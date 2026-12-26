@@ -1,3 +1,4 @@
+import { useSidebarDialog } from '../hooks/use-sidebar-dialog';
 import { Minus, Moon, Plus, Shuffle, Sparkles, Sun, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import type { MessageKey } from '../../core/i18n';
@@ -46,12 +47,17 @@ export function SpaceThemeModal({
   onPreview,
   onSave,
   onClose,
-  sidebarWidthPx = 290,
+  sidebarWidthPx,
 }: SpaceThemeModalProps) {
   const t = useT();
   const titleId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const backdropCloseRef = useRef(false);
+  const { dialogRef, backdropCloseRef, dialogProps } = useSidebarDialog({
+    sidebarWidthPx,
+    onClose: (meta) => {
+      onPreview(null);
+      onClose(meta);
+    },
+  });
   const canvasRef = useRef<HTMLDivElement>(null);
   const waveRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<SpaceTheme>(() => createDefaultSpaceTheme(-1));
@@ -75,30 +81,6 @@ export function SpaceThemeModal({
       if (dialog.open) dialog.close();
     }
   }, [space, onPreview]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const handleClose = () => {
-      dialog.returnValue = '';
-      onPreview(null);
-      const backdropOutsideSidebar = backdropCloseRef.current;
-      backdropCloseRef.current = false;
-      onClose({ backdropOutsideSidebar });
-    };
-    const handlePointerDown = (e: PointerEvent) => {
-      const r = dialog.getBoundingClientRect();
-      const outsideDialog =
-        e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-      backdropCloseRef.current = outsideDialog && e.clientX > sidebarWidthPx + 14;
-    };
-    dialog.addEventListener('close', handleClose);
-    dialog.addEventListener('pointerdown', handlePointerDown);
-    return () => {
-      dialog.removeEventListener('close', handleClose);
-      dialog.removeEventListener('pointerdown', handlePointerDown);
-    };
-  }, [onClose, onPreview, sidebarWidthPx]);
 
   const updateDraft = (updater: (prev: SpaceTheme) => SpaceTheme) => {
     setDraft((prev) => {
@@ -224,12 +206,7 @@ export function SpaceThemeModal({
   const activeNode = draft.nodes[Math.min(selectedIdx, draft.nodes.length - 1)];
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      {...({ closedby: 'any' } as Record<string, string>)}
-      className="arcline-theme-dialog"
-    >
+    <dialog {...dialogProps} aria-labelledby={titleId} className="arcline-theme-dialog">
       <div className="flex flex-col gap-3.5 p-4" style={{ color: 'var(--ink)' }}>
         {/* Header + Arc Appearance Pills (Auto / Light / Dark) */}
         <div className="flex items-center justify-between gap-2">
