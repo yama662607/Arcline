@@ -13,7 +13,7 @@ interface FrameTokenEntry {
 
 const issuedFrameTokens = new Map<string, FrameTokenEntry>();
 let frameTokensHydrated = false;
-let frameTokensHydrationPromise: Promise<void> | null = null;
+let pending = Promise.resolve();
 
 function pruneExpiredFrameTokens(now: number): void {
   for (const [token, entry] of issuedFrameTokens) {
@@ -35,61 +35,58 @@ async function persistFrameTokens(): Promise<boolean> {
   }
 }
 
-async function ensureFrameTokensHydrated(): Promise<void> {
-  if (frameTokensHydrated) return;
-  if (!frameTokensHydrationPromise) {
-    frameTokensHydrationPromise = (async () => {
-      try {
-        const stored = await chrome.storage.session?.get?.(FRAME_TOKENS_SESSION_KEY);
-        const map = stored?.[FRAME_TOKENS_SESSION_KEY] as
-          | Record<string, FrameTokenEntry>
-          | undefined;
-        if (map && typeof map === 'object') {
-          const now = Date.now();
-          for (const [token, entry] of Object.entries(map)) {
-            if (entry && entry.expiresAt > now && !issuedFrameTokens.has(token)) {
-              issuedFrameTokens.set(token, entry);
-            }
-          }
-        }
-      } catch (err) {
-        debugWarn('frame-tokens: hydrate')(err);
-      } finally {
-        frameTokensHydrated = true;
+// Each write replaces the whole snapshot. A later write must not include a token whose
+// registration is still pending, or put a consumed token back after a successful check.
+function withTokens<T>(change: (now: number) => Promise<T>): Promise<T> {
+  const task = pending.then(async () => {
+    if (!frameTokensHydrated) {
+      const stored = await chrome.storage.session.get(FRAME_TOKENS_SESSION_KEY);
+      const entries = stored[FRAME_TOKENS_SESSION_KEY] as
+        | Record<string, FrameTokenEntry>
+        | undefined;
+      for (const [token, entry] of Object.entries(entries ?? {})) {
+        if (entry && entry.expiresAt > Date.now()) issuedFrameTokens.set(token, entry);
       }
-    })();
-  }
-  await frameTokensHydrationPromise;
+      frameTokensHydrated = true;
+    }
+    const now = Date.now();
+    pruneExpiredFrameTokens(now);
+    return change(now);
+  });
+  pending = task.then(
+    () => undefined,
+    () => undefined,
+  );
+  return task;
 }
 
-export async function issueFrameToken(kind: FrameKind, tabId: number): Promise<string> {
-  await ensureFrameTokensHydrated();
-  const now = Date.now();
-  pruneExpiredFrameTokens(now);
-  const bytes = new Uint8Array(16);
-  crypto.getRandomValues(bytes);
-  const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  issuedFrameTokens.set(token, { kind, tabId, expiresAt: now + FRAME_TOKEN_TTL_MS });
-  if (!(await persistFrameTokens())) {
-    issuedFrameTokens.delete(token);
-    throw new Error('Frame token could not be registered');
-  }
-  return token;
+export function issueFrameToken(kind: FrameKind, tabId: number): Promise<string> {
+  return withTokens(async (now) => {
+    const bytes = new Uint8Array(16);
+    crypto.getRandomValues(bytes);
+    const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+    issuedFrameTokens.set(token, { kind, tabId, expiresAt: now + FRAME_TOKEN_TTL_MS });
+    if (!(await persistFrameTokens())) {
+      issuedFrameTokens.delete(token);
+      throw new Error('Frame token could not be registered');
+    }
+    return token;
+  });
 }
 
-export async function verifyFrameToken(
+export function verifyFrameToken(
   token: string,
   kind: FrameKind,
   tabId: number | undefined,
 ): Promise<boolean> {
-  await ensureFrameTokensHydrated();
-  const now = Date.now();
-  pruneExpiredFrameTokens(now);
-  const entry = issuedFrameTokens.get(token);
-  if (!entry || entry.kind !== kind || entry.expiresAt <= now) return false;
-  if (tabId === undefined || entry.tabId !== tabId) return false;
-  // Claim before yielding so concurrent verifications cannot both succeed.
-  issuedFrameTokens.delete(token);
-  // The worker can restart immediately after this reply and hydrate from the saved map.
-  return persistFrameTokens();
+  return withTokens(async () => {
+    const entry = issuedFrameTokens.get(token);
+    if (!entry || entry.kind !== kind || tabId === undefined || entry.tabId !== tabId) return false;
+    issuedFrameTokens.delete(token);
+    // The worker can restart immediately after this reply and hydrate from the saved map.
+    return persistFrameTokens();
+  }).catch((error) => {
+    debugWarn('frame-tokens: verify')(error);
+    return false;
+  });
 }
