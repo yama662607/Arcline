@@ -56,3 +56,22 @@ test('moving a docked tab between windows rebinds its sidebar in both directions
   await expect(sidebar).toContainText('Changed after move');
   await expect(sidebar).not.toContainText('Arcline Page TARGET');
 });
+
+test('a live native panel registers its window again when the worker restarts', async ({
+  arcline,
+}) => {
+  const panel = await arcline.context.newPage();
+  await panel.goto(`chrome-extension://${arcline.extensionId}/sidepanel.html`);
+  await expect(panel.locator('[data-arcline-ready="true"]')).toBeVisible();
+  const reported = () =>
+    panel.evaluate(async () => {
+      const result = await chrome.runtime.sendMessage({ arclineGetZoom: true });
+      return result.nativeSidePanelOpen;
+    });
+  await expect.poll(reported).toBe(true);
+  const cdp = await arcline.context.newCDPSession(panel);
+  await cdp.send('ServiceWorker.enable');
+  await cdp.send('ServiceWorker.stopAllWorkers');
+  await expect.poll(reported, { timeout: 3000 }).toBe(true);
+  await expect(panel.locator('[data-arcline-ready="true"]')).toBeVisible();
+});

@@ -73,27 +73,39 @@ export function useSidebarHost({
   useEffect(() => {
     if (!isStandaloneNativeSidePanel || !chrome.runtime?.connect) return;
     let port: chrome.runtime.Port | undefined;
+    let retry: ReturnType<typeof setTimeout> | undefined;
     let disposed = false;
-    try {
-      port = chrome.runtime.connect({ name: 'arcline:native-sidepanel' });
-      port.onMessage.addListener((msg: unknown) => {
-        const data = msg as { type?: string } | undefined;
-        if (data?.type !== 'arcline:close-sidepanel') return;
-        window.close();
-      });
-      void chrome.windows
-        ?.getCurrent?.()
-        .then((win) => {
-          if (!disposed && typeof win?.id === 'number') {
-            port?.postMessage({ type: 'arcline:native-sidepanel-window', windowId: win.id });
-          }
-        })
-        .catch(() => undefined);
-    } catch {
-      return undefined;
-    }
+    const connect = () => {
+      if (disposed || !chrome.runtime?.id) return;
+      try {
+        const next = chrome.runtime.connect({ name: 'arcline:native-sidepanel' });
+        port = next;
+        next.onMessage.addListener((msg: unknown) => {
+          const data = msg as { type?: string } | undefined;
+          if (port === next && data?.type === 'arcline:close-sidepanel') window.close();
+        });
+        // The native document can outlive the worker and lose its port without unmounting.
+        next.onDisconnect.addListener(() => {
+          if (disposed || port !== next) return;
+          port = undefined;
+          retry = setTimeout(connect, 250);
+        });
+        void chrome.windows
+          .getCurrent()
+          .then((win) => {
+            if (!disposed && port === next && typeof win.id === 'number') {
+              next.postMessage({ type: 'arcline:native-sidepanel-window', windowId: win.id });
+            }
+          })
+          .catch(debugWarn('sidebar: register panel'));
+      } catch {
+        // The extension was invalidated while the document was still open.
+      }
+    };
+    connect();
     return () => {
       disposed = true;
+      clearTimeout(retry);
       port?.disconnect();
     };
   }, [isStandaloneNativeSidePanel]);

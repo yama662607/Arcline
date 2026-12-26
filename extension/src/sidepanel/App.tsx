@@ -38,6 +38,14 @@ function isRestrictedTabUrl(url?: string): boolean {
   return !url.includes('/empty-space.html');
 }
 
+// Keep the browser call in the click or swipe event, before any await.
+function openTemporaryPanel(windowId: number): void {
+  chrome.runtime
+    ?.sendMessage?.({ arclineSetSidePanelMode: 'auto-fallback' })
+    .catch(debugWarn('sidebar: set side panel mode'));
+  chrome.sidePanel?.open?.({ windowId }).catch(debugWarn('sidebar: sidePanel.open'));
+}
+
 export function App() {
   const t = useT();
   const { windowId, state, setState, settings, setSettings, archivedTabs, reload } = useSidebarData(
@@ -186,7 +194,7 @@ export function App() {
         // restricted page (e.g. brave://extensions), open the native Side Panel synchronously
         // within the wheel/click gesture so the sidebar remains seamlessly visible!
         if (isOverlay && isRestrictedTabUrl(effectiveUrl)) {
-          chrome.sidePanel?.open?.({ windowId }).catch(debugWarn('sidebar: sidePanel.open'));
+          openTemporaryPanel(windowId);
         }
 
         const hasRealTabs =
@@ -241,10 +249,7 @@ export function App() {
   const openRestrictedSidePanelIfNeeded = useCallback(
     (url?: string) => {
       if (!isOverlay || windowId === null || !isRestrictedTabUrl(url)) return;
-      chrome.runtime
-        ?.sendMessage?.({ arclineSetSidePanelMode: 'auto-fallback' })
-        .catch(debugWarn('sidebar: set side panel mode'));
-      chrome.sidePanel?.open?.({ windowId }).catch(debugWarn('sidebar: sidePanel.open'));
+      openTemporaryPanel(windowId);
       postToHost({ type: FRAME_MESSAGE.overlayClose });
     },
     [isOverlay, windowId],
@@ -258,7 +263,7 @@ export function App() {
     }
     // Brave collapses the native side panel. Leave the document painted until that finishes.
     chrome.runtime
-      ?.sendMessage?.({ arclineCloseNativeSidePanel: true })
+      ?.sendMessage?.({ arclineCloseNativeSidePanel: { windowId } })
       .catch(debugWarn('sidebar: close side panel'));
   }, [isOverlay, settings, windowId]);
 
@@ -319,8 +324,13 @@ export function App() {
         searchInputRef.current?.blur();
       } else if (e.key === 'Escape' && isOverlay && !overlayLocked && window.parent !== window) {
         postToHost({ type: FRAME_MESSAGE.overlayClose });
-      } else if (e.key === 'Escape' && isStandaloneNativeSidePanel && !overlayLocked) {
-        void sendCommand({ type: 'closeNativeSidePanel' });
+      } else if (
+        e.key === 'Escape' &&
+        isStandaloneNativeSidePanel &&
+        !overlayLocked &&
+        windowId !== null
+      ) {
+        void sendCommand({ type: 'closeNativeSidePanel', windowId });
       }
     };
     window.addEventListener('keydown', onKeyDown);

@@ -1,7 +1,12 @@
+import { createNativeSidePanels } from './native-side-panels';
 import { createSwitcherWindows } from './switcher-windows';
 import type { BrowserCommand, SpaceOrPinCommand } from '../core/browser-commands';
 import { debugFallback, debugWarn, initDebugLogging } from '../shared/debug-log';
-import { isOverlayCapableUrl, OverlayContinuityTracker } from '../core/overlay-continuity';
+import {
+  isOverlayCapableUrl,
+  isTransientBlankUrl,
+  OverlayContinuityTracker,
+} from '../core/overlay-continuity';
 import { completeSettings } from '../core/settings';
 import {
   HOTKEY_SWITCHER_LIMIT,
@@ -35,11 +40,7 @@ startNativeBridge(engine);
 const lastActiveTabByWindow = new Map<number, number>();
 const mruTabIdsByWindow = new Map<number, number[]>();
 const overlayContinuity = new OverlayContinuityTracker();
-const nativeSidePanelPorts = new Set<chrome.runtime.Port>();
-const nativeSidePanelWindowByPort = new Map<chrome.runtime.Port, number>();
-let nativeSidePanelConnections = 0;
-let nativeSidePanelMode: 'closed' | 'docked' | 'auto-fallback' = 'closed';
-let autoFallbackRequestedUntil = 0;
+const panels = createNativeSidePanels();
 let cachedCommandBarOpenMode: CommandBarOpenMode = 'popup';
 let cachedSidebarDocked = false;
 const commandBarTabs = createCommandBarTabController({
@@ -50,49 +51,6 @@ const commandBarTabs = createCommandBarTabController({
   getLastActiveTabId: (windowId) => lastActiveTabByWindow.get(windowId),
   getSettings: () => storage.getSettings(),
 });
-
-const SIDE_PANEL_MODE_KEY = 'arcline:sidePanelMode';
-
-function setNativeSidePanelMode(mode: 'closed' | 'docked' | 'auto-fallback'): void {
-  nativeSidePanelMode = mode;
-  chrome.storage.session
-    ?.set?.({ [SIDE_PANEL_MODE_KEY]: mode })
-    .catch(debugWarn('index: storage.session'));
-}
-
-void chrome.storage.session
-  ?.get?.(SIDE_PANEL_MODE_KEY)
-  .then((res) => {
-    const saved = res?.[SIDE_PANEL_MODE_KEY];
-    if (saved === 'docked' || saved === 'auto-fallback' || saved === 'closed') {
-      if (nativeSidePanelMode === 'closed') nativeSidePanelMode = saved;
-    }
-  })
-  .catch(debugWarn('index: restore side panel mode'));
-
-function isNativeSidePanelOpenForWindow(windowId?: number): boolean {
-  if (nativeSidePanelPorts.size === 0) return false;
-  if (windowId === undefined) return true;
-  for (const winId of nativeSidePanelWindowByPort.values()) {
-    if (winId === windowId) return true;
-  }
-  return false;
-}
-
-function broadcastNativeSidePanelState(open: boolean, windowId?: number): void {
-  chrome.tabs
-    .query(windowId !== undefined ? { windowId } : {})
-    .then((allTabs) => {
-      for (const t of allTabs) {
-        if (t.id !== undefined) {
-          chrome.tabs
-            .sendMessage(t.id, { arclineNativeSidePanel: open })
-            .catch(debugWarn('index: tabs.sendMessage'));
-        }
-      }
-    })
-    .catch(debugWarn('index: broadcast side panel state'));
-}
 
 // Hydrate cached commandBarOpenMode and active content tabs eagerly on Service Worker start
 // for 0-await Cmd+T popup interception
@@ -162,86 +120,8 @@ function notifyOverlayOpen(tabId: number): void {
   }, 110);
 }
 
-async function closeNativeSidePanel(windowId?: number): Promise<void> {
-  try {
-    // Ask matching side panel documents to window.close(). Brave then slides the whole panel
-    // shut, the same motion as opening it. Do not translate the page away first: the
-    // document background is transparent, so that flash shows the panel's white chrome.
-    const targets = [...nativeSidePanelPorts].filter((port) => {
-      if (windowId === undefined) return true;
-      const portWindowId = nativeSidePanelWindowByPort.get(port);
-      return portWindowId === undefined || portWindowId === windowId;
-    });
-    if (targets.length > 0) {
-      for (const port of targets) {
-        try {
-          port.postMessage({ type: 'arcline:close-sidepanel' });
-        } catch {
-          // Ignore an already disconnected port.
-        }
-      }
-      const deadline = Date.now() + 360;
-      while (targets.some((p) => nativeSidePanelPorts.has(p)) && Date.now() < deadline) {
-        await new Promise((r) => setTimeout(r, 20));
-      }
-    }
-    const remainingOtherWindow =
-      windowId !== undefined &&
-      [...nativeSidePanelPorts].some((p) => {
-        const portWindowId = nativeSidePanelWindowByPort.get(p);
-        return portWindowId !== undefined && portWindowId !== windowId;
-      });
-    // chrome.sidePanel.setOptions is global, so skip it when another window still holds a panel.
-    if (
-      !remainingOtherWindow &&
-      (nativeSidePanelPorts.size > 0 ||
-        nativeSidePanelConnections > 0 ||
-        nativeSidePanelMode !== 'closed')
-    ) {
-      await chrome.sidePanel.setOptions({ enabled: false });
-      await new Promise((r) => setTimeout(r, 35));
-      await chrome.sidePanel.setOptions({ path: 'sidepanel.html', enabled: true });
-      nativeSidePanelPorts.clear();
-      nativeSidePanelWindowByPort.clear();
-      nativeSidePanelConnections = 0;
-      setNativeSidePanelMode('closed');
-      broadcastNativeSidePanelState(false);
-    } else if (windowId !== undefined) {
-      broadcastNativeSidePanelState(false, windowId);
-    }
-  } catch (err) {
-    console.warn('[Arcline] closeNativeSidePanel failed', err);
-  }
-}
-
 chrome.runtime.onConnect.addListener((port) => {
-  if (tabSwitcherHost.onConnect(port)) return;
-  if (port.name !== 'arcline:native-sidepanel') return;
-  nativeSidePanelPorts.add(port);
-  nativeSidePanelConnections = nativeSidePanelPorts.size;
-  if (nativeSidePanelMode === 'closed') {
-    setNativeSidePanelMode(Date.now() < autoFallbackRequestedUntil ? 'auto-fallback' : 'docked');
-  }
-  port.onMessage.addListener((msg: unknown) => {
-    const data = msg as { type?: string; windowId?: number } | undefined;
-    if (data?.type !== 'arcline:native-sidepanel-window' || typeof data.windowId !== 'number') {
-      return;
-    }
-    nativeSidePanelWindowByPort.set(port, data.windowId);
-    broadcastNativeSidePanelState(true, data.windowId);
-  });
-  port.onDisconnect.addListener(() => {
-    const portWindowId = nativeSidePanelWindowByPort.get(port);
-    nativeSidePanelWindowByPort.delete(port);
-    nativeSidePanelPorts.delete(port);
-    nativeSidePanelConnections = nativeSidePanelPorts.size;
-    if (nativeSidePanelConnections === 0) {
-      setNativeSidePanelMode('closed');
-      broadcastNativeSidePanelState(false);
-    } else if (portWindowId !== undefined && !isNativeSidePanelOpenForWindow(portWindowId)) {
-      broadcastNativeSidePanelState(false, portWindowId);
-    }
-  });
+  if (!tabSwitcherHost.onConnect(port)) panels.connect(port);
 });
 
 function updateActionHintForTab(tabId: number, url?: string): void {
@@ -433,8 +313,8 @@ function toggleSidebar(tab: chrome.tabs.Tab): void {
 
   // 1. The browser's Side Panel is open in this window -> close it. On a page Arcline cannot draw in
   //    it stands in for the docked sidebar, so the setting goes off too.
-  if (isNativeSidePanelOpenForWindow(windowId)) {
-    void closeNativeSidePanel(windowId);
+  if (panels.isOpen(windowId)) {
+    void panels.close(windowId);
     if (!inPage) void setSidebarDocked(false);
     return;
   }
@@ -448,15 +328,12 @@ function toggleSidebar(tab: chrome.tabs.Tab): void {
   // 3. Any other page (brave://, the Web Store): the Side Panel stands in until the next ordinary
   //    page docks the sidebar itself.
   void setSidebarDocked(true);
-  setNativeSidePanelMode('auto-fallback');
+  panels.requested(windowId, 'auto-fallback');
   overlayContinuity.setWindowOpen(windowId, false);
-  chrome.sidePanel
-    .open({ windowId })
-    .then(() => broadcastNativeSidePanelState(true, windowId))
-    .catch((err: unknown) => {
-      setNativeSidePanelMode('closed');
-      console.warn('[Arcline] sidePanel.open failed', err);
-    });
+  chrome.sidePanel.open({ windowId }).catch((err: unknown) => {
+    panels.failed(windowId);
+    console.warn('[Arcline] sidePanel.open failed', err);
+  });
 }
 
 // NOTE: Do NOT mark this listener `async` before calling `chrome.sidePanel.open()` —
@@ -507,14 +384,12 @@ chrome.tabs.onCreated.addListener((tab) => {
 });
 
 function openNativeFallback(tabId: number, windowId: number) {
-  setNativeSidePanelMode('auto-fallback');
+  panels.requested(windowId, 'auto-fallback');
   chrome.sidePanel.open({ tabId }).catch((err: unknown) => {
     debugWarn('index: sidePanel.open tab')(err);
     chrome.sidePanel.open({ windowId }).catch((fallbackErr: unknown) => {
       debugWarn('index: sidePanel.open window')(fallbackErr);
-      if (nativeSidePanelConnections === 0 && Date.now() >= autoFallbackRequestedUntil) {
-        setNativeSidePanelMode('closed');
-      }
+      panels.failed(windowId);
     });
   });
 }
@@ -546,12 +421,14 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
   chrome.tabs
     .get(tabId)
     .then((t) => {
+      if (!t.active || t.windowId !== windowId || lastActiveTabByWindow.get(windowId) !== tabId)
+        return;
       const url = t.url ?? t.pendingUrl;
       if (isReturnableContentUrl(url)) {
         commandBarTabs.noteContentTab(windowId, tabId, url);
       }
       updateActionHintForTab(tabId, url);
-      const isAutoFallback = nativeSidePanelMode === 'auto-fallback';
+      const isAutoFallback = panels.isFallback(windowId);
       const { shouldOpenOverlay, shouldCloseNativeSidePanel } = overlayContinuity.onTabActivated(
         windowId,
         url,
@@ -559,9 +436,8 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
       );
       // Only auto-close the native Side Panel if it was opened as a temporary auto-fallback for a
       // restricted page — when the user docked it with the toggle shortcut / Dock button, keep it open!
-      if (shouldCloseNativeSidePanel && nativeSidePanelMode === 'auto-fallback') {
-        autoFallbackRequestedUntil = 0;
-        void closeNativeSidePanel().then(() => {
+      if (shouldCloseNativeSidePanel && isAutoFallback) {
+        void panels.close(windowId).then(() => {
           if (shouldOpenOverlay) {
             setTimeout(() => notifyOverlayOpen(tabId), 40);
           }
@@ -570,15 +446,14 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
       }
       // Best-effort auto-dock when switching to a restricted non-HTTP page (e.g. brave://, chrome://)
       if (
-        url &&
+        !isTransientBlankUrl(url) &&
         !isOverlayCapableUrl(url) &&
         !isNativeNewTabUrl(url) &&
-        nativeSidePanelConnections === 0 &&
-        Date.now() >= autoFallbackRequestedUntil
+        panels.canOpen(windowId)
       ) {
         openNativeFallback(tabId, windowId);
       }
-      if (shouldOpenOverlay && nativeSidePanelConnections === 0) {
+      if (shouldOpenOverlay && !panels.isOpen(windowId)) {
         notifyOverlayOpen(tabId);
       }
     })
@@ -595,21 +470,24 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
     updateActionHintForTab(tabId, changeInfo.url);
     if (
       tab.active &&
+      !isTransientBlankUrl(changeInfo.url) &&
       !isOverlayCapableUrl(changeInfo.url) &&
       !isNativeNewTabUrl(changeInfo.url) &&
-      nativeSidePanelConnections === 0 &&
-      Date.now() >= autoFallbackRequestedUntil
+      panels.canOpen(tab.windowId)
     ) {
       openNativeFallback(tabId, tab.windowId);
     } else if (
       tab.active &&
       isOverlayCapableUrl(changeInfo.url) &&
-      nativeSidePanelConnections > 0 &&
-      nativeSidePanelMode === 'auto-fallback'
+      panels.isFallback(tab.windowId)
     ) {
-      void closeNativeSidePanel().then(() => {
-        overlayContinuity.setWindowOpen(tab.windowId, true);
-        setTimeout(() => notifyOverlayOpen(tabId), 40);
+      const { shouldOpenOverlay } = overlayContinuity.onTabActivated(
+        tab.windowId,
+        changeInfo.url,
+        true,
+      );
+      void panels.close(tab.windowId).then(() => {
+        if (shouldOpenOverlay) setTimeout(() => notifyOverlayOpen(tabId), 40);
       });
     }
     engine
@@ -641,10 +519,15 @@ chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
 
 chrome.tabs.onAttached.addListener((_tabId, attachInfo) => {
   engine.scheduleReconcile(attachInfo.newWindowId);
+  panels.broadcast(attachInfo.newWindowId);
 });
 
-chrome.tabs.onDetached.addListener((_tabId, detachInfo) => {
-  engine.scheduleReconcile(detachInfo.oldWindowId);
+chrome.tabs.onDetached.addListener((tabId, { oldWindowId }) => {
+  commandBarTabs.forgetTab(oldWindowId, tabId);
+  if (lastActiveTabByWindow.get(oldWindowId) === tabId) lastActiveTabByWindow.delete(oldWindowId);
+  const mru = mruTabIdsByWindow.get(oldWindowId);
+  if (mru) mruTabIdsByWindow.set(oldWindowId, removeMruTab(mru, tabId));
+  engine.scheduleReconcile(oldWindowId);
 });
 
 chrome.windows.onFocusChanged.addListener((focusedWindowId) => {
@@ -657,6 +540,7 @@ chrome.windows.onRemoved.addListener((windowId) => {
   lastActiveTabByWindow.delete(windowId);
   commandBarTabs.forgetWindow(windowId);
   mruTabIdsByWindow.delete(windowId);
+  panels.forget(windowId);
   overlayContinuity.onWindowRemoved(windowId);
 });
 
@@ -682,14 +566,11 @@ listenToRuntimeRoutes({
   overlayContinuity,
   tabStateHydrated,
   mruForWindow: (windowId) => mruTabIdsByWindow.get(windowId) ?? [],
-  nativeSidePanelOpen: (windowId?: number) => isNativeSidePanelOpenForWindow(windowId),
-  setNativeSidePanelMode,
-  closeNativeSidePanel,
+  nativeSidePanelOpen: panels.isOpen,
+  setNativeSidePanelMode: panels.requested,
+  closeNativeSidePanel: panels.close,
   notifyOverlayOpen,
   runOpenCommandBar,
   runSpaceOrPinCommand,
-  armAutoFallback: (mode) => {
-    autoFallbackRequestedUntil = mode === 'auto-fallback' ? Date.now() + 2500 : 0;
-  },
   tabSwitcher: tabSwitcherHost,
 });

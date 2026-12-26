@@ -25,7 +25,11 @@ import { issueFrameToken, verifyFrameToken } from './frame-tokens';
 import { createRuntimeRouter, is, type RouteTable } from './runtime-router';
 import type { createTabSwitcherHost } from './tab-switcher-host';
 
-type SidePanelMode = 'closed' | 'docked' | 'auto-fallback';
+type SidePanelMode = 'docked' | 'auto-fallback';
+
+function isWindowId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0;
+}
 
 export interface RuntimeRouteDeps {
   engine: Engine;
@@ -33,12 +37,11 @@ export interface RuntimeRouteDeps {
   tabStateHydrated: Promise<void>;
   mruForWindow(windowId: number): readonly number[];
   nativeSidePanelOpen(windowId?: number): boolean;
-  setNativeSidePanelMode(mode: SidePanelMode): void;
-  closeNativeSidePanel(): Promise<void>;
+  setNativeSidePanelMode(windowId: number, mode: SidePanelMode): void;
+  closeNativeSidePanel(windowId: number): Promise<void>;
   notifyOverlayOpen(tabId: number): void;
   runOpenCommandBar(tab?: chrome.tabs.Tab): Promise<void>;
   runSpaceOrPinCommand(command: SpaceOrPinCommand, tab?: chrome.tabs.Tab): Promise<void>;
-  armAutoFallback(mode: 'docked' | 'auto-fallback'): void;
   tabSwitcher: Pick<ReturnType<typeof createTabSwitcherHost>, 'onCommand' | 'onPageInput'>;
 }
 
@@ -126,18 +129,11 @@ async function runWallpaperRpc(rpc: WallpaperRpcMessage): Promise<unknown> {
 
 async function closeNativeSidePanelAndMaybeReopen(
   deps: RuntimeRouteDeps,
-  opts: { reopenFloatingOverlay?: boolean; windowId?: number },
+  winId: number,
+  reopen = false,
 ): Promise<void> {
-  await deps.closeNativeSidePanel();
-  if (!opts.reopenFloatingOverlay) return;
-  const winId =
-    opts.windowId ??
-    (
-      await chrome.windows
-        .getLastFocused({ windowTypes: ['normal'] })
-        .catch(debugWarn('routes: windows.getLastFocused'))
-    )?.id;
-  if (winId === undefined) return;
+  await deps.closeNativeSidePanel(winId);
+  if (!reopen) return;
   const [activeTab] = await chrome.tabs
     .query({ active: true, windowId: winId })
     .catch(debugFallback('routes: tabs.query', [] as chrome.tabs.Tab[]));
@@ -251,18 +247,25 @@ export function createRuntimeRoutes(
     arclineSetSidePanelMode: {
       policy: 'extensionPage',
       validate: is.literal('docked', 'auto-fallback'),
-      handle: (mode: 'docked' | 'auto-fallback') => {
-        deps.armAutoFallback(mode);
-        deps.setNativeSidePanelMode(mode);
+      handle: (mode: SidePanelMode, sender) => {
+        const id = sender.tab?.windowId;
+        if (!isWindowId(id)) return { ok: false, error: 'Missing panel window' };
+        deps.setNativeSidePanelMode(id, mode);
         return { ok: true };
       },
     },
     arclineCloseNativeSidePanel: {
       policy: 'extensionPage',
       validate: (v): v is true | { reopenFloatingOverlay?: boolean; windowId?: number } =>
-        v === true || is.object(v),
-      handle: async (p: true | { reopenFloatingOverlay?: boolean; windowId?: number }) => {
-        await closeNativeSidePanelAndMaybeReopen(deps, p === true ? {} : p);
+        v === true ||
+        (is.object(v) &&
+          (v.windowId === undefined || isWindowId(v.windowId)) &&
+          (v.reopenFloatingOverlay === undefined || typeof v.reopenFloatingOverlay === 'boolean')),
+      handle: async (p: true | { reopenFloatingOverlay?: boolean; windowId?: number }, sender) => {
+        const options = p === true ? {} : p;
+        const id = sender.tab?.windowId ?? options.windowId;
+        if (!isWindowId(id)) return { ok: false, error: 'Missing panel window' };
+        await closeNativeSidePanelAndMaybeReopen(deps, id, options.reopenFloatingOverlay);
         return { ok: true };
       },
     },
@@ -290,9 +293,11 @@ export function createRuntimeRoutes(
     arclineCommand: {
       policy: 'extensionPage',
       validate: (v): v is Command => is.object(v) && is.string(v.type),
-      handle: async (cmd: Command) => {
+      handle: async (cmd: Command, sender) => {
         if (cmd.type === 'closeNativeSidePanel') {
-          await deps.closeNativeSidePanel();
+          const id = sender.tab?.windowId ?? cmd.windowId;
+          if (!isWindowId(id)) return { ok: false, error: 'Missing panel window' };
+          await deps.closeNativeSidePanel(id);
           return { ok: true };
         }
         try {
