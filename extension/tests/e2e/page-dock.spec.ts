@@ -1194,6 +1194,97 @@ test.describe('Sidebar docked in the page', () => {
     ).toBe(true);
   });
 
+  test('only the pointer dragging the handle can resize a docked sidebar', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      '<!doctype html><body style="margin:0">Drag</body>',
+    );
+    const handle = page.locator('#arcline-overlay-host [data-arcline-resize]');
+    await expect(handle).toBeVisible();
+    await handle.evaluate((el) => {
+      for (const [type, clientX] of [
+        ['pointerdown', 276],
+        ['pointermove', 520],
+        ['pointerup', 520],
+      ] as const) {
+        el.dispatchEvent(
+          new PointerEvent(type, {
+            bubbles: true,
+            composed: true,
+            clientX,
+            pointerId: 1,
+            isPrimary: true,
+          }),
+        );
+      }
+    });
+    expect(await pageLeft(page)).toBe(SIDEBAR);
+    await page.mouse.move(SIDEBAR - 4, 200);
+    await page.mouse.down();
+    await page.mouse.move(350, 200);
+    await expect.poll(() => pageLeft(page)).toBe(350);
+    await page.evaluate(() => {
+      for (const type of ['pointermove', 'pointerup'])
+        window.dispatchEvent(new PointerEvent(type, { clientX: 520, pointerId: 1 }));
+    });
+    expect(await pageLeft(page)).toBe(350);
+    await page.mouse.move(390, 200);
+    await page.mouse.up();
+    await expect.poll(async () => (await arcline.getSettings()).overlayWidthPx).toBe(390);
+  });
+
+  test('a cancelled touch resize removes the badge and restores the saved width', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      '<!doctype html><body style="margin:0">Touch</body>',
+    );
+    const frame = page.locator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    await expect(frame.contentFrame().locator('[data-arcline-ready="true"]')).toBeVisible();
+    const cdp = await arcline.context.newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const drag = (type: 'touchStart' | 'touchMove' | 'touchCancel', x?: number) =>
+      cdp.send('Input.dispatchTouchEvent', {
+        type,
+        touchPoints: x === undefined ? [] : [{ x, y: 320 }],
+      });
+    await drag('touchStart', SIDEBAR - 4);
+    await drag('touchMove', 365);
+    await expect.poll(() => pageLeft(page), { timeout: 1500 }).toBe(365);
+    expect((await arcline.getSettings()).overlayWidthPx).toBe(SIDEBAR);
+    await drag('touchCancel');
+    await expect.poll(() => pageLeft(page), { timeout: 1500 }).toBe(SIDEBAR);
+    await expect(page.locator('#arcline-overlay-host .arcline-resize-badge.visible')).toHaveCount(
+      0,
+    );
+    await expect(frame).toHaveCSS('pointer-events', 'auto');
+    await page.mouse.move(482, 220);
+    expect(await pageLeft(page)).toBe(SIDEBAR);
+    expect((await arcline.getSettings()).overlayWidthPx).toBe(SIDEBAR);
+  });
+
+  test('dragging in a narrow window stops before the dock would disappear', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      '<!doctype html><body style="margin:0">Narrow</body>',
+      720,
+    );
+    await expect.poll(() => pageLeft(page)).toBe(SIDEBAR);
+    await page.mouse.move(SIDEBAR - 4, 200);
+    await page.mouse.down();
+    await page.mouse.move(535, 200);
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await arcline.getSettings()).overlayWidthPx, { timeout: 1500 })
+      .toBe(360);
+    await expect.poll(() => sidebarRect(page)).toEqual({ left: 0, right: 360 });
+    expect(await pageLeft(page)).toBe(360);
+  });
+
   test('scrolling inside the docked sidebar or resize edge never scrolls the page', async ({
     arcline,
   }) => {

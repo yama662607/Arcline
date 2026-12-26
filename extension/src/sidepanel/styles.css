@@ -272,6 +272,7 @@ body,
 }
 
 .arcline-native-resize {
+  touch-action: none;
   position: absolute;
   top: 0;
   bottom: 0;

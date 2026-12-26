@@ -1,5 +1,6 @@
 import { HelpCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { trackResizeDrag } from '../../shared/resize-drag';
 import { useT } from '../../shared/i18n';
 
 const MIN_WIDTH_PX = 220;
@@ -27,6 +28,8 @@ export function NativeSidePanelChrome({
   const [helpOpen, setHelpOpen] = useState(false);
   const helpRef = useRef<HTMLDivElement>(null);
   const helpBtnRef = useRef<HTMLButtonElement>(null);
+  const cancelResize = useRef<(() => void) | null>(null);
+  useEffect(() => () => cancelResize.current?.(), []);
   const widthRef = useRef(widthPx);
   widthRef.current = widthPx;
 
@@ -82,7 +85,13 @@ export function NativeSidePanelChrome({
         className={`arcline-native-resize${resizingWidth !== null ? ' is-resizing' : ''}`}
         style={{ left: Math.max(0, effectiveWidth - 4) }}
         onPointerDown={(startEvent) => {
-          if (startEvent.button !== 0) return;
+          if (
+            !startEvent.isTrusted ||
+            !startEvent.isPrimary ||
+            startEvent.button !== 0 ||
+            cancelResize.current
+          )
+            return;
           startEvent.preventDefault();
           startEvent.stopPropagation();
           const startWidth = widthRef.current;
@@ -90,30 +99,24 @@ export function NativeSidePanelChrome({
           let latest = clampWidth(startWidth);
           let moved = false;
           setResizingWidth(clampWidth(startWidth));
-          const onMove = (ev: PointerEvent) => {
-            if (!moved && Math.abs(ev.clientX - startClientX) < 1) return;
-            moved = true;
-            latest = clampWidth(ev.clientX);
-            setResizingWidth(latest);
-            onResizeWidth(latest);
-          };
-          const cleanup = () => {
-            window.removeEventListener('pointermove', onMove, true);
-            window.removeEventListener('pointerup', onUp, true);
-            window.removeEventListener('pointercancel', onCancel, true);
-            setResizingWidth(null);
-          };
-          const onUp = () => {
-            cleanup();
-            if (moved && latest !== startWidth) onCommitWidth(latest);
-          };
-          const onCancel = () => {
-            cleanup();
-            if (moved) onResizeWidth(startWidth);
-          };
-          window.addEventListener('pointermove', onMove, true);
-          window.addEventListener('pointerup', onUp, true);
-          window.addEventListener('pointercancel', onCancel, true);
+          cancelResize.current = trackResizeDrag(
+            startEvent.currentTarget,
+            startEvent.nativeEvent,
+            (clientX) => {
+              if (!moved && Math.abs(clientX - startClientX) < 1) return;
+              moved = true;
+              latest = clampWidth(clientX);
+              setResizingWidth(latest);
+              onResizeWidth(latest);
+            },
+            (commit) => {
+              cancelResize.current = null;
+              setResizingWidth(null);
+              if (!moved) return;
+              if (!commit) onResizeWidth(startWidth);
+              else if (latest !== startWidth) onCommitWidth(latest);
+            },
+          );
         }}
       />
 

@@ -3,6 +3,7 @@ import { CUSTOM_ACTION_COMMANDS, type TriggerCommand } from '../core/browser-com
 import { debugWarn, initDebugLogging } from '../shared/debug-log';
 import { EdgeHoverMachine } from '../core/edge-hover';
 import { FRAME_TOKEN_REQUEST, type FrameTokenMessage } from '../shared/frame-auth';
+import { trackResizeDrag } from '../shared/resize-drag';
 import { IS_MAC } from '../core/platform';
 import {
   completeSettings,
@@ -382,6 +383,7 @@ import { createPageFit } from './page-fit';
         bottom: 0;
         width: 8px;
         cursor: ew-resize;
+        touch-action: none;
         background: transparent;
         display: flex;
         align-items: center;
@@ -552,6 +554,7 @@ import { createPageFit } from './page-fit';
 
   function setStageExpanded(expanded: boolean): void {
     if (stageExpanded === expanded) return;
+    cancelResize?.();
     stageExpanded = expanded && isSidebarShown();
     previewRevision += 1;
     if (stageExpanded) {
@@ -606,6 +609,7 @@ import { createPageFit } from './page-fit';
     if (disposed || !document.documentElement) return;
     if (hostEl?.isConnected) return;
 
+    cancelResize?.();
     const host = document.createElement('div');
     host.id = HOST_ID;
     host.setAttribute('data-arcline-overlay', 'true');
@@ -673,24 +677,30 @@ import { createPageFit } from './page-fit';
     // full-viewport stage shrinks, Chromium fires enter here for the page's last pointer position,
     // which is stale (often the edge the sidebar was opened from) and would cancel the close.
     const onEdgeEnter = (e: PointerEvent | MouseEvent) => {
+      if (!e.isTrusted) return;
       if (document.hidden || tabHidden || nativeSidePanelOpen || unloadTimer !== undefined) return;
       if (machine.isOpen) return;
       machine.handlePointerMove(1, e.buttons);
     };
     edge.addEventListener('pointerenter', onEdgeEnter);
     edge.addEventListener('mouseenter', onEdgeEnter);
-    edge.addEventListener('click', () => {
+    edge.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
       if (!document.hidden && !tabHidden && !nativeSidePanelOpen && settings.edgeHoverEnabled) {
         machine.forceOpen();
       }
     });
 
-    panel.addEventListener('pointerenter', () => {
+    panel.addEventListener('pointerenter', (e) => {
+      if (!e.isTrusted) return;
       sidebarToldPointerOutside = false;
       machine.handlePointerEnterPanel();
     });
-    panel.addEventListener('mouseenter', () => machine.handlePointerEnterPanel());
+    panel.addEventListener('mouseenter', (e) => {
+      if (e.isTrusted) machine.handlePointerEnterPanel();
+    });
     panel.addEventListener('pointerleave', (e) => {
+      if (!e.isTrusted) return;
       // May come from a stale pointer position after the stage shrinks, so it does not count as the
       // one page-move notice below; an extra notice only makes the sidebar wait for a real move.
       if (e.relatedTarget !== iframeEl) postToSidebar({ type: FRAME_MESSAGE.hostPointerOutside });
@@ -726,9 +736,20 @@ import { createPageFit } from './page-fit';
     }
   }
 
+  let cancelResize: (() => void) | undefined;
+
   function wireResizeHandle(handle: HTMLDivElement): void {
     handle.addEventListener('pointerdown', (startEvent) => {
-      if (startEvent.button !== 0 || !panelEl) return;
+      if (
+        !startEvent.isTrusted ||
+        !startEvent.isPrimary ||
+        startEvent.button !== 0 ||
+        !panelEl ||
+        cancelResize ||
+        !isSidebarShown()
+      )
+        return;
+      const initial = settings.overlayWidthPx;
       startEvent.preventDefault();
       startEvent.stopPropagation();
       previewRevision += 1;
@@ -741,32 +762,38 @@ import { createPageFit } from './page-fit';
         resizeBadgeEl.classList.add('visible');
       }
 
-      const onMove = (ev: PointerEvent) => {
-        const nextWidth = Math.max(
-          220,
-          Math.min(560, Math.round(toUnzoomedPx(ev.clientX) - (docked ? 0 : 8))),
-        );
-        settings = { ...settings, overlayWidthPx: nextWidth };
+      const resize = (width: number) => {
+        if (width === settings.overlayWidthPx) return;
+        settings = { ...settings, overlayWidthPx: width };
         applyDimensions();
         machine.updateConfig(currentConfig());
         if (resizeBadgeEl) {
-          resizeBadgeEl.textContent = `${nextWidth}px`;
-          resizeBadgeEl.style.left = `${nextWidth + 16}px`;
+          resizeBadgeEl.textContent = `${width}px`;
+          resizeBadgeEl.style.left = `${width + 16}px`;
         }
       };
-
-      const onUp = () => {
-        window.removeEventListener('pointermove', onMove, true);
-        window.removeEventListener('pointerup', onUp, true);
-        panelEl?.classList.remove('resizing');
-        resizeBadgeEl?.classList.remove('visible');
-        if (iframeEl) iframeEl.style.pointerEvents = '';
-        machine.setResizing(false);
-        void persistSettings({ overlayWidthPx: settings.overlayWidthPx });
-      };
-
-      window.addEventListener('pointermove', onMove, true);
-      window.addEventListener('pointerup', onUp, true);
+      cancelResize = trackResizeDrag(
+        handle,
+        startEvent,
+        (clientX) => {
+          const max = docked
+            ? Math.min(560, Math.floor(toUnzoomedPx(window.innerWidth) - MIN_DOCKED_PAGE_PX))
+            : 560;
+          resize(
+            Math.max(220, Math.min(max, Math.round(toUnzoomedPx(clientX) - (docked ? 0 : 8)))),
+          );
+        },
+        (commit) => {
+          cancelResize = undefined;
+          panelEl?.classList.remove('resizing');
+          resizeBadgeEl?.classList.remove('visible');
+          if (iframeEl) iframeEl.style.pointerEvents = '';
+          machine.setResizing(false);
+          if (!commit) resize(initial);
+          else if (settings.overlayWidthPx !== initial)
+            void persistSettings({ overlayWidthPx: settings.overlayWidthPx });
+        },
+      );
     });
   }
 
@@ -804,6 +831,7 @@ import { createPageFit } from './page-fit';
     if (disposed || (settings.sidebarDocked && !zoomKnown)) return;
     const next = settings.sidebarDocked && !nativeSidePanelOpen && canDockHere();
     if (next !== docked) {
+      cancelResize?.();
       const keepStage = stageExpanded;
       docked = next;
       previewRevision += 1;
@@ -939,7 +967,8 @@ import { createPageFit } from './page-fit';
     reloadBtn.type = 'button';
     reloadBtn.className = 'arcline-reload-btn';
     reloadBtn.textContent = isJa ? 'ページを再読み込み' : 'Reload page';
-    reloadBtn.addEventListener('click', () => {
+    reloadBtn.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
       window.location.reload();
     });
 
@@ -947,7 +976,8 @@ import { createPageFit } from './page-fit';
     dismissBtn.type = 'button';
     dismissBtn.className = 'arcline-reload-dismiss';
     dismissBtn.textContent = isJa ? '閉じる' : 'Close';
-    dismissBtn.addEventListener('click', () => {
+    dismissBtn.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
       // Docked, the page gets the sidebar's place back.
       if (docked) cleanup();
       else machine.forceClose();
@@ -1495,6 +1525,7 @@ import { createPageFit } from './page-fit';
 
   function cleanup(): void {
     if (disposed) return;
+    cancelResize?.();
     disposed = true;
     machine.dispose();
     if (unloadTimer) clearTimeout(unloadTimer);
@@ -1542,9 +1573,10 @@ import { createPageFit } from './page-fit';
   }
 
   const onPointerMove = (e: PointerEvent) => {
+    if (!e.isTrusted) return;
     tabHidden = false;
     // A release this page did not hear as a keyup still shows as a move without the modifier.
-    if (switcherSession && e.isTrusted && noHotkeyModifierHeld(e)) {
+    if (switcherSession && noHotkeyModifierHeld(e)) {
       sendSwitcherInput({ type: 'release' });
     }
     const unzoomedX = toUnzoomedPx(e.clientX);
@@ -1572,19 +1604,23 @@ import { createPageFit } from './page-fit';
   }
 
   const onPointerDown = (e: PointerEvent) => {
+    if (!e.isTrusted) return;
     handleOutsideInteraction(e.target, e.clientX);
   };
 
   const onMouseDown = (e: MouseEvent) => {
+    if (!e.isTrusted) return;
     handleOutsideInteraction(e.target, e.clientX);
   };
 
   const onTouchStart = (e: TouchEvent) => {
+    if (!e.isTrusted) return;
     const touch = e.touches[0];
     handleOutsideInteraction(e.target, touch ? touch.clientX : settings.overlayWidthPx + 100);
   };
 
-  const onWindowBlur = () => {
+  const onWindowBlur = (e: Event) => {
+    if (!e.isTrusted) return;
     hotkeyModifiers = 'unknown';
     if (switcherSession) {
       // A click into the switcher's own frame moves focus there, and the frame forwards input.
@@ -1606,6 +1642,7 @@ import { createPageFit } from './page-fit';
   };
 
   const onPointerUp = (e: PointerEvent) => {
+    if (!e.isTrusted) return;
     machine.handlePointerUp(toUnzoomedPx(e.clientX));
   };
 
@@ -1685,7 +1722,8 @@ import { createPageFit } from './page-fit';
     sendSwitcherInput({ type: 'release' });
   };
 
-  const onDocumentPointerLeave = () => {
+  const onDocumentPointerLeave = (e: Event) => {
+    if (!e.isTrusted) return;
     machine.handleDocumentPointerLeave();
   };
 
@@ -1799,6 +1837,7 @@ import { createPageFit } from './page-fit';
   const DOCKED_FRAME_KEEP_MS = 3 * 60_000;
 
   function performTabHiddenUnload(): void {
+    cancelResize?.();
     tabHidden = true;
     hotkeyModifiers = 'unknown';
     sendSwitcherInput({ type: 'dismiss' });
@@ -1881,6 +1920,7 @@ import { createPageFit } from './page-fit';
     if (changes[DOCKED_BACKGROUND_KEY])
       setDockedBackground(changes[DOCKED_BACKGROUND_KEY].newValue);
     if (!changes[SETTINGS_KEY]) return;
+    cancelResize?.();
     settings = completeSettings(changes[SETTINGS_KEY].newValue as Partial<Settings> | undefined);
     machine.updateConfig(currentConfig());
     syncDock();
