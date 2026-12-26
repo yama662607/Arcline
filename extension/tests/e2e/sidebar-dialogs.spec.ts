@@ -27,7 +27,22 @@ test('without closedBy, only a press and release on the backdrop dismisses sideb
     await panel.mouse.move(box.x + 20, box.y + 12);
     await panel.mouse.up();
     await expect(dialog).toBeVisible();
+    await panel.mouse.down();
+    await panel.mouse.move(2, 2);
+    await panel.mouse.up();
+    await expect(dialog).toBeVisible();
     await panel.mouse.click(2, 2);
+    await expect(dialog).toHaveCount(0);
+    await panel.getByRole('button', { name }).click();
+    await expect(dialog).toBeVisible();
+    await dialog.evaluate((el) => el.removeAttribute('closedby'));
+    await panel.mouse.move(2, 2);
+    await panel.mouse.down();
+    // Settings can change while the pointer is down, rerendering the sidebar.
+    const showTopBar = name !== 'テーマカラーを編集';
+    await arcline.setSettings({ showTopBar });
+    await expect(panel.locator('header input[type=search]')).toHaveCount(showTopBar ? 1 : 0);
+    await panel.mouse.up();
     await expect(dialog).toHaveCount(0);
   }
 });

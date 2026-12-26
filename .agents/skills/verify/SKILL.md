@@ -48,7 +48,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Feature | Check |
 | --- | --- |
 | Spaces, pins, favorites derived from bookmarks | quick: `derive`, `engine` |
-| Move to another Space | quick: `sidebar-menus`, e2e: `edge-hover` (folder submenu) |
+| Move to another Space | quick: `sidebar-menus`, e2e: `sidebar-menus` (pin, folder and live tab destinations), `edge-hover` (tab submenu) |
 | Sidebar dialogs (Settings, Theme, Space) | e2e: `sidebar-dialogs` (simulated missing `closedBy`), `edge-hover` (native dismiss), `sidebar-workflows` |
 | Settings tabs share swipe and empty-page toggles, keep archive queries and import errors | e2e: `sidebar-dialogs` |
 | Pin and tab drop zones, folder targets | quick: `drag`, e2e: `pinned-drag` (saved parent), `favorites-reorder` |
