@@ -932,13 +932,73 @@ test.describe('Sidebar docked in the page', () => {
         .getElementById('arcline-overlay-host')
         ?.shadowRoot?.querySelector<HTMLIFrameElement>('iframe[title="Arcline Sidebar"]');
       iframe?.contentWindow?.postMessage(
-        { type: 'arcline:host-metrics', sidebarWidth: 280, docked: false },
+        { type: 'arcline:host-metrics', sidebarWidth: 500, docked: false },
         '*',
       );
       await new Promise((r) => setTimeout(r, 250));
       return seen;
     });
     expect(leaked).toEqual([]);
+    const width = await sidebar
+      .locator('.arcline-shell')
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--arcline-sidebar-w'));
+    expect(width).toBe(`${SIDEBAR}px`);
+  });
+
+  test('a floating sidebar keeps its theme out of public messages and host styles', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: false, overlayWidthPx: SIDEBAR, theme: 'light' });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Hover privacy</title>
+      <body><script>
+        window.heard = [];
+        addEventListener('message', event => heard.push(JSON.stringify(event.data)));
+      </script>`,
+    );
+    await page.locator('#arcline-overlay-host').waitFor();
+    await page.mouse.move(1, 250);
+    const shell = page.frameLocator('#arcline-overlay-host iframe').locator('.arcline-shell');
+    await expect(shell).toHaveAttribute('data-arcline-mode', 'overlay');
+    await arcline.setSettings({ theme: 'dark' });
+    await expect
+      .poll(() => shell.evaluate(() => document.documentElement.dataset.theme))
+      .toBe('dark');
+    await page.waitForTimeout(200);
+    const publicData = await page.evaluate(() => {
+      const root = document.getElementById('arcline-overlay-host')?.shadowRoot;
+      const { heard } = window as unknown as { heard: string[] };
+      return [...heard, root?.querySelector('.arcline-glass-backing')?.getAttribute('style')].join(
+        ' ',
+      );
+    });
+    expect(publicData).not.toMatch(/overlay-scheme|background|gradient|[0-9a-f]{32}/i);
+  });
+
+  test('previewing a theme does not replace the saved docked background', async ({ arcline }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(arcline, '<!doctype html><title>Draft</title><body>page');
+    const sidebar = page.frameLocator('#arcline-overlay-host iframe[title="Arcline Sidebar"]');
+    const shell = sidebar.locator('.arcline-shell');
+    const saved = () =>
+      arcline.worker.evaluate(
+        async () =>
+          (await chrome.storage.local.get('arcline:dockedBackground'))['arcline:dockedBackground'],
+      );
+    await expect.poll(saved).toMatch(/gradient/);
+    const before = await saved();
+    await sidebar.getByRole('button', { name: 'テーマカラーを編集' }).click();
+    // The same preset is visible in the narrow frame before the host expands it.
+    await expect(shell).toHaveAttribute('data-stage-expanded', 'true');
+    await sidebar.getByRole('button', { name: 'Active Matter' }).click();
+    await expect
+      .poll(() => shell.evaluate((el) => getComputedStyle(el).backgroundImage))
+      .toMatch(/radial-gradient/);
+    await page.waitForTimeout(850); // Cross the 600 ms cache debounce with a real draft on screen.
+    expect(await saved()).toBe(before);
+    await sidebar.getByRole('button', { name: 'テーマを適用' }).click();
+    await expect.poll(saved).toMatch(/radial-gradient/);
   });
 
   test('toggling docked inside Settings keeps the Settings dialog open and wide', async ({

@@ -61,7 +61,7 @@ import { createPageFit } from './page-fit';
   let pageZoom = 1;
   let disposed = false;
   let stageExpanded = false;
-  let iframeLoaded = false;
+  const framePorts = new WeakMap<HTMLIFrameElement, MessagePort>();
   let commandBarOpen = false;
   let commandBarOpenSeq = 0;
   let tabHidden = false;
@@ -70,8 +70,8 @@ import { createPageFit } from './page-fit';
   let docked = false;
   /** The docked sidebar's last background, painted until its frame is there. */
   let dockedBackground = '';
-  /** Paint it. */
-  let tints: ((background: string) => void)[] = [];
+  let dockedPaint: HTMLElement | undefined;
+  let glassPaint: HTMLElement | undefined;
   let settingsLoaded = false;
   let zoomKnown = false;
   let sidebarDrawn = false;
@@ -240,8 +240,13 @@ import { createPageFit } from './page-fit';
         inset: 0;
         background: light-dark(#e8e8eb, #1e1e1f);
       }
-      .arcline-panel.docked > .arcline-tint,
-      .arcline-glass-backing.docked > .arcline-tint {
+      .arcline-glass-backing > .arcline-tint {
+        display: block;
+        background: transparent;
+        border-radius: inherit;
+        overflow: hidden;
+      }
+      .arcline-panel.docked > .arcline-tint {
         display: block;
       }
       /* Keep an opaque backing strictly behind the sidebar column while the iframe resizes for stage-expanded. */
@@ -403,10 +408,12 @@ import { createPageFit } from './page-fit';
         opacity: 0;
         transition: opacity 120ms ease;
       }
-      .arcline-resize-badge.light {
-        background: rgba(252, 252, 254, 0.94);
-        color: #18181b;
-        box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+      @media (prefers-color-scheme: light) {
+        .arcline-resize-badge {
+          background: rgba(252, 252, 254, 0.94);
+          color: #18181b;
+          box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14), 0 0 0 0.5px rgba(0, 0, 0, 0.12);
+        }
       }
       .arcline-resize-badge.visible {
         opacity: 1;
@@ -482,18 +489,14 @@ import { createPageFit } from './page-fit';
     postToSidebar({ type: FRAME_MESSAGE.hostPointerOutside });
   }
 
-  function postToSidebar(message: { type: string; sidebarWidth?: number; docked?: boolean }): void {
-    if (!iframeLoaded || !iframeEl?.contentWindow || !EXT_ORIGIN) return;
-    try {
-      iframeEl.contentWindow.postMessage(message, EXT_ORIGIN);
-    } catch {
-      // Ignore cross-origin timing races before iframe finishes navigating
-    }
+  function postToSidebar(message: { type: string; [key: string]: unknown }): void {
+    if (iframeEl) framePorts.get(iframeEl)?.postMessage(message);
   }
 
   function postHostMetrics(): void {
     postToSidebar({
       type: FRAME_MESSAGE.hostMetrics,
+      incognito: chrome.extension?.inIncognitoContext === true,
       sidebarWidth: settings.overlayWidthPx,
       docked,
     });
@@ -552,17 +555,14 @@ import { createPageFit } from './page-fit';
    * Paints a Space's colours where the page cannot read them: a colour the user mixed would tell
    * every site that it is the same person.
    */
-  function addTint(parent: HTMLElement): HTMLDivElement {
+  function addTint(parent: HTMLElement) {
     const layer = document.createElement('div');
     layer.className = 'arcline-tint';
     const paint = document.createElement('div');
     paint.style.cssText = 'position: absolute; inset: 0;';
     layer.attachShadow({ mode: 'closed' }).append(paint);
     parent.prepend(layer);
-    tints.push((background) => {
-      paint.style.background = background;
-    });
-    return layer;
+    return { layer, paint };
   }
 
   function setDockedBackground(value: unknown): void {
@@ -570,7 +570,7 @@ import { createPageFit } from './page-fit';
     if (chrome.extension?.inIncognitoContext) return;
     const next = typeof value === 'string' && isSafeBackdropCss(value) ? value : '';
     dockedBackground = next;
-    for (const tint of tints) tint(next);
+    if (dockedPaint) dockedPaint.style.background = next;
   }
 
   function ensureHostMounted(): void {
@@ -679,10 +679,11 @@ import { createPageFit } from './page-fit';
       machine.handlePointerLeavePanel();
     });
 
-    tints = [];
-    addTint(glassBackdrop);
-    panelTintEl = addTint(panel);
-    for (const tint of tints) tint(dockedBackground);
+    glassPaint = addTint(glassBackdrop).paint;
+    const tint = addTint(panel);
+    panelTintEl = tint.layer;
+    dockedPaint = tint.paint;
+    dockedPaint.style.background = dockedBackground;
 
     wireResizeHandle(resize);
     applyDimensions();
@@ -789,6 +790,7 @@ import { createPageFit } from './page-fit';
       if (docked) {
         // Drop any hover backdrop and scheme class so the page cannot read the Space's colour or theme.
         if (glassBackdropEl) glassBackdropEl.style.background = '';
+        if (glassPaint) glassPaint.style.background = '';
         resizeBadgeEl?.classList.remove('light');
         // An update of the extension takes the sidebar's frame away without telling this page.
         updateCheck = setInterval(teardownIfInvalidated, UPDATE_CHECK_MS);
@@ -874,11 +876,7 @@ import { createPageFit } from './page-fit';
     clearInterval(updateCheck);
     ensureHostMounted();
     if (!panelEl) return;
-    if (iframeEl) {
-      iframeLoaded = false;
-      iframeEl.remove();
-      iframeEl = null;
-    }
+    removeSidebarFrame();
     if (reloadCardEl?.isConnected) return;
 
     const isJa = typeof navigator !== 'undefined' && /^ja/i.test(navigator.language || '');
@@ -996,12 +994,7 @@ import { createPageFit } from './page-fit';
     iframe.setAttribute('title', 'Arcline Sidebar');
     iframe.setAttribute('allow', 'clipboard-write');
     iframe.src = src;
-    iframe.addEventListener('load', () => {
-      if (iframe.hasAttribute('src')) {
-        iframeLoaded = true;
-        postHostMetrics();
-      }
-    });
+    sidebarDrawn = false;
     panelEl.prepend(iframe);
     iframeEl = iframe;
   }
@@ -1028,7 +1021,21 @@ import { createPageFit } from './page-fit';
       request = requestFrameToken('modal');
     }
     const answer: FrameTokenMessage = { arclineFrameToken: await request };
-    frame.contentWindow?.postMessage(answer, EXT_ORIGIN);
+    if (!frame.isConnected || !frame.contentWindow || disposed) return;
+    const { port1, port2 } = new MessageChannel();
+    // A reissue can cross the first answer. Use the port the verified frame actually chose.
+    port1.onmessage = (event) => {
+      if (!frame.isConnected || (frame !== iframeEl && frame !== cmdIframeEl)) {
+        port1.close();
+        return;
+      }
+      if (framePorts.get(frame) !== port1) {
+        framePorts.get(frame)?.close();
+        framePorts.set(frame, port1);
+      }
+      onFrameMessage(frame, event.data);
+    };
+    frame.contentWindow.postMessage(answer, EXT_ORIGIN, [port2]);
   }
 
   function ensureSidebarIframeMounted(): void {
@@ -1084,8 +1091,7 @@ import { createPageFit } from './page-fit';
   let commandBarOpenGraceUntil = 0;
 
   function postToCommandBar(message: { type: string }): void {
-    if (!cmdIframeEl?.contentWindow || !EXT_ORIGIN) return;
-    cmdIframeEl.contentWindow.postMessage(message, EXT_ORIGIN);
+    if (cmdIframeEl) framePorts.get(cmdIframeEl)?.postMessage(message);
   }
 
   function openCommandBarModal(): void {
@@ -1251,6 +1257,7 @@ import { createPageFit } from './page-fit';
     cmdIframeEl?.classList.remove('ready');
     if (!destroy) postToCommandBar({ type: FRAME_MESSAGE.commandBarHide });
     if (destroy && cmdIframeEl) {
+      framePorts.get(cmdIframeEl)?.close();
       cmdIframeEl.remove();
       cmdIframeEl = null;
     }
@@ -1259,9 +1266,16 @@ import { createPageFit } from './page-fit';
   function unloadIframeIfIdle(): void {
     if (!iframeEl || machine.isOpen || machine.isLocked) return;
     if (docked && !document.hidden) return;
-    iframeLoaded = false;
+    removeSidebarFrame();
+  }
+
+  function removeSidebarFrame(): void {
+    if (!iframeEl) return;
+    framePorts.get(iframeEl)?.close();
     iframeEl.remove();
     iframeEl = null;
+    sidebarDrawn = false;
+    sidebarToken = null;
   }
 
   async function persistSettings(patch: Partial<Settings>): Promise<void> {
@@ -1279,7 +1293,9 @@ import { createPageFit } from './page-fit';
 
   async function loadInitialSettings(): Promise<void> {
     try {
-      const res = await chrome.storage.local.get([SETTINGS_KEY, DOCKED_BACKGROUND_KEY]);
+      const res = await chrome.storage.local.get(
+        chrome.extension?.inIncognitoContext ? SETTINGS_KEY : [SETTINGS_KEY, DOCKED_BACKGROUND_KEY],
+      );
       settings = completeSettings(res[SETTINGS_KEY] as Partial<Settings> | undefined);
       setDockedBackground(res[DOCKED_BACKGROUND_KEY]);
       machine.updateConfig(currentConfig());
@@ -1376,9 +1392,7 @@ import { createPageFit } from './page-fit';
     closeCommandBarModal(true);
     sidebarToken = null;
     overlayAuthRetries = 0;
-    iframeLoaded = false;
-    iframeEl?.remove();
-    iframeEl = null;
+    removeSidebarFrame();
     setStageExpanded(false);
   }
 
@@ -1430,6 +1444,8 @@ import { createPageFit } from './page-fit';
     window.removeEventListener('message', onWindowMessage);
     document.documentElement.removeEventListener('pointerleave', onDocumentPointerLeave);
     document.removeEventListener('visibilitychange', onVisibilityChange);
+    removeSidebarFrame();
+    closeCommandBarModal(true);
     hostEl?.remove();
     hostEl = null;
     shadow = null;
@@ -1599,12 +1615,28 @@ import { createPageFit } from './page-fit';
       else if (type === FRAME_MESSAGE.switcherClosed) closeTabSwitcher();
       return;
     }
-    const fromSidebar = Boolean(iframeEl?.contentWindow && e.source === iframeEl.contentWindow);
-    const fromCommandBar = Boolean(
-      cmdIframeEl?.contentWindow && e.source === cmdIframeEl.contentWindow,
-    );
-    if (!fromSidebar && !fromCommandBar) return;
-    const msg = e.data as
+    const frame =
+      iframeEl?.contentWindow && e.source === iframeEl.contentWindow
+        ? iframeEl
+        : cmdIframeEl?.contentWindow && e.source === cmdIframeEl.contentWindow
+          ? cmdIframeEl
+          : null;
+    if (!frame) return;
+    const type = (e.data as { type?: string } | null)?.type;
+    if (type === FRAME_TOKEN_REQUEST) {
+      void answerFrame(frame, frame === iframeEl ? 'overlay' : 'modal');
+    } else if (
+      type === FRAME_MESSAGE.commandBarAuthFailed ||
+      type === FRAME_MESSAGE.overlayAuthFailed
+    ) {
+      onFrameMessage(frame, e.data);
+    }
+  };
+
+  function onFrameMessage(frame: HTMLIFrameElement, data: unknown): void {
+    const fromSidebar = frame === iframeEl;
+    const fromCommandBar = frame === cmdIframeEl;
+    const msg = data as
       | {
           type?: string;
           locked?: boolean;
@@ -1614,11 +1646,6 @@ import { createPageFit } from './page-fit';
           backdrop?: string;
         }
       | undefined;
-    if (msg?.type === FRAME_TOKEN_REQUEST) {
-      const frame = fromSidebar ? iframeEl : cmdIframeEl;
-      if (frame) void answerFrame(frame, fromSidebar ? 'overlay' : 'modal');
-      return;
-    }
     if (fromCommandBar && msg?.type === FRAME_MESSAGE.commandBarReady) {
       revealCommandBarFrame();
       return;
@@ -1634,11 +1661,7 @@ import { createPageFit } from './page-fit';
     if (!fromSidebar) return;
     if (msg?.type === FRAME_MESSAGE.overlayAuthFailed) {
       // Ephemeral token expired or was lost across a Service Worker restart: remount with a fresh token
-      if (iframeEl) {
-        iframeLoaded = false;
-        iframeEl.remove();
-        iframeEl = null;
-      }
+      removeSidebarFrame();
       if (!isSidebarShown()) return;
       if (overlayAuthRetries < 2) {
         overlayAuthRetries += 1;
@@ -1659,15 +1682,14 @@ import { createPageFit } from './page-fit';
       msg?.type === FRAME_MESSAGE.overlayScheme &&
       (msg.scheme === 'light' || msg.scheme === 'dark')
     ) {
-      resizeBadgeEl?.classList.toggle('light', msg.scheme === 'light');
       if (
         !docked &&
-        glassBackdropEl &&
+        glassPaint &&
         typeof msg.backdrop === 'string' &&
         msg.backdrop &&
         isSafeBackdropCss(msg.backdrop)
       ) {
-        glassBackdropEl.style.background = msg.backdrop;
+        glassPaint.style.background = msg.backdrop;
       }
     } else if (msg?.type === FRAME_MESSAGE.overlayReady) {
       sidebarDrawn = true;
@@ -1685,7 +1707,7 @@ import { createPageFit } from './page-fit';
       overlayAuthRetries = 0;
       postHostMetrics();
     }
-  };
+  }
 
   const HIDDEN_FRAME_KEEP_MS = 400;
   /** Tabs left recently show the sidebar at once when they come back; older ones give up its memory. */

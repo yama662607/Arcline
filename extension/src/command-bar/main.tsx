@@ -22,7 +22,7 @@ document.body?.style.setProperty('background', 'transparent');
 
 const rootEl = document.getElementById('root');
 // Only ever mounted inside the overlay iframe with a valid frame token
-if (rootEl) {
+if (rootEl && window.parent !== window) {
   void verifyFramedAccess('modal').then((allowed) => {
     if (!allowed) {
       if (window.parent !== window) {

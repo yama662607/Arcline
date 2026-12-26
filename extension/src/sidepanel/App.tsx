@@ -1,3 +1,4 @@
+import { postToHost } from '../shared/frame-auth';
 import { FRAME_MESSAGE } from '../core/frame-messages';
 import { Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -244,7 +245,7 @@ export function App() {
         ?.sendMessage?.({ arclineSetSidePanelMode: 'auto-fallback' })
         .catch(debugWarn('sidebar: set side panel mode'));
       chrome.sidePanel?.open?.({ windowId }).catch(debugWarn('sidebar: sidePanel.open'));
-      window.parent.postMessage({ type: FRAME_MESSAGE.overlayClose }, '*');
+      postToHost({ type: FRAME_MESSAGE.overlayClose });
     },
     [isOverlay, windowId],
   );
@@ -317,7 +318,7 @@ export function App() {
         setSearchOpen(false);
         searchInputRef.current?.blur();
       } else if (e.key === 'Escape' && isOverlay && !overlayLocked && window.parent !== window) {
-        window.parent.postMessage({ type: FRAME_MESSAGE.overlayClose }, '*');
+        postToHost({ type: FRAME_MESSAGE.overlayClose });
       } else if (e.key === 'Escape' && isStandaloneNativeSidePanel && !overlayLocked) {
         void sendCommand({ type: 'closeNativeSidePanel' });
       }

@@ -187,7 +187,7 @@ export function createRuntimeRoutes(
       validate: isFrameKind,
       handle: async (kind: FrameKind, sender) => {
         const tabId = sender.tab?.id;
-        if (tabId === undefined) return { ok: false };
+        if (tabId === undefined || sender.frameId !== 0) return { ok: false };
         try {
           return { ok: true, token: await issueFrameToken(kind, tabId) };
         } catch (err) {
@@ -199,9 +199,12 @@ export function createRuntimeRoutes(
     arclineVerifyFrameToken: {
       policy: 'extensionPage',
       validate: (v): v is { token: string; kind: FrameKind } =>
-        is.object(v) && is.string(v.token) && isFrameKind(v.kind),
+        is.object(v) && is.string(v.token) && /^[0-9a-f]{32}$/.test(v.token) && isFrameKind(v.kind),
       handle: async (p: { token: string; kind: FrameKind }, sender) => ({
-        ok: await verifyFrameToken(p.token, p.kind, sender.tab?.id),
+        ok:
+          sender.frameId !== undefined &&
+          sender.frameId > 0 &&
+          (await verifyFrameToken(p.token, p.kind, sender.tab?.id)),
       }),
     },
     arclineWallpaper: {

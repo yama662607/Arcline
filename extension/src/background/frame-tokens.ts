@@ -82,6 +82,9 @@ export async function verifyFrameToken(
   pruneExpiredFrameTokens(now);
   const entry = issuedFrameTokens.get(token);
   if (!entry || entry.kind !== kind || entry.expiresAt <= now) return false;
-  if (tabId !== undefined && entry.tabId !== tabId) return false;
+  if (tabId === undefined || entry.tabId !== tabId) return false;
+  // Claim before yielding so concurrent verifications cannot both succeed.
+  issuedFrameTokens.delete(token);
+  await persistFrameTokens();
   return true;
 }

@@ -1,3 +1,4 @@
+import { listenToHost, postToHost } from '../../shared/frame-auth';
 import { FRAME_MESSAGE } from '../../core/frame-messages';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { isNeutralHue } from '../../core/colors';
@@ -53,7 +54,7 @@ export function useSidebarHost({
   );
   /** In-page sidebar beside the page (not hovering over it): flush, opaque, no gap around it. */
   const [docked, setDocked] = useState(dockedWidthFromHash() !== null);
-  const sawDockedSettingRef = useRef(false);
+  const [hostAllowsCache, setHostAllowsCache] = useState(false);
   const shellRef = useRef<HTMLDivElement>(null);
   const isOverlay = useMemo(
     () => new URLSearchParams(window.location.search).get('mode') === 'overlay',
@@ -101,27 +102,16 @@ export function useSidebarHost({
     document.documentElement.style.setProperty('--arcline-sidebar-w', `${hostSidebarWidth}px`);
   }, [hostSidebarWidth]);
 
-  const sidebarDockedRef = useRef(settings.sidebarDocked);
-  sidebarDockedRef.current = settings.sidebarDocked;
+  // The preference may be on even when a narrow window or full screen prevents docking.
+  // The host knows which mode is actually on screen.
   useEffect(() => {
-    if (!isOverlay) return;
-    if (settings.sidebarDocked) {
-      sawDockedSettingRef.current = true;
-      setDocked(true);
-    } else if (sawDockedSettingRef.current) {
-      // Only leave docked mode after observing settings.sidebarDocked=true, never on initial default.
-      setDocked(false);
-    }
-  }, [isOverlay, settings.sidebarDocked]);
-
-  useEffect(() => {
-    setHostSidebarWidth(settings.overlayWidthPx);
-  }, [settings.overlayWidthPx]);
+    if (!isOverlay) setHostSidebarWidth(settings.overlayWidthPx);
+  }, [isOverlay, settings.overlayWidthPx]);
 
   // Keep left-edge hover overlay open while interacting with menus, modals, inline rename, or drag
   useEffect(() => {
     if (!isOverlay || window.parent === window) return;
-    window.parent.postMessage({ type: FRAME_MESSAGE.overlayLock, locked: overlayLocked }, '*');
+    postToHost({ type: FRAME_MESSAGE.overlayLock, locked: overlayLocked });
   }, [isOverlay, overlayLocked]);
 
   // Expand overlay iframe transparently to full viewport when centered modals or overflowing menus open
@@ -149,10 +139,7 @@ export function useSidebarHost({
           point.y < shell.top ||
           point.y > shell.bottom),
     );
-    window.parent.postMessage(
-      { type: FRAME_MESSAGE.overlayStage, expanded: stageExpanded, pointerOutside },
-      '*',
-    );
+    postToHost({ type: FRAME_MESSAGE.overlayStage, expanded: stageExpanded, pointerOutside });
   }, [isOverlay, stageExpanded]);
 
   // Pin the shell to the sidebar frame exactly while the iframe is actually full-viewport. The host
@@ -190,15 +177,16 @@ export function useSidebarHost({
   useEffect(() => {
     if (!isOverlay || window.parent === window) return;
     const notifyEnter = () => {
-      window.parent.postMessage({ type: FRAME_MESSAGE.overlayEnter }, '*');
+      postToHost({ type: FRAME_MESSAGE.overlayEnter });
     };
     const notifyLeave = (e: PointerEvent) => {
       if (e.relatedTarget !== null) return;
-      window.parent.postMessage({ type: FRAME_MESSAGE.overlayLeave }, '*');
+      postToHost({ type: FRAME_MESSAGE.overlayLeave });
     };
     const onHostMessage = (e: MessageEvent) => {
-      if (!e.isTrusted || e.source !== window.parent) return;
-      const msg = e.data as { type?: string; sidebarWidth?: number; docked?: boolean } | undefined;
+      const msg = e.data as
+        | { type?: string; sidebarWidth?: number; docked?: boolean; incognito?: boolean }
+        | undefined;
       if (msg?.type === FRAME_MESSAGE.hostPointerOutside) {
         window.dispatchEvent(new Event(POINTER_LEFT_SIDEBAR_EVENT));
         return;
@@ -209,20 +197,18 @@ export function useSidebarHost({
         Number.isFinite(msg.sidebarWidth)
       ) {
         setHostSidebarWidth(Math.max(200, Math.min(600, Math.round(msg.sidebarWidth))));
-        // Never let an untrusted parent postMessage turn off docked privacy mode.
-        if (typeof msg.docked === 'boolean' && (msg.docked || !sidebarDockedRef.current)) {
-          setDocked(msg.docked);
-        }
+        if (typeof msg.docked === 'boolean') setDocked(msg.docked);
+        setHostAllowsCache(msg.incognito === false);
       }
     };
     const onDragStart = () => setIsDragging(true);
     const onDragEnd = () => setIsDragging(false);
 
-    window.parent.postMessage({ type: FRAME_MESSAGE.requestMetrics }, '*');
+    postToHost({ type: FRAME_MESSAGE.requestMetrics });
     document.documentElement.addEventListener('pointerenter', notifyEnter);
     document.documentElement.addEventListener('pointerdown', notifyEnter, true);
     document.documentElement.addEventListener('pointerleave', notifyLeave);
-    window.addEventListener('message', onHostMessage);
+    const unsubscribe = listenToHost(onHostMessage);
     window.addEventListener('dragstart', onDragStart, true);
     window.addEventListener('dragend', onDragEnd, true);
     window.addEventListener('drop', onDragEnd, true);
@@ -230,7 +216,7 @@ export function useSidebarHost({
       document.documentElement.removeEventListener('pointerenter', notifyEnter);
       document.documentElement.removeEventListener('pointerdown', notifyEnter, true);
       document.documentElement.removeEventListener('pointerleave', notifyLeave);
-      window.removeEventListener('message', onHostMessage);
+      unsubscribe();
       window.removeEventListener('dragstart', onDragStart, true);
       window.removeEventListener('dragend', onDragEnd, true);
       window.removeEventListener('drop', onDragEnd, true);
@@ -252,7 +238,6 @@ export function useSidebarHost({
       document.documentElement.setAttribute('data-theme', settings.theme);
     }
     // Docked, on every page unasked: posting colours or scheme would let the page fingerprint them.
-    // Check trusted extension setting directly so a spoofed hostMetrics message cannot leak scheme.
     if (isOverlay && !docked && !settings.sidebarDocked && window.parent !== window) {
       const hue = spaceHue;
       const backdrop = activeTheme
@@ -264,10 +249,7 @@ export function useSidebarHost({
           : resolvedScheme === 'dark'
             ? `linear-gradient(175deg, oklch(0.205 0.028 ${hue} / 0.94), oklch(0.185 0.024 ${hue + 38} / 0.94))`
             : `linear-gradient(175deg, oklch(0.84 0.036 ${hue} / 0.94), oklch(0.79 0.044 ${hue + 52} / 0.94))`;
-      window.parent.postMessage(
-        { type: FRAME_MESSAGE.overlayScheme, scheme: resolvedScheme, backdrop },
-        '*',
-      );
+      postToHost({ type: FRAME_MESSAGE.overlayScheme, scheme: resolvedScheme, backdrop });
     }
   }, [
     settings.theme,
@@ -280,7 +262,15 @@ export function useSidebarHost({
   ]);
 
   useEffect(() => {
-    if (!isOverlay || !docked || !drawn || previewTheme || chrome.extension?.inIncognitoContext) {
+    if (
+      !isOverlay ||
+      !docked ||
+      !settings.sidebarDocked ||
+      !hostAllowsCache ||
+      !drawn ||
+      previewTheme ||
+      chrome.extension?.inIncognitoContext
+    ) {
       return;
     }
     // Once the colour has stopped changing: the next page paints it before this frame is there.
@@ -292,11 +282,21 @@ export function useSidebarHost({
         .catch(debugWarn('sidebar: remember docked background'));
     }, 600);
     return () => clearTimeout(timer);
-  }, [isOverlay, docked, drawn, previewTheme, activeTheme, spaceHue, resolvedScheme]);
+  }, [
+    isOverlay,
+    docked,
+    settings.sidebarDocked,
+    hostAllowsCache,
+    drawn,
+    previewTheme,
+    activeTheme,
+    spaceHue,
+    resolvedScheme,
+  ]);
 
   useEffect(() => {
     if (!isOverlay || !drawn || window.parent === window) return;
-    window.parent.postMessage({ type: FRAME_MESSAGE.overlayReady }, '*');
+    postToHost({ type: FRAME_MESSAGE.overlayReady });
   }, [isOverlay, drawn]);
 
   return {

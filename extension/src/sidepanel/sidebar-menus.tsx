@@ -1,3 +1,4 @@
+import { postToHost } from '../shared/frame-auth';
 import { FRAME_MESSAGE } from '../core/frame-messages';
 import {
   ArrowRightLeft,
@@ -154,7 +155,7 @@ export function buildSidebarMenus(ctx: SidebarMenuContext) {
 
   const handleModalDismiss = (meta?: { backdropOutsideSidebar?: boolean }) => {
     if (isOverlay && meta?.backdropOutsideSidebar && window.parent !== window) {
-      window.parent.postMessage({ type: FRAME_MESSAGE.overlayClose }, '*');
+      postToHost({ type: FRAME_MESSAGE.overlayClose });
     }
   };
 

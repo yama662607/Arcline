@@ -1,3 +1,4 @@
+import { listenToHost } from '../shared/frame-auth';
 import { FRAME_MESSAGE } from '../core/frame-messages';
 import {
   Archive,
@@ -384,7 +385,6 @@ export function CommandBar({
   useEffect(() => {
     if (!listenForHostEscape) return;
     const onMessage = (event: MessageEvent) => {
-      if (event.source !== window.parent) return;
       const type = (event.data as { type?: string } | null)?.type;
       if (type === FRAME_MESSAGE.commandBarEscape) {
         applyEscape();
@@ -397,8 +397,7 @@ export function CommandBar({
         setSelectedIdx(0);
       }
     };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
+    return listenToHost(onMessage);
   }, [listenForHostEscape, applyEscape]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

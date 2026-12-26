@@ -1,3 +1,4 @@
+import { postToHost } from '../shared/frame-auth';
 import { FRAME_MESSAGE } from '../core/frame-messages';
 import { useCallback, useEffect, useMemo } from 'react';
 import type { CommandBarItem, CommandBarTab } from '../core/command-bar';
@@ -112,7 +113,7 @@ export function useCommandBarHost(mode: StartPageMode, hideBar: () => void): Com
   const cancel = useCallback(() => {
     switch (mode.kind) {
       case 'modal':
-        window.parent.postMessage({ type: FRAME_MESSAGE.commandBarClose }, '*');
+        postToHost({ type: FRAME_MESSAGE.commandBarClose });
         return;
       case 'popup':
         window.close();

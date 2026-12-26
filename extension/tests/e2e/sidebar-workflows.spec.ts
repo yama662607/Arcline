@@ -354,6 +354,14 @@ test.describe('Sidebar workflows, Arc import, Command Bar & Cmd+T', () => {
     const modalInput = modalFrame.getByRole('combobox', { name: 'Arcline コマンドバー' });
     const initialTop = await modalInput.evaluate((el) => el.getBoundingClientRect().top);
     await modalInput.fill('zzz-no-match-query');
+    // Web content and our content script share the parent WindowProxy.
+    await modalIframe.evaluate((el) => {
+      const frame = (el as HTMLIFrameElement).contentWindow;
+      frame?.postMessage({ type: 'arcline:command-bar-hide' }, '*');
+      frame?.postMessage({ type: 'arcline:command-bar-escape' }, '*');
+    });
+    await tabA.waitForTimeout(180);
+    expect(await modalInput.inputValue()).toBe('zzz-no-match-query');
     const narrowedTop = await modalInput.evaluate((el) => el.getBoundingClientRect().top);
     expect(Math.abs(narrowedTop - initialTop)).toBeLessThanOrEqual(2);
     await modalInput.press('Escape');

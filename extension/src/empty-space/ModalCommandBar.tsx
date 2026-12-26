@@ -1,3 +1,4 @@
+import { postToHost } from '../shared/frame-auth';
 import { FRAME_MESSAGE } from '../core/frame-messages';
 import { useCallback, useRef } from 'react';
 import { CommandBar } from './CommandBar';
@@ -28,7 +29,7 @@ export function ModalCommandBar() {
 
   // Reveal the iframe only once the first complete frame is painted (no flash of quick actions)
   const onReady = useCallback(() => {
-    window.parent.postMessage({ type: FRAME_MESSAGE.commandBarReady }, '*');
+    postToHost({ type: FRAME_MESSAGE.commandBarReady });
   }, []);
 
   return (
