@@ -109,6 +109,78 @@ function KeyCombo({ keys }: { keys: string[] }) {
   );
 }
 
+function ShortcutRecorder({
+  combo,
+  testId,
+  label,
+  clearLabel,
+  compact,
+  isRecording,
+  onRecordingChange,
+  onChange,
+}: {
+  combo?: string;
+  testId: string;
+  label?: string;
+  clearLabel: string;
+  compact?: boolean;
+  isRecording: boolean;
+  onRecordingChange: (active: boolean) => void;
+  onChange: (value: string) => void;
+}) {
+  const t = useT();
+  const onKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (!isRecording) return;
+    const cancel = event.key === 'Escape';
+    const clear = event.key === 'Backspace' || event.key === 'Delete';
+    const next = clear || cancel ? '' : parseShortcutFromEvent(event);
+    if (next === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (!cancel) onChange(next);
+    onRecordingChange(false);
+  };
+  return (
+    <div className="flex items-center gap-1">
+      <button
+        type="button"
+        aria-label={label}
+        data-testid={testId}
+        onClick={() => onRecordingChange(!isRecording)}
+        onBlur={() => {
+          if (isRecording) onRecordingChange(false);
+        }}
+        onKeyDown={onKeyDown}
+        className={`h-7 ${compact ? 'min-w-[78px]' : 'min-w-[88px]'} cursor-pointer rounded-md border px-2 font-mono text-[11px] transition-colors outline-none`}
+        style={{
+          borderColor: isRecording ? 'var(--accent)' : 'var(--border-subtle)',
+          backgroundColor: isRecording
+            ? 'color-mix(in oklch, var(--accent) 14%, var(--bg-surface))'
+            : 'var(--bg-surface)',
+          color: isRecording || combo ? 'var(--text-primary)' : 'var(--text-muted)',
+        }}
+      >
+        {isRecording
+          ? t('settings.favShortcuts.recording')
+          : combo
+            ? formatShortcutCombo(combo, IS_MAC)
+            : t('settings.favShortcuts.keyPlaceholder')}
+      </button>
+      {combo && !isRecording && (
+        <button
+          type="button"
+          onClick={() => onChange('')}
+          aria-label={clearLabel}
+          className="flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--bg-hover)]"
+          style={{ color: 'var(--text-muted)' }}
+        >
+          <X size={11} />
+        </button>
+      )}
+    </div>
+  );
+}
+
 function openGuide(section: string) {
   const url = guideUrl(section);
   try {
@@ -179,31 +251,6 @@ export function ShortcutSettingsPanel({
     onUpdateSettings({ ...settings, customShortcuts: next });
   };
 
-  const handleRecordActionKeyDown = (
-    action: CustomCommandAction,
-    e: React.KeyboardEvent<HTMLButtonElement>,
-  ) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      setRecordingAction(null);
-      return;
-    }
-    if (e.key === 'Backspace' || e.key === 'Delete') {
-      e.preventDefault();
-      e.stopPropagation();
-      updateCustomShortcut(action, '');
-      setRecordingAction(null);
-      return;
-    }
-    const combo = parseShortcutFromEvent(e);
-    if (!combo) return;
-    e.preventDefault();
-    e.stopPropagation();
-    updateCustomShortcut(action, combo);
-    setRecordingAction(null);
-  };
-
   const updateFavoriteMeta = (url: string, patch: Partial<FavoriteShortcut>) => {
     const current = settings.favoriteShortcuts[url] ?? {};
     const rawAlias = (patch.alias !== undefined ? patch.alias : (current.alias ?? ''))
@@ -226,28 +273,6 @@ export function ShortcutSettingsPanel({
       };
     }
     onUpdateSettings({ ...settings, favoriteShortcuts: nextMap });
-  };
-
-  const handleRecordKeyDown = (url: string, e: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      e.stopPropagation();
-      setRecordingUrl(null);
-      return;
-    }
-    if (e.key === 'Backspace' || e.key === 'Delete') {
-      e.preventDefault();
-      e.stopPropagation();
-      updateFavoriteMeta(url, { shortcut: '' });
-      setRecordingUrl(null);
-      return;
-    }
-    const combo = parseShortcutFromEvent(e);
-    if (!combo) return;
-    e.preventDefault();
-    e.stopPropagation();
-    updateFavoriteMeta(url, { shortcut: combo });
-    setRecordingUrl(null);
   };
 
   const handleAddSiteSearch = (e: React.FormEvent) => {
@@ -411,45 +436,14 @@ export function ShortcutSettingsPanel({
                   <div className="min-w-0 flex-1 truncate text-[12px] font-medium">
                     {t(row.labelKey)}
                   </div>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      data-testid={`custom-shortcut-${row.action}`}
-                      onClick={() => setRecordingAction(isRecording ? null : row.action)}
-                      onBlur={() => {
-                        if (isRecording) setRecordingAction(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (isRecording) handleRecordActionKeyDown(row.action, e);
-                      }}
-                      className="h-7 min-w-[88px] cursor-pointer rounded-md border px-2 font-mono text-[11px] transition-colors outline-none"
-                      style={{
-                        borderColor: isRecording ? 'var(--accent)' : 'var(--border-subtle)',
-                        backgroundColor: isRecording
-                          ? 'color-mix(in oklch, var(--accent) 14%, var(--bg-surface))'
-                          : 'var(--bg-surface)',
-                        color:
-                          isRecording || customCombo ? 'var(--text-primary)' : 'var(--text-muted)',
-                      }}
-                    >
-                      {isRecording
-                        ? t('settings.favShortcuts.recording')
-                        : customCombo
-                          ? formatShortcutCombo(customCombo, IS_MAC)
-                          : t('settings.favShortcuts.keyPlaceholder')}
-                    </button>
-                    {customCombo && !isRecording && (
-                      <button
-                        type="button"
-                        onClick={() => updateCustomShortcut(row.action, '')}
-                        aria-label={`Clear ${row.action}`}
-                        className="flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--bg-hover)]"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        <X size={11} />
-                      </button>
-                    )}
-                  </div>
+                  <ShortcutRecorder
+                    testId={`custom-shortcut-${row.action}`}
+                    clearLabel={`Clear ${row.action}`}
+                    combo={customCombo}
+                    isRecording={isRecording}
+                    onRecordingChange={(active) => setRecordingAction(active ? row.action : null)}
+                    onChange={(value) => updateCustomShortcut(row.action, value)}
+                  />
                 </div>
               );
             })}
@@ -529,48 +523,16 @@ export function ShortcutSettingsPanel({
                       color: 'var(--text-primary)',
                     }}
                   />
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => setRecordingUrl(isRecording ? null : fav.url)}
-                      onBlur={() => {
-                        if (isRecording) setRecordingUrl(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (isRecording) handleRecordKeyDown(fav.url, e);
-                      }}
-                      aria-label={t('settings.favShortcuts.keyAria', { title: fav.title })}
-                      data-testid={`fav-shortcut-${fav.id}`}
-                      className="h-7 min-w-[78px] cursor-pointer rounded-md border px-2 font-mono text-[11px] transition-colors outline-none"
-                      style={{
-                        borderColor: isRecording ? 'var(--accent)' : 'var(--border-subtle)',
-                        backgroundColor: isRecording
-                          ? 'color-mix(in oklch, var(--accent) 14%, var(--bg-surface))'
-                          : 'var(--bg-surface)',
-                        color:
-                          isRecording || meta.shortcut
-                            ? 'var(--text-primary)'
-                            : 'var(--text-muted)',
-                      }}
-                    >
-                      {isRecording
-                        ? t('settings.favShortcuts.recording')
-                        : meta.shortcut
-                          ? formatShortcutCombo(meta.shortcut, IS_MAC)
-                          : t('settings.favShortcuts.keyPlaceholder')}
-                    </button>
-                    {meta.shortcut && !isRecording && (
-                      <button
-                        type="button"
-                        onClick={() => updateFavoriteMeta(fav.url, { shortcut: '' })}
-                        aria-label={t('settings.favShortcuts.clearKeyAria', { title: fav.title })}
-                        className="flex size-6 cursor-pointer items-center justify-center rounded-md hover:bg-[var(--bg-hover)]"
-                        style={{ color: 'var(--text-muted)' }}
-                      >
-                        <X size={11} />
-                      </button>
-                    )}
-                  </div>
+                  <ShortcutRecorder
+                    compact
+                    testId={`fav-shortcut-${fav.id}`}
+                    label={t('settings.favShortcuts.keyAria', { title: fav.title })}
+                    clearLabel={t('settings.favShortcuts.clearKeyAria', { title: fav.title })}
+                    combo={meta.shortcut}
+                    isRecording={isRecording}
+                    onRecordingChange={(active) => setRecordingUrl(active ? fav.url : null)}
+                    onChange={(shortcut) => updateFavoriteMeta(fav.url, { shortcut })}
+                  />
                 </div>
               );
             })}

@@ -65,6 +65,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Guide and Start Guide share language changes in both directions | e2e: `onboarding-flow` |
 | Core is usable without Chrome globals | quick: `scripts/verify.sh types` also checks production logic against `tsconfig.core.json` without extension types |
 | Languages, saved preferences, dictionary keys and placeholders, manifest translations | quick: `i18n` compares both sets of resources with `core/languages.ts` |
+| Record, cancel and clear custom and favorite shortcuts, keep the alias | e2e: `sidebar-dialogs` and `page-keys`. Use `keys` for browser commands. |
 | Arc import | quick: `arc-import`; e2e: `sidebar-workflows` |
 | Sidebar over the page (edge hover, resize, zoom, hostile CSS, bfcache) | quick: `edge-hover`; e2e: `edge-hover` |
 | Folder peek, favorite reorder, pin hover actions | e2e: `folder-peek*`, `favorites-reorder`, `pin-hover-action` |
