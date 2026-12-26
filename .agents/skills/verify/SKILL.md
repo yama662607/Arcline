@@ -86,7 +86,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Switcher key presets off macOS (no Ctrl+W/N/T) | quick: `SwitcherKeysEditor`; Ctrl+Tab on a real Windows/Linux: manual |
 | Tab Switcher on web pages (in-page frame, no window, focus kept) | keys: `page-*`; e2e: `edge-hover` (page cannot read the list), `resilience` (MRU after restart, Esc) |
 | Tab Switcher on `brave://` pages and the address bar (window) | keys: `internal-*`, `omnibox-hold` |
-| Native bridge / CLI | quick: `native-bridge`; `packages/arcline-cli` tests |
+| Native bridge / CLI | quick: `native-bridge`, CLI `bridge-protocol.test.mjs` compares host, CLI and Raycast names plus the retry allowlist |
 | Next/Previous Space shortcuts (no default key; the user assigns one) | manual: needs a second Space in the test profile |
 | Page pictures off in Settings (not captured, held ones deleted), the one-time notice after an update | e2e: `tab-switcher`, `update` (a real reload from 1.0.4: the notice and the keys); quick: `tab-previews`, `settings`, `update-notice`. A Chrome Web Store update itself: manual |
 | Incognito windows stay off disk (auto-archive, a pin's remembered page, browser Pin tab and group naming) | quick: `engine`, `derive`; in a real Incognito window: manual (allow Arcline in Incognito, pin and group there, check the bookmarks) |

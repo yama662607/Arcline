@@ -192,7 +192,7 @@ test('a successful void response resolves to null without re-sending', async () 
   );
 });
 
-test('each live subcommand sends one request with the options it was given', () => {
+test('each live subcommand builds one request with the options it was given', () => {
   const request = (line) => {
     const { command, options, args } = parseCli(line.split(' '));
     const { method, params } = liveRequest(command, args[0], options);
