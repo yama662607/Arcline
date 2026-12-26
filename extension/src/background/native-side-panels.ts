@@ -2,6 +2,13 @@ import { debugWarn } from '../shared/debug-log';
 
 type PanelMode = 'closed' | 'docked' | 'auto-fallback';
 
+interface CloseIntent {
+  automatic: boolean;
+  sent: boolean;
+  cancelled: boolean;
+  afterClose?: () => void;
+}
+
 const MODES = 'arcline:sidePanelModes';
 const SUMMARY = 'arcline:sidePanelMode';
 
@@ -9,7 +16,7 @@ export function createNativeSidePanels() {
   const ports = new Map<chrome.runtime.Port, number>();
   const modes = new Map<number, Exclude<PanelMode, 'closed'>>();
   const pending = new Map<number, { until: number; requestId: string }>();
-  const closing = new Map<number, { done: Promise<void>; cancel?: AbortController }>();
+  const closing = new Map<number, { done: Promise<void>; intent: CloseIntent }>();
 
   // A mode is only meaningful in the window that opened the panel. Keep the old key for
   // diagnostics, but never use its browser-wide value to decide what to close.
@@ -65,11 +72,16 @@ export function createNativeSidePanels() {
   const canOpen = (id: number) =>
     !isOpen(id) && !closing.has(id) && Date.now() >= (pending.get(id)?.until ?? 0);
 
-  const retain = (id: number) => {
-    // Only a navigation handoff is reversible. An explicit user close always wins.
-    const handoff = closing.get(id);
-    if (!handoff?.cancel) return;
-    handoff.cancel.abort();
+  const retain = (id: number, afterClose?: () => void) => {
+    // A dismissal in transit to another process is irreversible. Recheck the
+    // destination after disconnect instead of assuming the old panel will stay.
+    const intent = closing.get(id)?.intent;
+    if (!intent?.automatic) return;
+    if (intent.sent && afterClose) {
+      intent.afterClose = afterClose;
+      return;
+    }
+    intent.cancelled = true;
     closing.delete(id);
     if (isOpen(id)) broadcast(id);
   };
@@ -141,22 +153,23 @@ export function createNativeSidePanels() {
     });
   };
 
-  const closeWindow = async (windowId: number, cancel?: AbortSignal) => {
+  const closeWindow = async (windowId: number, intent: CloseIntent) => {
     // Let Brave animate the matching document shut. A port without an identity may belong
     // to a different window, and disabling the extension's panel would close all windows.
     // A quick return can beat the initial port handshake. Closing before that handshake
     // can make the late panel look like a fresh manual dock and hide the restored overlay.
     const deadline = pending.get(windowId)?.until ?? 0;
     while (
-      !cancel?.aborted &&
+      !intent.cancelled &&
       !isOpen(windowId) &&
       pending.has(windowId) &&
       Date.now() < deadline
     ) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    if (cancel?.aborted) return;
+    if (intent.cancelled) return;
     const targets = [...ports].filter(([, id]) => id === windowId).map(([port]) => port);
+    intent.sent = true;
     for (const port of targets) {
       try {
         port.postMessage({ type: 'arcline:close-sidepanel' });
@@ -166,10 +179,16 @@ export function createNativeSidePanels() {
     }
     const waiting = () => targets.some((port) => ports.has(port));
     const until = Date.now() + 360;
-    while (!cancel?.aborted && waiting() && Date.now() < until) {
+    while (!intent.cancelled && waiting() && Date.now() < until) {
       await new Promise((resolve) => setTimeout(resolve, 20));
     }
-    if (cancel?.aborted) return;
+    if (intent.cancelled) return;
+    // The user is back on a restricted page and the panel stayed open. Don't
+    // escalate a stale dismissal to a browser-level close of the whole window's panel.
+    if (intent.afterClose && isOpen(windowId)) {
+      broadcast(windowId);
+      return;
+    }
     if ((!targets.length || waiting()) && typeof chrome.sidePanel.close === 'function') {
       await chrome.sidePanel
         .close({ windowId })
@@ -178,7 +197,7 @@ export function createNativeSidePanels() {
         })
         .catch(debugWarn('panels: close window'));
     }
-    if (!isOpen(windowId)) {
+    if (!intent.cancelled && !isOpen(windowId)) {
       setMode(windowId, 'closed');
       broadcast(windowId);
     }
@@ -186,23 +205,33 @@ export function createNativeSidePanels() {
 
   const close = (id: number, automatic = false) => {
     const existing = closing.get(id);
-    if (existing) return existing.done;
-    const cancel = automatic ? new AbortController() : undefined;
-    const done = closeWindow(id, cancel?.signal).finally(() => {
-      if (closing.get(id)?.done === done) closing.delete(id);
+    if (existing) {
+      // A user close supersedes automatic handoff even while awaiting a port.
+      if (!automatic) existing.intent.automatic = false;
+      existing.intent.afterClose = undefined;
+      return existing.done;
+    }
+    const intent: CloseIntent = { automatic, sent: false, cancelled: false };
+    const done = closeWindow(id, intent).finally(() => {
+      if (closing.get(id)?.done !== done) return;
+      closing.delete(id);
+      if (!isOpen(id)) intent.afterClose?.();
     });
-    closing.set(id, { done, cancel });
+    closing.set(id, { done, intent });
     return done;
   };
 
   const forget = (id: number) => {
-    closing.get(id)?.cancel?.abort();
+    const current = closing.get(id);
+    if (current) current.intent.cancelled = true;
     closing.delete(id);
     for (const [port, windowId] of ports) if (windowId === id) ports.delete(port);
     setMode(id, 'closed');
   };
   const failed = (id: number, requestId: string) => {
-    if (pending.get(id)?.requestId === requestId && !isOpen(id)) setMode(id, 'closed');
+    if (pending.get(id)?.requestId !== requestId || isOpen(id)) return;
+    retain(id);
+    setMode(id, 'closed');
   };
   return {
     ready,

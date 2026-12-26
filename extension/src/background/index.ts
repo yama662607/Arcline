@@ -413,7 +413,16 @@ function syncPanelForTab(
   if (!isOverlayCapableUrl(url)) {
     overlayContinuity.setWindowOpen(windowId, false);
     if (!isNativeNewTabUrl(url)) {
-      panels.retain(windowId);
+      panels.retain(windowId, () => {
+        void chrome.tabs
+          .get(tabId)
+          .then((tab) => {
+            const current = tab.url ?? tab.pendingUrl;
+            if (tab.active && tab.windowId === windowId && !isOverlayCapableUrl(current))
+              syncPanelForTab(tabId, windowId, current, false);
+          })
+          .catch(debugWarn('index: returning to restricted tab'));
+      });
       if (panels.canOpen(windowId)) openNativeFallback(tabId, windowId);
     }
     return;

@@ -348,3 +348,81 @@ it('does not treat a later manual panel as a rejected overlay request', async ()
   await new Promise((resolve) => setTimeout(resolve, 60));
   expect(manual.postMessage).not.toHaveBeenCalled();
 });
+
+it.each(['return', 'leave', 'move', 'explicit close'])(
+  'checks the current restricted tab after an already sent close delivers late (%s)',
+  async (action) => {
+    const { tab, tabs, connect, open, deps, close } = await installBackground();
+    const web = tab.url;
+    const navigate = (url: string) => {
+      tab.url = url;
+      tabs.onUpdated.fire(tab.id, { url }, tab);
+    };
+    navigate('chrome://version/');
+    const panel = connect(7);
+    panel.postMessage.mockImplementation(() => {});
+    navigate(web);
+    await vi.waitFor(() => expect(panel.postMessage).toHaveBeenCalledOnce());
+    navigate('brave://settings/');
+    expect(open).toHaveBeenCalledTimes(1);
+    if (action === 'leave') navigate(web);
+    if (action === 'move') tab.windowId = 8;
+    if (action === 'explicit close') void deps.closeNativeSidePanel(7);
+    panel.disconnect();
+    if (action === 'return') {
+      await vi.waitFor(() => expect(open).toHaveBeenCalledTimes(2), { timeout: 500 });
+      expect(open).toHaveBeenLastCalledWith({ tabId: tab.id });
+      const next = connect(7);
+      expect(deps.nativeSidePanelOpen(7)).toBe(true);
+      expect(next.postMessage).not.toHaveBeenCalled();
+    } else {
+      await new Promise((resolve) => setTimeout(resolve, 85));
+      expect(open).toHaveBeenCalledTimes(1);
+    }
+    expect(close).not.toHaveBeenCalled();
+  },
+);
+
+it('keeps an explicit close when it overlaps a reversible handoff', async () => {
+  const { tabs, tab, connect, deps } = await installBackground();
+  const url = 'chrome://version/';
+  tabs.onUpdated.fire(tab.id, { url }, { ...tab, url });
+  tabs.onUpdated.fire(tab.id, { url: tab.url }, tab);
+  const closing = deps.closeNativeSidePanel(tab.windowId);
+  tabs.onUpdated.fire(tab.id, { url }, { ...tab, url });
+  const panel = connect(tab.windowId);
+  await closing;
+  expect(panel.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'arcline:close-sidepanel' });
+  expect(deps.nativeSidePanelOpen(tab.windowId)).toBe(false);
+});
+
+it.each([true, false])(
+  'stops a handoff on open failure before a late connection (manual: %s)',
+  async (manual) => {
+    const { tabs, tab, connect, deps, close } = await installBackground();
+    const id = deps.setNativeSidePanelMode(tab.windowId, 'auto-fallback');
+    tabs.onUpdated.fire(tab.id, { url: tab.url }, tab);
+    deps.nativeSidePanelOpenFailed(tab.windowId, id);
+    const later = manual ? connect(tab.windowId) : undefined;
+    await new Promise((resolve) => setTimeout(resolve, 90));
+    if (later) expect(later.postMessage).not.toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    expect(deps.nativeSidePanelOpen(tab.windowId)).toBe(manual);
+  },
+);
+
+it('does not force-close a usable panel after returning to the restricted tab', async () => {
+  const { tab, tabs, connect, open, close, deps } = await installBackground();
+  const restricted = { ...tab, url: 'chrome://version/' };
+  tabs.onUpdated.fire(tab.id, { url: restricted.url }, restricted);
+  const panel = connect(7);
+  panel.postMessage.mockImplementation(() => {});
+  tabs.onUpdated.fire(tab.id, { url: tab.url }, tab);
+  await vi.waitFor(() => expect(panel.postMessage).toHaveBeenCalledOnce());
+  tab.url = restricted.url;
+  tabs.onUpdated.fire(tab.id, { url: tab.url }, tab);
+  await new Promise((resolve) => setTimeout(resolve, 450));
+  expect(close).not.toHaveBeenCalled();
+  expect(open).toHaveBeenCalledTimes(1);
+  expect(deps.nativeSidePanelOpen(7)).toBe(true);
+});
