@@ -1218,25 +1218,26 @@ import { createPageFit } from './page-fit';
   function closeTabSwitcher(session?: string): void {
     if (session !== undefined && session !== switcherSession) return;
     clearTimeout(switcherReadyTimer);
+    // Removing a focused OOPIF can leave the visible document reporting hasFocus() = false.
+    // Restore the page control while this tab still owns focus.
     const focusWasInFrame = switcherHostEl !== null && document.activeElement === switcherHostEl;
     const lostFocus = switcherCancelled && document.activeElement === document.body;
     switcherCancelled = false;
     switcherSession = null;
-    switcherHostEl?.remove();
-    switcherHostEl = null;
-    switcherFrameEl = null;
     // Esc can leave the body active even if focus never reached the frame. A dismiss
     // on tab change, or a deliberate move to a different control, must keep its focus.
     if (
       (focusWasInFrame || lostFocus) &&
       switcherReturnFocus?.isConnected &&
       !document.hidden &&
-      document.hasFocus() &&
-      document.activeElement === document.body
+      document.hasFocus()
     ) {
       switcherReturnFocus.focus({ preventScroll: true });
     }
     switcherReturnFocus = null;
+    switcherHostEl?.remove();
+    switcherHostEl = null;
+    switcherFrameEl = null;
   }
 
   function deepActiveElement(): Element | null {
@@ -1299,6 +1300,8 @@ import { createPageFit } from './page-fit';
       :host::backdrop {
         display: none !important;
       }
+      /* Install the input surface before drawing the list. Changing hit testing on
+         the first painted frame can deliver the first click to the underlying page. */
       iframe {
         position: fixed;
         inset: 0;
@@ -1307,11 +1310,10 @@ import { createPageFit } from './page-fit';
         border: 0;
         background: transparent;
         opacity: 0;
-        pointer-events: none;
+        pointer-events: auto;
       }
       iframe.ready {
         opacity: 1;
-        pointer-events: auto;
       }
     `;
     const frame = document.createElement('iframe');

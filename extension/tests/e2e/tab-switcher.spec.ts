@@ -970,3 +970,56 @@ test('a pinch zoom cannot expose a docked sidebar in a page preview', async ({ a
   }
   expect((await read()).revision).not.toBe(reset.revision);
 });
+
+test('a click while the switcher list loads cannot press the button behind it', async ({
+  arcline,
+}) => {
+  const page = await arcline.context.newPage();
+  await page.goto(`${arcline.serverUrl}/page/covered`);
+  await page.evaluate(() => {
+    const button = document.createElement('button');
+    button.style.cssText = 'position:fixed;inset:0;z-index:2147483647';
+    button.onclick = () => {
+      document.title = 'PRESSED';
+    };
+    const input = document.createElement('input');
+    input.id = 'probe';
+    document.body.append(button, input);
+    input.focus();
+  });
+  await arcline.worker.evaluate(() => {
+    const query = chrome.tabGroups.query.bind(chrome.tabGroups);
+    const gate = new Promise<void>((resolve) => {
+      Object.assign(globalThis, {
+        releaseGroupQuery: () => {
+          chrome.tabGroups.query = query;
+          resolve();
+        },
+      });
+    });
+    chrome.tabGroups.query = (async (options: chrome.tabGroups.QueryInfo) => {
+      await gate;
+      return query(options);
+    }) as typeof chrome.tabGroups.query;
+  });
+  await page.keyboard.down('Alt');
+  try {
+    await arcline.pressSwitcherHotkey();
+    const switcher = () => page.frames().find((f) => f.url().includes('/tab-switcher.html'));
+    await expect.poll(() => Boolean(switcher())).toBe(true);
+    const frame = switcher();
+    if (!frame) throw new Error('Missing switcher frame');
+    await expect(frame.locator('html')).toHaveClass(/frame/);
+    await expect(frame.locator('[role="option"]')).toHaveCount(0);
+    await page.mouse.click(640, 255);
+    expect(await page.title()).not.toBe('PRESSED');
+    await page.keyboard.press('Escape');
+  } finally {
+    await arcline.worker.evaluate(() =>
+      (globalThis as unknown as { releaseGroupQuery: () => void }).releaseGroupQuery(),
+    );
+    await page.keyboard.up('Alt');
+  }
+  await expect(page.locator('[data-arcline-tab-switcher]')).toHaveCount(0);
+  await expect(page.locator('#probe')).toBeFocused();
+});
