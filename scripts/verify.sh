@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Usage: scripts/verify.sh [quick|harness|unit|cli|lint|types|raycast|browser|e2e|ui|keys|all]
+# Usage: scripts/verify.sh [quick|harness|unit|cli|lint|types|raycast|browser|e2e|ui|idle|keys|all]
 #   quick         Check dependencies, formatting, lint, types, Vitest and CLI tests.
 #   unit [args]   Run Vitest with an optional file or test filter.
 #   harness       Check script interfaces and browser selection without starting a browser.
 #   browser       Build and check the extension, including two reloads.
 #   e2e [args]    Build and run Playwright. Use e2e --no-build for test-only edits.
 #   ui [args]     Build once, check the extension, then run Playwright.
+#   idle          Observe a genuinely hidden docked tab for three minutes, then restore it headlessly.
 #   keys [args]   Take over the macOS desktop for real Brave keystrokes.
 #   keys --preflight  Check macOS input permission without starting Brave or typing.
 #   all           Run quick, ui, then keys (occupies the desktop).
@@ -69,7 +70,7 @@ keys() { step node scripts/real-keys/run.mjs "$@"; }
 layer="${1:-quick}"
 if (( $# )); then shift; fi
 case "$layer" in
-  quick|harness|cli|lint|types|raycast|browser|all)
+  quick|harness|cli|lint|types|raycast|browser|idle|all)
     if (( $# )); then echo "$layer takes no arguments" >&2; exit 2; fi ;;
 esac
 case "$layer" in
@@ -80,6 +81,7 @@ case "$layer" in
       case "$arg" in --list|--preflight|--help|-h) exit 0 ;; esac
     done ;;
   browser) step scripts/build.sh; browser ;;
+  idle) step scripts/build.sh; e2e --config tests/idle/playwright.config.ts ;;
   e2e)
     if [[ "${1:-}" == --no-build ]]; then shift; else step scripts/build.sh; fi
     e2e "$@" ;;

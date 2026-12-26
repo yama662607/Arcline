@@ -22,6 +22,7 @@ test -f "$scratch/release/keep"
 # A broken argument check must not recurse into this test.
 reject "$scratch/scripts/verify.sh" quick unknown
 reject "$scratch/scripts/verify.sh" harness unknown
+reject "$scratch/scripts/verify.sh" idle unknown
 (cd "$scratch/release" && ../scripts/verify.sh --help) >"$scratch/result"
 grep -q 'harness' "$scratch/result"
 # Even a regression must not launch the user's browser during a quick check.
