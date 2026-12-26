@@ -178,6 +178,8 @@ export function useFolderPeek({
     // this document whenever the rows under that spot change (a search clears, a tab opens). Those
     // must not open a preview, so hover counts again only after a real move inside.
     let away = false;
+    let lastScreenX: number | undefined;
+    let lastScreenY: number | undefined;
     const leave = () => {
       away = true;
       onZone({ kind: 'elsewhere' });
@@ -187,7 +189,13 @@ export function useFolderPeek({
       onZone(zoneAt(event.target));
     };
     const onMove = (event: PointerEvent) => {
-      if (!away || event.pointerType !== 'mouse' || (!event.movementX && !event.movementY)) return;
+      if (event.pointerType !== 'mouse') return;
+      // Chromium resets movement on entry to an out-of-process frame. Use screen
+      // coordinates too: expanding the stage moves the frame under a resting pointer.
+      const moved = event.screenX !== lastScreenX || event.screenY !== lastScreenY;
+      lastScreenX = event.screenX;
+      lastScreenY = event.screenY;
+      if (!away || (!moved && !event.movementX && !event.movementY)) return;
       away = false;
       onZone(zoneAt(event.target));
     };

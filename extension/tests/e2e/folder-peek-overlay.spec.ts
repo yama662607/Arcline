@@ -107,6 +107,46 @@ test.describe('folder peek inside the webpage overlay', () => {
     await seed(arcline);
   });
 
+  test('a first cross-frame move can have zero delta, but a stationary replay must not reopen a peek', async ({
+    arcline,
+  }) => {
+    const page = await arcline.context.newPage();
+    const frame = await openOverlay(page, arcline.serverUrl);
+    const row = frame.getByRole('button', { name: 'PeekA', exact: true });
+    const peek = frame.locator('[data-folder-peek]');
+    // The sliding panel can pass under the stationary pointer at the edge before
+    // its first mouse packet. Simulate Chromium resetting movement on frame entry.
+    const leave = () =>
+      frame.evaluate(() => window.dispatchEvent(new Event('arcline:pointer-left-sidebar')));
+    const move = (x: number) =>
+      row.evaluate((target, screenX) => {
+        for (const type of ['pointerover', 'pointermove']) {
+          target.dispatchEvent(
+            new PointerEvent(type, {
+              bubbles: true,
+              pointerType: 'mouse',
+              screenX,
+              screenY: 115,
+              clientX: screenX,
+              clientY: 115,
+              movementX: 0,
+              movementY: 0,
+            }),
+          );
+        }
+      }, x);
+    await leave();
+    await move(150);
+    await expect(peek).toBeVisible();
+    await leave();
+    await expect(peek).toHaveCount(0);
+    await move(150);
+    await page.waitForTimeout(260);
+    await expect(peek).toHaveCount(0);
+    await move(168);
+    await expect(peek).toBeVisible();
+  });
+
   test('sidebar shell never jumps while the peek opens and closes', async ({ arcline }) => {
     const page = await arcline.context.newPage();
     const frame = await openOverlay(page, arcline.serverUrl);
