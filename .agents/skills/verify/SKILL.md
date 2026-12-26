@@ -61,7 +61,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Settings tabs share swipe and empty-page toggles, keep archive queries and import errors | e2e: `sidebar-dialogs` |
 | Pin and tab drop zones, folder targets | quick: `drag`, e2e: `pinned-drag` (saved parent), `favorites-reorder` |
 | Switcher window exclusion and tab/window ID reuse | quick: `background/index.test.ts` (fake Chrome events), e2e: `tab-switcher`, `resilience` |
-| Engine command behavior | quick: `background/engine.test.ts` exercises each command via the serialized public entry point, checking bookmarks, tabs, groups, metadata and archives |
+| Engine command behavior | quick: `background/engine.test.ts` exercises each command via the serialized public entry point, checking bookmarks, tabs, groups, metadata and archives. `space-update` covers shared names and legacy themes |
 | Arc import | quick: `arc-import`; e2e: `sidebar-workflows` |
 | Sidebar over the page (edge hover, resize, zoom, hostile CSS, bfcache) | quick: `edge-hover`; e2e: `edge-hover` |
 | Folder peek, favorite reorder, pin hover actions | e2e: `folder-peek*`, `favorites-reorder`, `pin-hover-action` |

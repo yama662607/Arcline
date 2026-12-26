@@ -306,3 +306,5 @@ export type Command =
   | { type: 'runAutoArchive' }
   | { type: 'importArc'; windowId: number; data: ImportedSidebar }
   | { type: 'closeNativeSidePanel' };
+
+export type CommandOf<K extends Command['type']> = Extract<Command, { type: K }>;

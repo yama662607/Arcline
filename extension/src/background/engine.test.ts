@@ -695,6 +695,17 @@ describe('Engine integration', () => {
     expect(await chrome.bookmarks.getChildren(main)).toEqual([]);
   });
 
+  it('removes both bookmark and binding when the same tab is toggled twice', async () => {
+    const { main } = await mainSpace();
+    const toggle = { type: 'togglePin', windowId: 1, tabId: 1 } as const;
+    await engine.run(toggle);
+    expect(await chrome.bookmarks.getChildren(main)).toHaveLength(1);
+    await engine.run(toggle);
+    expect((await storage.getBindings())[1]).toBeUndefined();
+    expect(await chrome.bookmarks.getChildren(main)).toEqual([]);
+    expect((await chrome.tabs.get(1)).url).toBe('https://start.example.com/');
+  });
+
   it('toggles a tab pin, unpins it, then promotes the new pin to a favorite', async () => {
     const { main, favoritesId } = await mainSpace();
     const windowId = 1;
