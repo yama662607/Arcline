@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { extensionContextOptions } from './browser.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const EXT_ROOT = resolve(__dirname, '..');
@@ -12,7 +13,6 @@ const DIST_DIR = resolve(EXT_ROOT, 'dist');
 const BASE_OUT_DIR = resolve(REPO_ROOT, 'docs/screenshots');
 const CWS_EN_DIR = resolve(REPO_ROOT, 'release/cws-screenshots/en');
 const CWS_JA_DIR = resolve(REPO_ROOT, 'release/cws-screenshots/ja');
-const MAC_BRAVE = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 
 // Public pages that serve their icon without signing in; others show a grey globe in the tiles.
 // Each URL is the one the site redirects to, so the icon cache has it.
@@ -676,32 +676,16 @@ async function captureLocale(lang, outDir, cwsDir) {
   const labels = labelsFor(lang);
   const copy = copyFor(lang);
   const profileDir = mkdtempSync(join(tmpdir(), `arcline-shots-${lang}-`));
-  const useBrave = existsSync(MAC_BRAVE);
 
   const context = await chromium.launchPersistentContext(profileDir, {
-    executablePath: useBrave ? MAC_BRAVE : undefined,
-    channel: useBrave ? undefined : 'chromium',
-    headless: false,
-    ignoreDefaultArgs: ['--disable-extensions'],
+    ...extensionContextOptions(DIST_DIR, {
+      extraArgs: [`--force-device-scale-factor=${SCALE}`],
+    }),
     // Drawn at 2x, then halved to the store's 1280x800: sharper text and page pictures than a 1x
     // capture. The browser needs the scale too: with Playwright's alone, Arcline's out-of-process
     // frames were drawn at 1x inside a 2x page, a quarter of their box.
     viewport: { width: 1280, height: 800 },
     deviceScaleFactor: SCALE,
-    args: [
-      '--headless=new',
-      `--force-device-scale-factor=${SCALE}`,
-      `--disable-extensions-except=${DIST_DIR}`,
-      `--load-extension=${DIST_DIR}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      ...(useBrave
-        ? [
-            '--disable-brave-update',
-            '--disable-features=BraveRewards,BraveWallet,BraveNews,BraveVPN',
-          ]
-        : []),
-    ],
   });
 
   try {

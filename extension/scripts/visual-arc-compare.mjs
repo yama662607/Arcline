@@ -4,12 +4,12 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { extensionContextOptions } from './browser.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const EXTENSION_ROOT = resolve(__dirname, '..');
 const DIST_DIR = resolve(EXTENSION_ROOT, 'dist');
 const OUT_DIR = resolve(EXTENSION_ROOT, 'test-results/arc-compare');
-const MAC_BRAVE_PATH = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
 const ARC_JSON_PATH =
   process.env.ARC_SIDEBAR_JSON ||
   join(homedir(), 'Library/Application Support/Arc/StorableSidebar.json');
@@ -73,24 +73,11 @@ async function main() {
   mkdirSync(OUT_DIR, { recursive: true });
   const userDataDir = mkdtempSync(join(tmpdir(), 'arcline-visual-arc-'));
   const server = await startSampleSite();
-  const headed = process.env.ARCLINE_HEADED === '1';
 
   const context = await chromium.launchPersistentContext(userDataDir, {
-    executablePath: existsSync(MAC_BRAVE_PATH) ? MAC_BRAVE_PATH : undefined,
-    channel: existsSync(MAC_BRAVE_PATH) ? undefined : 'chromium',
-    headless: false,
-    ignoreDefaultArgs: ['--disable-extensions'],
+    ...extensionContextOptions(DIST_DIR, { headed: process.env.ARCLINE_HEADED === '1' }),
     viewport: { width: 1280, height: 820 },
     deviceScaleFactor: 2,
-    args: [
-      ...(headed ? [] : ['--headless=new']),
-      `--disable-extensions-except=${DIST_DIR}`,
-      `--load-extension=${DIST_DIR}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-      '--disable-brave-update',
-      '--disable-features=BraveRewards,BraveWallet,BraveNews,BraveVPN',
-    ],
   });
 
   try {

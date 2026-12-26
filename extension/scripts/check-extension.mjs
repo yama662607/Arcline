@@ -4,22 +4,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from '@playwright/test';
+import { extensionContextOptions, resolveBrowserChoice } from './browser.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const EXTENSION_ROOT = resolve(__dirname, '..');
 const DIST_DIR = resolve(EXTENSION_ROOT, 'dist');
 const REPORT_DIR = resolve(EXTENSION_ROOT, 'test-results/extension-check');
-const MAC_BRAVE_PATH = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
-
-function resolveBrowser() {
-  if (process.env.ARCLINE_BROWSER?.toLowerCase() === 'chromium') {
-    return { label: 'playwright-chromium', channel: 'chromium' };
-  }
-  if (existsSync(MAC_BRAVE_PATH)) {
-    return { label: 'brave-local', executablePath: MAC_BRAVE_PATH };
-  }
-  return { label: 'playwright-chromium', channel: 'chromium' };
-}
 
 async function startMiniServer() {
   const server = createServer((_req, res) => {
@@ -45,7 +35,6 @@ async function main() {
   mkdirSync(REPORT_DIR, { recursive: true });
   const userDataDir = mkdtempSync(join(tmpdir(), 'arcline-diag-'));
   const server = await startMiniServer();
-  const browser = resolveBrowser();
 
   const consoleErrors = [];
   const consoleWarnings = [];
@@ -54,24 +43,9 @@ async function main() {
   let runtimeErrors = [];
   let reloadCount = 0;
 
-  const args = [
-    '--headless=new',
-    `--disable-extensions-except=${DIST_DIR}`,
-    `--load-extension=${DIST_DIR}`,
-    '--no-first-run',
-    '--no-default-browser-check',
-    ...(browser.label === 'brave-local'
-      ? ['--disable-brave-update', '--disable-features=BraveRewards,BraveWallet,BraveNews,BraveVPN']
-      : []),
-  ];
-
   const context = await chromium.launchPersistentContext(userDataDir, {
-    executablePath: browser.executablePath,
-    channel: browser.channel,
-    headless: false,
-    ignoreDefaultArgs: ['--disable-extensions'],
+    ...extensionContextOptions(DIST_DIR),
     viewport: { width: 1280, height: 800 },
-    args,
   });
 
   const attachLoggers = (page, label) => {
@@ -153,7 +127,7 @@ async function main() {
     }
 
     const report = {
-      browser: browser.label,
+      browser: resolveBrowserChoice().browserLabel,
       extensionId,
       reloadCount,
       manifestErrors,

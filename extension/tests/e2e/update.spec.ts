@@ -2,7 +2,8 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:f
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium, expect, test, type Worker } from '@playwright/test';
-import { DIST_DIR, resolveBrowserChoice } from './fixtures';
+import { extensionContextOptions } from '../../scripts/browser.mjs';
+import { DIST_DIR } from './fixtures';
 
 /** The commands of the published 1.0.4: what a person updating from it has bound. */
 const keys = (mac: string, other: string) => ({
@@ -29,20 +30,10 @@ test('an update from 1.0.4 leaves the notice to show, and moves the keys', async
     JSON.stringify({ ...JSON.parse(current), version: '1.0.4', commands: COMMANDS_1_0_4 }),
   );
 
-  const choice = resolveBrowserChoice();
-  const context = await chromium.launchPersistentContext(join(dir, 'profile'), {
-    executablePath: choice.executablePath,
-    channel: choice.channel,
-    headless: false,
-    ignoreDefaultArgs: ['--disable-extensions'],
-    args: [
-      '--headless=new',
-      `--disable-extensions-except=${extension}`,
-      `--load-extension=${extension}`,
-      '--no-first-run',
-      '--no-default-browser-check',
-    ],
-  });
+  const context = await chromium.launchPersistentContext(
+    join(dir, 'profile'),
+    extensionContextOptions(extension),
+  );
   try {
     const worker: Worker =
       context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));

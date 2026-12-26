@@ -35,6 +35,7 @@ import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { extensionArgs, MAC_BRAVE_PATH } from '../../extension/scripts/browser.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
@@ -46,8 +47,7 @@ const option = (name) => {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : undefined;
 };
-const BRAVE =
-  process.env.ARCLINE_BRAVE ?? '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
+const BRAVE = process.env.ARCLINE_BRAVE ?? MAC_BRAVE_PATH;
 const PORT = Number(option('--port') ?? 9455);
 const only = option('--only')?.split(',');
 const repeat = Math.max(1, Number(option('--repeat') ?? 1));
@@ -408,11 +408,7 @@ const brave = spawn(
   [
     `--remote-debugging-port=${PORT}`,
     `--user-data-dir=${profile}`,
-    `--load-extension=${dist}`,
-    '--no-first-run',
-    '--no-default-browser-check',
-    '--disable-brave-update',
-    '--disable-features=BraveRewards,BraveWallet,BraveNews,BraveVPN',
+    ...extensionArgs(dist, { brave: true }),
     ...['A', 'B', 'C', 'D'].map((n) => `${base}/page/${n}`),
   ],
   { stdio: 'ignore' },

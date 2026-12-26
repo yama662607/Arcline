@@ -11,33 +11,12 @@ import {
   type Page,
   type Worker,
 } from '@playwright/test';
+import { extensionContextOptions, resolveBrowserChoice } from '../../scripts/browser.mjs';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 export const EXTENSION_ROOT = resolve(__dirname, '../..');
 export const DIST_DIR = resolve(EXTENSION_ROOT, 'dist');
 export const VISUAL_DIR = resolve(EXTENSION_ROOT, 'test-results/visual');
-
-const MAC_BRAVE_PATH = '/Applications/Brave Browser.app/Contents/MacOS/Brave Browser';
-
-export interface LaunchChoice {
-  browserLabel: string;
-  executablePath?: string;
-  channel?: string;
-}
-
-export function resolveBrowserChoice(): LaunchChoice {
-  const pref = process.env.ARCLINE_BROWSER?.toLowerCase();
-  if (pref === 'chromium') {
-    return { browserLabel: 'playwright-chromium', channel: 'chromium' };
-  }
-  if (process.env.ARCLINE_BROWSER_PATH && existsSync(process.env.ARCLINE_BROWSER_PATH)) {
-    return { browserLabel: 'custom', executablePath: process.env.ARCLINE_BROWSER_PATH };
-  }
-  if (existsSync(MAC_BRAVE_PATH)) {
-    return { browserLabel: 'brave-local', executablePath: MAC_BRAVE_PATH };
-  }
-  return { browserLabel: 'playwright-chromium', channel: 'chromium' };
-}
 
 export async function launchExtensionContext(
   userDataDir: string,
@@ -49,28 +28,12 @@ export async function launchExtensionContext(
   }
   mkdirSync(VISUAL_DIR, { recursive: true });
 
-  const choice = resolveBrowserChoice();
-  const headed = process.env.ARCLINE_HEADED === '1';
-
-  const args = [
-    ...(headed ? [] : ['--headless=new']),
-    `--disable-extensions-except=${DIST_DIR}`,
-    `--load-extension=${DIST_DIR}`,
-    '--no-first-run',
-    '--no-default-browser-check',
-    ...(choice.browserLabel === 'brave-local'
-      ? ['--disable-brave-update', '--disable-features=BraveRewards,BraveWallet,BraveNews,BraveVPN']
-      : []),
-    ...extraArgs,
-  ];
-
   const context = await chromium.launchPersistentContext(userDataDir, {
-    executablePath: choice.executablePath,
-    channel: choice.channel,
-    headless: false,
-    ignoreDefaultArgs: ['--disable-extensions'],
+    ...extensionContextOptions(DIST_DIR, {
+      headed: process.env.ARCLINE_HEADED === '1',
+      extraArgs,
+    }),
     viewport: { width: 1280, height: 800 },
-    args,
   });
 
   // Transfer ownership before worker discovery or any other fallible setup.
@@ -100,7 +63,7 @@ export async function launchExtensionContext(
       }
     });
 
-    return { context, worker, extensionId, browserLabel: choice.browserLabel };
+    return { context, worker, extensionId, browserLabel: resolveBrowserChoice().browserLabel };
   } catch (error) {
     if (!ownContext) {
       try {
