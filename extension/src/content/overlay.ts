@@ -1,3 +1,4 @@
+import { CUSTOM_ACTION_COMMANDS, type TriggerCommand } from '../core/browser-commands';
 import { debugWarn, initDebugLogging } from '../core/debug-log';
 import { EdgeHoverMachine } from '../core/edge-hover';
 import { IS_MAC } from '../core/platform';
@@ -1282,14 +1283,10 @@ import type { Settings } from '../core/types';
         }
         return;
       }
-      const cmdMap = {
-        openCommandBar: 'open-command-bar',
-        nextSpace: 'next-space',
-        previousSpace: 'previous-space',
-        togglePin: 'toggle-pin',
-      } as const;
       chrome.runtime
-        .sendMessage({ arclineTriggerCommand: cmdMap[customAction] })
+        .sendMessage({
+          arclineTriggerCommand: CUSTOM_ACTION_COMMANDS[customAction] satisfies TriggerCommand,
+        })
         .catch(debugWarn('overlay: trigger command'));
       return;
     }

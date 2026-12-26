@@ -1,3 +1,4 @@
+import type { BrowserCommand, SpaceOrPinCommand } from '../core/browser-commands';
 import { debugFallback, debugWarn, initDebugLogging } from '../core/debug-log';
 import { isOverlayCapableUrl, OverlayContinuityTracker } from '../core/overlay-continuity';
 import { completeSettings } from '../core/settings';
@@ -353,7 +354,7 @@ async function runOpenCommandBar(tab?: chrome.tabs.Tab): Promise<void> {
 }
 
 async function runSpaceOrPinCommand(
-  command: 'next-space' | 'previous-space' | 'toggle-pin',
+  command: SpaceOrPinCommand,
   tab?: chrome.tabs.Tab,
 ): Promise<void> {
   const activeTab = tab ?? (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0];
@@ -376,7 +377,8 @@ async function runSpaceOrPinCommand(
 
 // NOTE: Do NOT mark this listener `async` before calling `chrome.sidePanel.open()` —
 // Chrome requires `sidePanel.open()` to be invoked synchronously within the user gesture turn.
-chrome.commands.onCommand.addListener((command, tab) => {
+chrome.commands.onCommand.addListener((name, tab) => {
+  const command = name as BrowserCommand;
   if (command === 'open-tab-switcher' || command === 'open-tab-switcher-back') {
     // Synchronous: the switcher session is claimed in this turn, so quick presses step it.
     onSwitcherCommand(command === 'open-tab-switcher' ? 1 : -1, tab);

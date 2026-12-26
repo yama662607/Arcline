@@ -1,3 +1,4 @@
+import type { BrowserCommand, TriggerCommand } from '../core/browser-commands';
 import { debugWarn } from '../core/debug-log';
 import { isMacUserAgent } from '../core/platform';
 
@@ -111,7 +112,7 @@ export function shortcutToKeys(shortcut: string): string[] {
  * suggested key) stays correct when another extension took the key or the user rebound it.
  * Resolves to [] when the command has no shortcut.
  */
-export async function getCommandKeys(name: string): Promise<string[]> {
+export async function getCommandKeys(name: BrowserCommand): Promise<string[]> {
   try {
     const commands = await chrome.commands.getAll();
     return shortcutToKeys(commands.find((c) => c.name === name)?.shortcut ?? '');
@@ -157,7 +158,9 @@ export async function openBrowserPage(url: string): Promise<boolean> {
 /** Asks the background to open the real Command Bar (same path as the keyboard shortcut). */
 export async function openRealCommandBar(): Promise<void> {
   try {
-    await chrome.runtime.sendMessage({ arclineTriggerCommand: 'open-command-bar' });
+    await chrome.runtime.sendMessage({
+      arclineTriggerCommand: 'open-command-bar' satisfies TriggerCommand,
+    });
   } catch {
     await chrome.tabs.create({}).catch(debugWarn('onboarding: tabs.create'));
   }

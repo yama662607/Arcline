@@ -1,3 +1,4 @@
+import type { SpaceOrPinCommand, TriggerCommand } from '../core/browser-commands';
 import { debugFallback, debugWarn } from '../core/debug-log';
 import { isOverlayCapableUrl, type OverlayContinuityTracker } from '../core/overlay-continuity';
 import { resolveSpaceMeta } from '../core/colors';
@@ -24,7 +25,6 @@ import { issueFrameToken, verifyFrameToken } from './frame-tokens';
 import { createRuntimeRouter, is, type RouteTable } from './runtime-router';
 import type { createTabSwitcherHost } from './tab-switcher-host';
 
-type TriggerCommand = 'open-command-bar' | 'next-space' | 'previous-space' | 'toggle-pin';
 type SidePanelMode = 'closed' | 'docked' | 'auto-fallback';
 
 export interface RuntimeRouteDeps {
@@ -37,10 +37,7 @@ export interface RuntimeRouteDeps {
   closeNativeSidePanel(): Promise<void>;
   notifyOverlayOpen(tabId: number): void;
   runOpenCommandBar(tab?: chrome.tabs.Tab): Promise<void>;
-  runSpaceOrPinCommand(
-    command: 'next-space' | 'previous-space' | 'toggle-pin',
-    tab?: chrome.tabs.Tab,
-  ): Promise<void>;
+  runSpaceOrPinCommand(command: SpaceOrPinCommand, tab?: chrome.tabs.Tab): Promise<void>;
   armAutoFallback(mode: 'docked' | 'auto-fallback'): void;
   tabSwitcher: Pick<ReturnType<typeof createTabSwitcherHost>, 'onCommand' | 'onPageInput'>;
 }

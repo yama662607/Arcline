@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import type { BrowserCommand } from '../../core/browser-commands';
 import { debugWarn } from '../../core/debug-log';
 import { IS_MAC } from '../../core/platform';
 import { lostSpaceKeys, UPDATE_NOTICE_KEY } from '../../core/update-notice';
@@ -42,7 +43,7 @@ export function UpdateNotice({
     void chrome.commands
       .getAll()
       .then((list) => {
-        const of = (name: string) => list.find((c) => c.name === name)?.shortcut ?? '';
+        const of = (name: BrowserCommand) => list.find((c) => c.name === name)?.shortcut ?? '';
         setBound({
           switcher: of('open-tab-switcher'),
           lostSpaces: lostSpaceKeys(of('previous-space'), of('next-space'), IS_MAC),

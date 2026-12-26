@@ -17,6 +17,7 @@ import {
   Undo2,
 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
+import type { BrowserCommand } from '../core/browser-commands';
 import { SITE_SEARCHES } from '../core/command-bar';
 import type { LanguagePreference } from '../core/types';
 import {
@@ -50,19 +51,12 @@ const SECTIONS = [
   { id: 'help', key: 'guide.help.title' },
 ] as const;
 
-type CommandName =
-  | 'toggle-sidebar'
-  | 'next-space'
-  | 'previous-space'
-  | 'toggle-pin'
-  | 'open-tab-switcher';
-
 /** Real bindings from chrome.commands, so the guide never shows a key that isn't assigned. */
-function useCommandKeys(): Partial<Record<CommandName, string[]>> {
-  const [keys, setKeys] = useState<Partial<Record<CommandName, string[]>>>({});
+function useCommandKeys(): Partial<Record<BrowserCommand, string[]>> {
+  const [keys, setKeys] = useState<Partial<Record<BrowserCommand, string[]>>>({});
   useEffect(() => {
     let active = true;
-    const names: CommandName[] = [
+    const names: BrowserCommand[] = [
       'toggle-sidebar',
       'next-space',
       'previous-space',
@@ -198,7 +192,7 @@ export function GuideApp() {
     if (id) requestAnimationFrame(() => scrollToSection(id, false));
   }, []);
 
-  const shortcut = (name: CommandName) => {
+  const shortcut = (name: BrowserCommand) => {
     const k = keys[name];
     if (!k) return undefined;
     return k.length > 0 ? (

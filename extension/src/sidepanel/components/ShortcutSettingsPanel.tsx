@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { type BrowserCommand, CUSTOM_ACTION_COMMANDS } from '../../core/browser-commands';
 import { SITE_SEARCHES } from '../../core/command-bar';
 import { debugWarn } from '../../core/debug-log';
 import type { MessageKey } from '../../core/i18n';
@@ -43,41 +44,39 @@ import { SwitcherKeysEditor } from './SwitcherKeysEditor';
 
 const CUSTOM_ACTION_ROWS: ReadonlyArray<{
   action: CustomCommandAction;
-  commandName: string;
   labelKey: MessageKey;
 }> = [
   {
     action: 'openCommandBar',
-    commandName: 'open-command-bar',
     labelKey: 'settings.shortcuts.openCommandBar',
   },
   {
     action: 'toggleSidebar',
-    commandName: 'toggle-sidebar',
     labelKey: 'settings.shortcuts.toggleSidebar',
   },
   {
     action: 'nextSpace',
-    commandName: 'next-space',
     labelKey: 'settings.shortcuts.nextSpace',
   },
   {
     action: 'previousSpace',
-    commandName: 'previous-space',
     labelKey: 'settings.shortcuts.previousSpace',
   },
   {
     action: 'togglePin',
-    commandName: 'toggle-pin',
     labelKey: 'settings.shortcuts.pin',
   },
 ];
 
 /** Browser-level shortcuts shown with their live binding; the switcher has no page fallback. */
-const BROWSER_ROWS: ReadonlyArray<{ id: string; commandName: string; labelKey: MessageKey }> = [
+const BROWSER_ROWS: ReadonlyArray<{
+  id: string;
+  commandName: BrowserCommand;
+  labelKey: MessageKey;
+}> = [
   ...CUSTOM_ACTION_ROWS.map((r) => ({
     id: r.action,
-    commandName: r.commandName,
+    commandName: CUSTOM_ACTION_COMMANDS[r.action],
     labelKey: r.labelKey,
   })),
   {
