@@ -84,6 +84,28 @@ describe('live Command Bar tab suggestions', () => {
     },
   );
 
+  it('becomes usable during a continuous burst without taking older snapshots over newer ones', async () => {
+    let finish!: (value: typeof tabs) => void;
+    query.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    await render();
+    query.mockResolvedValue(tabs.slice(1));
+    await act(async () => {
+      for (let i = 0; i < 15; i++) {
+        attached.emit();
+        await vi.advanceTimersByTimeAsync(20);
+      }
+      finish(tabs);
+    });
+    expect(output.loaded).toBe(true);
+    expect(output.tabs.map((tab) => tab.id)).toEqual([11]);
+    expect(query.mock.calls.length).toBeLessThanOrEqual(9);
+  });
+
   it('rejects an old result after the tab moved and was then removed', async () => {
     await render();
     let finish!: (value: typeof tabs) => void;

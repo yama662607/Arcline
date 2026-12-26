@@ -30,12 +30,15 @@ export function useOpenTabs(): { tabs: CommandBarTab[]; loaded: boolean } {
       return;
     }
     let revision = 0;
+    let applied = 0;
+    let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       const request = ++revision;
       void Promise.all([chrome.tabs.query({}), chrome.windows.getCurrent()])
         .then(([all, host]) => {
-          if (request !== revision) return;
+          if (!active || request < applied) return;
+          applied = request;
           const visible =
             typeof host.incognito === 'boolean'
               ? all.filter((tab) => tab.incognito === host.incognito)
@@ -45,17 +48,20 @@ export function useOpenTabs(): { tabs: CommandBarTab[]; loaded: boolean } {
         })
         .catch((err: unknown) => {
           debugWarn('command-bar: tabs.query')(err);
-          if (request === revision) {
+          if (active && request > applied) {
+            applied = request;
             setTabs([]);
             setLoaded(true);
           }
         });
     };
-    // Coalesce bursts (page loads fire several onUpdated events) into one query
+    // A tab that keeps updating its title must not postpone the first usable snapshot.
     const scheduleRefresh = () => {
-      revision++;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(refresh, 40);
+      if (timer) return;
+      timer = setTimeout(() => {
+        timer = undefined;
+        refresh();
+      }, 40);
     };
     const onUpdated = (_id: number, info: chrome.tabs.OnUpdatedInfo) => {
       if (info.title !== undefined || info.favIconUrl !== undefined || info.url !== undefined) {
@@ -71,7 +77,7 @@ export function useOpenTabs(): { tabs: CommandBarTab[]; loaded: boolean } {
     chrome.tabs.onDetached.addListener(scheduleRefresh);
     chrome.tabs.onUpdated.addListener(onUpdated);
     return () => {
-      revision++;
+      active = false;
       if (timer) clearTimeout(timer);
       chrome.tabs.onCreated.removeListener(scheduleRefresh);
       chrome.tabs.onRemoved.removeListener(scheduleRefresh);
