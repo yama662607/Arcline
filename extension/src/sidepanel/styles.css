@@ -72,12 +72,12 @@
   --accent: var(--accent-light);
 
   --bg-canvas: var(--canvas-light);
-  --bg-surface: var(--menu-light);
-  --bg-hover: var(--hover-light);
-  --bg-active: var(--pill-light);
-  --text-primary: var(--ink-light);
-  --text-muted: var(--ink-muted-light);
-  --border-subtle: var(--rule-light);
+  --bg-surface: var(--menu);
+  --bg-hover: var(--hover);
+  --bg-active: var(--pill);
+  --text-primary: var(--ink);
+  --text-muted: var(--ink-muted);
+  --border-subtle: var(--rule);
 
   @media (prefers-color-scheme: dark) {
     --wash-top: var(--wash-top-dark);
@@ -96,12 +96,6 @@
     --menu: var(--menu-dark);
     --accent: var(--accent-dark);
     --bg-canvas: var(--canvas-dark);
-    --bg-surface: var(--menu-dark);
-    --bg-hover: var(--hover-dark);
-    --bg-active: var(--pill-dark);
-    --text-primary: var(--ink-dark);
-    --text-muted: var(--ink-muted-dark);
-    --border-subtle: var(--rule-dark);
   }
 
   @supports (color: light-dark(white, black)) {
@@ -121,12 +115,6 @@
     --menu: light-dark(var(--menu-light), var(--menu-dark));
     --accent: light-dark(var(--accent-light), var(--accent-dark));
     --bg-canvas: light-dark(var(--canvas-light), var(--canvas-dark));
-    --bg-surface: light-dark(var(--menu-light), var(--menu-dark));
-    --bg-hover: light-dark(var(--hover-light), var(--hover-dark));
-    --bg-active: light-dark(var(--pill-light), var(--pill-dark));
-    --text-primary: light-dark(var(--ink-light), var(--ink-dark));
-    --text-muted: light-dark(var(--ink-muted-light), var(--ink-muted-dark));
-    --border-subtle: light-dark(var(--rule-light), var(--rule-dark));
   }
 
   color-scheme: light dark;
@@ -456,6 +444,24 @@ body,
   pointer-events: none;
 }
 
+[popover].arcline-menu,
+.arcline-submenu,
+dialog.arcline-theme-dialog,
+.arcline-swipe-pill,
+.arcline-toast {
+  --backdrop-blur: 20px;
+  -webkit-backdrop-filter: blur(var(--backdrop-blur)) saturate(1.4);
+  backdrop-filter: blur(var(--backdrop-blur)) saturate(1.4);
+}
+
+[popover].arcline-menu,
+.arcline-submenu {
+  box-shadow:
+    0 18px 42px rgb(0 0 0 / 0.38),
+    0 2px 8px rgb(0 0 0 / 0.16),
+    var(--gloss);
+}
+
 [popover].arcline-menu {
   margin: 0;
   inset: auto;
@@ -466,13 +472,7 @@ body,
   border-radius: 12px;
   border: 0.5px solid var(--rule);
   background: color-mix(in oklch, var(--menu) 94%, transparent);
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
   color: var(--ink);
-  box-shadow:
-    0 18px 42px rgb(0 0 0 / 0.38),
-    0 2px 8px rgb(0 0 0 / 0.16),
-    var(--gloss);
   position-area: block-end span-inline-end;
   position-try-fallbacks:
     flip-block,
@@ -520,15 +520,6 @@ body,
 
 .arcline-menu-item:active:not(:disabled) {
   transform: scale(0.985);
-}
-
-.arcline-submenu {
-  -webkit-backdrop-filter: blur(20px) saturate(1.4);
-  backdrop-filter: blur(20px) saturate(1.4);
-  box-shadow:
-    0 18px 42px rgb(0 0 0 / 0.38),
-    0 2px 8px rgb(0 0 0 / 0.16),
-    var(--gloss);
 }
 
 /* Native Modal Dialogs */
@@ -694,8 +685,7 @@ dialog.arcline-theme-dialog {
   border: 0.5px solid var(--rule);
   border-radius: 16px;
   background: color-mix(in oklch, var(--menu) 96%, transparent);
-  -webkit-backdrop-filter: blur(22px) saturate(1.4);
-  backdrop-filter: blur(22px) saturate(1.4);
+  --backdrop-blur: 22px;
   color: var(--ink);
   box-shadow:
     0 24px 64px rgb(0 0 0 / 0.45),
@@ -740,8 +730,7 @@ dialog.arcline-theme-dialog::backdrop {
   border-radius: 999px;
   border: 0.5px solid var(--rule);
   background: color-mix(in oklch, var(--menu) 94%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  backdrop-filter: blur(18px) saturate(1.4);
+  --backdrop-blur: 18px;
   color: var(--ink);
   font-size: 11.5px;
   font-weight: 600;
@@ -790,8 +779,7 @@ dialog.arcline-theme-dialog::backdrop {
   border-radius: 999px;
   border: 0.5px solid var(--rule);
   background: color-mix(in oklch, var(--menu) 94%, transparent);
-  -webkit-backdrop-filter: blur(16px) saturate(1.4);
-  backdrop-filter: blur(16px) saturate(1.4);
+  --backdrop-blur: 16px;
   color: var(--ink);
   font-size: 11.5px;
   font-weight: 500;
