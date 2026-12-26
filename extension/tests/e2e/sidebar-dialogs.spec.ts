@@ -31,3 +31,38 @@ test('without closedBy, only a press and release on the backdrop dismisses sideb
     await expect(dialog).toHaveCount(0);
   }
 });
+
+test('settings share toggles across tabs and retain archive search and import errors', async ({
+  arcline,
+}) => {
+  const panel = await arcline.openPanel({ width: 320, height: 800 });
+  await panel.getByRole('button', { name: '設定・アーカイブ・Arcインポート' }).click();
+  const dialog = panel.getByRole('dialog');
+  const tab = (name: string | RegExp) => dialog.getByRole('button', { name, exact: true }).click();
+  for (const name of ['空の Space ではテーマを表示', '二本指の横スワイプで Space を切替']) {
+    const toggle = dialog.getByRole('switch', { name, exact: true });
+    const before = await toggle.isChecked();
+    await toggle.click();
+    await tab('操作');
+    const other = dialog.getByRole('switch', { name: `${name}（操作タブ）` });
+    await expect(other).toBeChecked({ checked: !before });
+    await other.click();
+    await tab('一般');
+    await expect(toggle).toBeChecked({ checked: before });
+  }
+  await tab(/^アーカイブ/);
+  const search = dialog.getByPlaceholder('アーカイブを検索...');
+  await search.fill('example');
+  await tab('Arc');
+  await dialog.locator('input[type=file]').setInputFiles({
+    name: 'draft.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from('invalid'),
+  });
+  const error = dialog.getByText('有効な JSON ファイルを選択してください。');
+  await expect(error).toBeVisible();
+  await tab(/^アーカイブ/);
+  await expect(search).toHaveValue('example');
+  await tab('Arc');
+  await expect(error).toBeVisible();
+});
