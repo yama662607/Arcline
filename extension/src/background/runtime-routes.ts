@@ -37,9 +37,10 @@ export interface RuntimeRouteDeps {
   tabStateHydrated: Promise<void>;
   mruForWindow(windowId: number): readonly number[];
   nativeSidePanelOpen(windowId?: number): boolean;
-  setNativeSidePanelMode(windowId: number, mode: SidePanelMode): void;
+  setNativeSidePanelMode(windowId: number, mode: SidePanelMode): string;
+  nativeSidePanelOpenFailed(windowId: number, requestId: string): void;
   closeNativeSidePanel(windowId: number): Promise<void>;
-  notifyOverlayOpen(tabId: number): void;
+  notifyOverlayOpen(tabId: number, windowId: number): void;
   runOpenCommandBar(tab?: chrome.tabs.Tab): Promise<void>;
   runSpaceOrPinCommand(command: SpaceOrPinCommand, tab?: chrome.tabs.Tab): Promise<void>;
   tabSwitcher: Pick<ReturnType<typeof createTabSwitcherHost>, 'onCommand' | 'onPageInput'>;
@@ -141,7 +142,7 @@ async function closeNativeSidePanelAndMaybeReopen(
   if (activeTab?.id !== undefined && isOverlayCapableUrl(url)) {
     deps.overlayContinuity.setWindowOpen(winId, true);
     setTimeout(() => {
-      if (activeTab.id !== undefined) deps.notifyOverlayOpen(activeTab.id);
+      if (activeTab.id !== undefined) deps.notifyOverlayOpen(activeTab.id, winId);
     }, 40);
   }
 }
@@ -250,7 +251,16 @@ export function createRuntimeRoutes(
       handle: (mode: SidePanelMode, sender) => {
         const id = sender.tab?.windowId;
         if (!isWindowId(id)) return { ok: false, error: 'Missing panel window' };
-        deps.setNativeSidePanelMode(id, mode);
+        return { ok: true, requestId: deps.setNativeSidePanelMode(id, mode) };
+      },
+    },
+    arclineSidePanelOpenFailed: {
+      policy: 'extensionPage',
+      validate: is.string,
+      handle: (requestId: string, sender) => {
+        const id = sender.tab?.windowId;
+        if (!isWindowId(id)) return { ok: false, error: 'Missing panel window' };
+        deps.nativeSidePanelOpenFailed(id, requestId);
         return { ok: true };
       },
     },

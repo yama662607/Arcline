@@ -19,7 +19,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function installBackground() {
+async function installBackground(restore?: Promise<Record<string, unknown>>) {
   const ignored = { addListener: vi.fn() };
   const tab = { id: 42, windowId: 7, url: 'https://example.org/', active: true };
   const tabs = {
@@ -41,7 +41,7 @@ async function installBackground() {
   };
   const getURL = (path: string) => `chrome-extension://abc/${path}`;
   const store = {
-    get: async () => ({}),
+    get: async (key: unknown) => (key === 'arcline:sidePanelModes' && restore ? restore : {}),
     set: vi.fn(async (_values: Record<string, unknown>) => {}),
   };
   const open = vi.fn(async (_target: { tabId?: number; windowId?: number }) => {});
@@ -284,4 +284,67 @@ it('limits the browser close fallback to the requested window even if a port wil
   expect(deps.nativeSidePanelOpen(8)).toBe(true);
   expect(manual.postMessage).not.toHaveBeenCalled();
   expect(setOptions).not.toHaveBeenCalled();
+});
+
+it('keeps the late panel if the user returns to a restricted page before it connects', async () => {
+  const { tab, tabs, connect, deps } = await installBackground();
+  const url = 'chrome://version/';
+  tabs.onUpdated.fire(tab.id, { url }, { ...tab, url });
+  tabs.onUpdated.fire(tab.id, { url: tab.url }, tab);
+  tabs.onUpdated.fire(tab.id, { url }, { ...tab, url });
+  const late = connect(7);
+  await new Promise((resolve) => setTimeout(resolve, 210));
+  expect(late.postMessage).not.toHaveBeenCalled();
+  expect(deps.nativeSidePanelOpen(7)).toBe(true);
+  expect(tabs.sendMessage).not.toHaveBeenCalledWith(tab.id, { arclineOverlay: 'open' });
+});
+
+it('does not reopen the overlay in a tab that moved before the delayed notification', async () => {
+  const { tab, tabs, connect } = await installBackground();
+  const url = 'chrome://version/';
+  tabs.onUpdated.fire(tab.id, { url }, { ...tab, url });
+  const panel = connect(tab.windowId);
+  tabs.onUpdated.fire(tab.id, { url: tab.url }, { ...tab });
+  tab.windowId = 9;
+  await new Promise((resolve) => setTimeout(resolve, 210));
+  expect(panel.postMessage).toHaveBeenCalledOnce();
+  expect(tabs.sendMessage).not.toHaveBeenCalledWith(tab.id, { arclineOverlay: 'open' });
+});
+
+it.each(['activation', 'navigation'])(
+  'replays an HTTP %s that beat the saved fallback modes',
+  async (event) => {
+    let resolve!: (value: Record<string, unknown>) => void;
+    const saved = new Promise<Record<string, unknown>>((send) => {
+      resolve = send;
+    });
+    const { tabs, tab, connect } = await installBackground(saved);
+    const returning = connect(7);
+    const manual = connect(8);
+    if (event === 'activation') tabs.onActivated.fire({ tabId: tab.id, windowId: tab.windowId });
+    else tabs.onUpdated.fire(tab.id, { url: tab.url }, tab);
+    await Promise.resolve();
+    resolve({ 'arcline:sidePanelModes': { 7: 'auto-fallback', 8: 'docked' } });
+    await vi.waitFor(() => expect(returning.postMessage).toHaveBeenCalledOnce(), { timeout: 500 });
+    expect(manual.postMessage).not.toHaveBeenCalled();
+  },
+);
+
+it('does not treat a later manual panel as a rejected overlay request', async () => {
+  const { tabs, tab, connect, deps, getURL } = await installBackground();
+  const { createRuntimeRoutes } =
+    await vi.importActual<typeof import('./runtime-routes')>('./runtime-routes');
+  const routes = createRuntimeRoutes(deps);
+  const sender = { url: getURL('sidepanel.html?mode=overlay'), tab: tab as chrome.tabs.Tab };
+  const request = (await routes.arclineSetSidePanelMode?.handle('auto-fallback', sender)) as {
+    requestId?: string;
+  };
+  expect(request.requestId).toEqual(expect.any(String));
+  const failed = routes.arclineSidePanelOpenFailed;
+  if (!failed) throw new Error('missing open failure route');
+  await failed.handle(request.requestId, sender);
+  const manual = connect(7);
+  tabs.onUpdated.fire(tab.id, { url: tab.url }, tab);
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  expect(manual.postMessage).not.toHaveBeenCalled();
 });

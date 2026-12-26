@@ -40,10 +40,19 @@ function isRestrictedTabUrl(url?: string): boolean {
 
 // Keep the browser call in the click or swipe event, before any await.
 function openTemporaryPanel(windowId: number): void {
-  chrome.runtime
-    ?.sendMessage?.({ arclineSetSidePanelMode: 'auto-fallback' })
+  if (!chrome.sidePanel?.open) return;
+  const request = chrome.runtime
+    .sendMessage({ arclineSetSidePanelMode: 'auto-fallback' })
     .catch(debugWarn('sidebar: set side panel mode'));
-  chrome.sidePanel?.open?.({ windowId }).catch(debugWarn('sidebar: sidePanel.open'));
+  void chrome.sidePanel.open({ windowId }).catch(async (error: unknown) => {
+    debugWarn('sidebar: sidePanel.open')(error);
+    const reply = (await request) as { requestId?: string } | undefined;
+    if (reply?.requestId) {
+      await chrome.runtime
+        .sendMessage({ arclineSidePanelOpenFailed: reply.requestId })
+        .catch(debugWarn('sidebar: reset failed open'));
+    }
+  });
 }
 
 export function App() {

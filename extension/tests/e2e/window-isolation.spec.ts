@@ -69,9 +69,16 @@ test('a live native panel registers its window again when the worker restarts', 
       return result.nativeSidePanelOpen;
     });
   await expect.poll(reported).toBe(true);
+  type Marked = { arclineTestBeforeStop?: boolean };
+  await arcline.worker.evaluate(() => {
+    (globalThis as Marked).arclineTestBeforeStop = true;
+  });
   const cdp = await arcline.context.newCDPSession(panel);
   await cdp.send('ServiceWorker.enable');
   await cdp.send('ServiceWorker.stopAllWorkers');
   await expect.poll(reported, { timeout: 3000 }).toBe(true);
+  expect(
+    await arcline.worker.evaluate(() => (globalThis as Marked).arclineTestBeforeStop),
+  ).toBeUndefined();
   await expect(panel.locator('[data-arcline-ready="true"]')).toBeVisible();
 });
