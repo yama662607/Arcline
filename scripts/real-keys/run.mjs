@@ -5,13 +5,14 @@
 // the Tab Switcher hotkey) never fire for them. This runner types real OS key events with
 // scripts/real-keys/keys.swift, while the browser is driven and read through CDP.
 //
-//   node scripts/real-keys/run.mjs            build, then run every scenario
-//   node scripts/real-keys/run.mjs --list     list scenarios
-//   node scripts/real-keys/run.mjs --only page-hold,internal-tap --no-build --keep
-//   node scripts/real-keys/run.mjs --only internal-tap --repeat 5   intermittent failures show up
-//   node scripts/real-keys/run.mjs --tabs horizontal   (default: vertical-right; also vertical-left)
-//   node scripts/real-keys/run.mjs --hotkey tab        the switcher on ⌃Tab instead of its default ⌃Q
-//   node scripts/real-keys/run.mjs --input-source com.apple.keylayout.US
+//   scripts/verify.sh keys            build, then run every scenario
+//   scripts/verify.sh keys --preflight   check posting permission without taking focus
+//   scripts/verify.sh keys --list     list scenarios
+//   scripts/verify.sh keys --only page-hold,internal-tap --no-build --keep
+//   scripts/verify.sh keys --only internal-tap --repeat 5   intermittent failures show up
+//   scripts/verify.sh keys --tabs horizontal   (default: vertical-right; also vertical-left)
+//   scripts/verify.sh keys --hotkey tab        the switcher on ⌃Tab instead of its default ⌃Q
+//   scripts/verify.sh keys --input-source com.apple.keylayout.US
 //        type with this input source selected (restored afterwards); a Japanese input method can
 //        take ⌃+letter before the browser sees it, so run both ways
 //
@@ -39,7 +40,6 @@ import { extensionArgs, MAC_BRAVE_PATH } from '../../extension/scripts/browser.m
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = resolve(here, '../..');
-const { chromium } = createRequire(join(root, 'extension/package.json'))('@playwright/test');
 
 const argv = process.argv.slice(2);
 const flag = (name) => argv.includes(name);
@@ -49,13 +49,14 @@ const option = (name) => {
 };
 if (flag('--help') || flag('-h')) {
   console.log(
-    'Usage: scripts/verify.sh keys [--list] [--only a,b] [--repeat n] [--tabs horizontal|vertical-left|vertical-right] [--hotkey q|tab] [--input-source id] [--port n] [--no-build] [--keep]',
+    'Usage: scripts/verify.sh keys [--list | --preflight] [--only a,b] [--repeat n] [--tabs horizontal|vertical-left|vertical-right] [--hotkey q|tab] [--input-source id] [--port n] [--no-build] [--keep]',
   );
   process.exit(0);
 }
+if (flag('--preflight') && argv.length !== 1) fail('--preflight takes no other options');
 for (let i = 0; i < argv.length; i++) {
   const arg = argv[i];
-  if (['--list', '--no-build', '--keep'].includes(arg)) continue;
+  if (['--list', '--preflight', '--no-build', '--keep'].includes(arg)) continue;
   if (!['--only', '--repeat', '--tabs', '--hotkey', '--input-source', '--port'].includes(arg))
     fail(`Unknown option: ${arg}`);
   const value = argv[++i];
@@ -354,6 +355,16 @@ if (!existsSync(keysBin) || statSync(keysBin).mtimeMs < statSync(keysSrc).mtimeM
   mkdirSync(dirname(keysBin), { recursive: true });
   execFileSync('swiftc', ['-O', keysSrc, '-o', keysBin], { stdio: 'inherit' });
 }
+try {
+  execFileSync(keysBin, ['--preflight'], { stdio: 'inherit' });
+} catch {
+  fail('Real input unavailable. The test browser was not started.');
+}
+if (flag('--preflight')) {
+  console.log('macOS allows posting keyboard and pointer events.');
+  process.exit(0);
+}
+const { chromium } = createRequire(join(root, 'extension/package.json'))('@playwright/test');
 if (!flag('--no-build'))
   execFileSync(join(root, 'scripts/build.sh'), { cwd: root, stdio: 'inherit' });
 const dist = join(root, 'extension/dist');

@@ -25,7 +25,35 @@ reject "$scratch/scripts/verify.sh" quick unknown
 export ARCLINE_BRAVE="$scratch/no-browser"
 scripts/verify.sh keys --help >"$scratch/result"
 grep -q 'Usage:' "$scratch/result"
+grep -q -- '--preflight' "$scratch/result"
+reject scripts/verify.sh keys --preflight --keep
+grep -q 'takes no other options' "$scratch/result"
 reject scripts/verify.sh keys --only
 grep -q -- '--only' "$scratch/result"
 reject scripts/verify.sh keys --only page-hold,unknown
 grep -q 'unknown' "$scratch/result"
+
+# Exercise both outcomes without any event sender, browser or extension build in the fixture.
+if [[ "$(uname -s)" == Darwin ]]; then
+  runner="$scratch/scripts/real-keys"
+  mkdir -p "$runner/.bin" "$scratch/extension/scripts"
+  cp scripts/real-keys/run.mjs "$runner/"
+  cp extension/scripts/browser.mjs "$scratch/extension/scripts/"
+  touch "$runner/keys.swift"
+  cat > "$runner/.bin/keys" <<'STUB'
+#!/usr/bin/env bash
+echo "$*" >> "$PROBE_LOG"
+exit "$PROBE_RESULT"
+STUB
+  chmod +x "$runner/.bin/keys"
+  export ARCLINE_BRAVE=/usr/bin/false PROBE_LOG="$scratch/calls" PROBE_RESULT=0
+  "$scratch/scripts/verify.sh" keys --preflight >"$scratch/result"
+  grep -q 'allows posting' "$scratch/result"
+  export PROBE_RESULT=2
+  reject "$scratch/scripts/verify.sh" keys
+  grep -q 'Real input unavailable' "$scratch/result"
+  reject "$scratch/scripts/verify.sh" keys --preflight
+  grep -q 'Real input unavailable' "$scratch/result"
+  printf '%s\n' --preflight --preflight --preflight >"$scratch/expected"
+  diff -u "$scratch/expected" "$PROBE_LOG"
+fi

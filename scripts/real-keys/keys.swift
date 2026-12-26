@@ -4,7 +4,7 @@ import CoreGraphics
 // Types real keyboard events (the OS event stream, like a person at the keyboard) into one app.
 // Browser shortcuts such as extension commands only fire for these, not for CDP/Playwright input.
 //
-// Usage: keys <pid> <step>...
+// Usage: keys --preflight | keys <pid> <step>...
 //   steps: ctrl-down ctrl-up shift-down shift-up alt-down alt-up tab period esc enter
 //          cmd-l 0-9 a-z left right wait:<ms> move:<x>,<y> (pointer, screen points)
 // Brings <pid> to the front first. Before every step it checks that <pid> is still frontmost;
@@ -12,6 +12,13 @@ import CoreGraphics
 // never land in another app. After a move:<x>,<y> it also checks the pointer stays there; if it
 // moved, a person is using the Mac and the result would not be the extension's: exit 4.
 let args = Array(CommandLine.arguments.dropFirst())
+// macOS silently drops synthetic input without this permission, including the pointer park.
+// Check in the actual event sender before activating another application.
+guard CGPreflightPostEventAccess() else {
+  FileHandle.standardError.write("keys: macOS denied event posting. Check the launching app in System Settings › Privacy & Security › Accessibility.\n".data(using: .utf8)!)
+  exit(2)
+}
+if args == ["--preflight"] { exit(0) }
 guard let pid = Int32(args.first ?? ""), let app = NSRunningApplication(processIdentifier: pid) else {
   FileHandle.standardError.write("keys: no app with that pid\n".data(using: .utf8)!)
   exit(2)

@@ -6,6 +6,7 @@
 #   e2e [args]    Build and run Playwright. Use e2e --no-build for test-only edits.
 #   ui [args]     Build once, check the extension, then run Playwright.
 #   keys [args]   Take over the macOS desktop for real Brave keystrokes.
+#   keys --preflight  Check macOS input permission without starting Brave or typing.
 #   all           Run quick, ui, then keys (occupies the desktop).
 # See .agents/skills/verify/SKILL.md for feature coverage and manual checks.
 set -euo pipefail
@@ -67,7 +68,12 @@ case "$layer" in
     if (( $# )); then echo "$layer takes no arguments" >&2; exit 2; fi ;;
 esac
 case "$layer" in
-  quick|unit|cli|lint|types|raycast|ui|keys) "$layer" "$@" ;;
+  quick|unit|cli|lint|types|raycast|ui) "$layer" "$@" ;;
+  keys)
+    keys "$@"
+    for arg in "$@"; do
+      case "$arg" in --list|--preflight|--help|-h) exit 0 ;; esac
+    done ;;
   browser) step scripts/build.sh; browser ;;
   e2e)
     if [[ "${1:-}" == --no-build ]]; then shift; else step scripts/build.sh; fi
