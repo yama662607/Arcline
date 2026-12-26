@@ -60,6 +60,7 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Sidebar dialogs (Settings, Theme, Space) | e2e: `sidebar-dialogs` (simulated missing `closedBy`), `edge-hover` (native dismiss), `sidebar-workflows` |
 | Settings tabs share swipe and empty-page toggles, keep archive queries and import errors | e2e: `sidebar-dialogs` |
 | Pin and tab drop zones, folder targets | quick: `drag`, e2e: `pinned-drag` (saved parent), `favorites-reorder` |
+| Switcher window exclusion and tab/window ID reuse | quick: `background/index.test.ts` (fake Chrome events), e2e: `tab-switcher`, `resilience` |
 | Arc import | quick: `arc-import`; e2e: `sidebar-workflows` |
 | Sidebar over the page (edge hover, resize, zoom, hostile CSS, bfcache) | quick: `edge-hover`; e2e: `edge-hover` |
 | Folder peek, favorite reorder, pin hover actions | e2e: `folder-peek*`, `favorites-reorder`, `pin-hover-action` |

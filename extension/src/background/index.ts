@@ -1,3 +1,4 @@
+import { createSwitcherWindows } from './switcher-windows';
 import type { BrowserCommand, SpaceOrPinCommand } from '../core/browser-commands';
 import { debugFallback, debugWarn, initDebugLogging } from '../core/debug-log';
 import { isOverlayCapableUrl, OverlayContinuityTracker } from '../core/overlay-continuity';
@@ -449,18 +450,10 @@ chrome.commands.onCommand.addListener((name, tab) => {
   }
 });
 
-// The Tab Switcher's own window is not browsing: keep it out of MRU, tab activity, the side panel
-// auto-dock and overlay continuity. Its tab is created before it is activated.
-const TAB_SWITCHER_VIEW_URL = chrome.runtime.getURL('tab-switcher.html');
-const switcherTabIds = new Set<number>();
-const switcherWindowIds = new Set<number>();
+const switcherWindows = createSwitcherWindows();
 
 chrome.tabs.onCreated.addListener((tab) => {
-  if ((tab.pendingUrl ?? tab.url)?.startsWith(TAB_SWITCHER_VIEW_URL) && tab.id !== undefined) {
-    switcherTabIds.add(tab.id);
-    switcherWindowIds.add(tab.windowId);
-    return;
-  }
+  if (switcherWindows.trackCreated(tab)) return;
   if (commandBarTabs.consumeNativeNewTab(tab)) return;
   const initialUrl = tab.pendingUrl ?? tab.url;
   if (tab.id !== undefined) {
@@ -471,8 +464,21 @@ chrome.tabs.onCreated.addListener((tab) => {
   engine.scheduleReconcile(tab.windowId);
 });
 
+function openNativeFallback(tabId: number, windowId: number) {
+  setNativeSidePanelMode('auto-fallback');
+  chrome.sidePanel.open({ tabId }).catch((err: unknown) => {
+    debugWarn('index: sidePanel.open tab')(err);
+    chrome.sidePanel.open({ windowId }).catch((fallbackErr: unknown) => {
+      debugWarn('index: sidePanel.open window')(fallbackErr);
+      if (nativeSidePanelConnections === 0 && Date.now() >= autoFallbackRequestedUntil) {
+        setNativeSidePanelMode('closed');
+      }
+    });
+  });
+}
+
 chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
-  if (switcherTabIds.has(tabId) || commandBarTabs.isTransient(tabId)) return;
+  if (switcherWindows.hasTab(tabId) || commandBarTabs.isTransient(tabId)) return;
   mruTabIdsByWindow.set(windowId, recordMruTab(mruTabIdsByWindow.get(windowId) ?? [], tabId));
   const prevTabId = lastActiveTabByWindow.get(windowId);
   lastActiveTabByWindow.set(windowId, tabId);
@@ -528,16 +534,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
         nativeSidePanelConnections === 0 &&
         Date.now() >= autoFallbackRequestedUntil
       ) {
-        setNativeSidePanelMode('auto-fallback');
-        chrome.sidePanel.open({ tabId }).catch((err: unknown) => {
-          debugWarn('index: sidePanel.open tab')(err);
-          chrome.sidePanel.open({ windowId }).catch((fallbackErr: unknown) => {
-            debugWarn('index: sidePanel.open window')(fallbackErr);
-            if (nativeSidePanelConnections === 0 && Date.now() >= autoFallbackRequestedUntil) {
-              setNativeSidePanelMode('closed');
-            }
-          });
-        });
+        openNativeFallback(tabId, windowId);
       }
       if (shouldOpenOverlay && nativeSidePanelConnections === 0) {
         notifyOverlayOpen(tabId);
@@ -548,7 +545,7 @@ chrome.tabs.onActivated.addListener(({ tabId, windowId }) => {
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
-  if (switcherTabIds.has(tabId)) return;
+  if (switcherWindows.hasTab(tabId)) return;
   if (changeInfo.url) {
     if (tab.active && isReturnableContentUrl(changeInfo.url)) {
       commandBarTabs.noteContentTab(tab.windowId, tabId, changeInfo.url);
@@ -561,16 +558,7 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
       nativeSidePanelConnections === 0 &&
       Date.now() >= autoFallbackRequestedUntil
     ) {
-      setNativeSidePanelMode('auto-fallback');
-      chrome.sidePanel.open({ tabId }).catch((err: unknown) => {
-        debugWarn('index: sidePanel.open tab')(err);
-        chrome.sidePanel.open({ windowId: tab.windowId }).catch((fallbackErr: unknown) => {
-          debugWarn('index: sidePanel.open window')(fallbackErr);
-          if (nativeSidePanelConnections === 0 && Date.now() >= autoFallbackRequestedUntil) {
-            setNativeSidePanelMode('closed');
-          }
-        });
-      });
+      openNativeFallback(tabId, tab.windowId);
     } else if (
       tab.active &&
       isOverlayCapableUrl(changeInfo.url) &&
@@ -599,7 +587,7 @@ chrome.tabs.onZoomChange.addListener(({ tabId, newZoomFactor }) => {
 });
 
 chrome.tabs.onRemoved.addListener((tabId, removeInfo) => {
-  if (switcherTabIds.delete(tabId)) return;
+  if (switcherWindows.removeTab(tabId)) return;
   commandBarTabs.forgetTab(removeInfo.windowId, tabId);
   const mru = mruTabIdsByWindow.get(removeInfo.windowId);
   if (mru) mruTabIdsByWindow.set(removeInfo.windowId, removeMruTab(mru, tabId));
@@ -618,12 +606,12 @@ chrome.tabs.onDetached.addListener((_tabId, detachInfo) => {
 });
 
 chrome.windows.onFocusChanged.addListener((focusedWindowId) => {
-  if (switcherWindowIds.has(focusedWindowId)) return;
+  if (switcherWindows.hasWindow(focusedWindowId)) return;
   overlayContinuity.onWindowFocusChanged(focusedWindowId, chrome.windows.WINDOW_ID_NONE);
 });
 
 chrome.windows.onRemoved.addListener((windowId) => {
-  if (switcherWindowIds.delete(windowId)) return;
+  if (switcherWindows.removeWindow(windowId)) return;
   lastActiveTabByWindow.delete(windowId);
   commandBarTabs.forgetWindow(windowId);
   mruTabIdsByWindow.delete(windowId);
