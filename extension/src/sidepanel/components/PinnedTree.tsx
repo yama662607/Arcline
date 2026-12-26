@@ -5,7 +5,14 @@ import type { LiveTab, PinnedFolder, PinnedNode, PinnedTab } from '../../core/ty
 import { type FolderHoverApi, useFolderPeek } from '../hooks/use-folder-peek';
 import { useT } from '../../shared/i18n';
 import { Favicon } from '../../shared/Favicon';
-import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
+import {
+  writeDragPayload,
+  dropZoneAt,
+  type DropZone,
+  isSidebarDrag,
+  type DragPayload,
+  readDragPayload,
+} from '../drag';
 import { FolderPeek } from './FolderPeek';
 import { SpaceGlyph } from './SpaceGlyph';
 import { isImeComposing } from '../../core/ime';
@@ -146,8 +153,6 @@ interface PinnedTreeProps {
   peekFits?: () => boolean;
 }
 
-type DropZone = 'before' | 'inside' | 'after';
-
 export function PinnedTree({
   spaceId,
   spaceName,
@@ -197,7 +202,7 @@ export function PinnedTree({
       <section
         aria-label={t('sidebar.pinned.sectionLabel', { name: spaceName })}
         onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+          if (!isSidebarDrag(e.dataTransfer)) return;
           e.preventDefault();
           setSectionDragOver(true);
         }}
@@ -431,13 +436,6 @@ function PinnedNodeRow({
     }
   }, [isActivePin]);
 
-  const computeZone = (e: React.DragEvent, allowInside: boolean): DropZone => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = (e.clientY - rect.top) / Math.max(1, rect.height);
-    if (allowInside && ratio > 0.24 && ratio < 0.76) return 'inside';
-    return ratio < 0.5 ? 'before' : 'after';
-  };
-
   const paddingLeft = 10 + depth * 18;
 
   if (node.kind === 'folder') {
@@ -462,27 +460,24 @@ function PinnedNodeRow({
           e.stopPropagation();
           folderHover?.close();
           setDraggingSelf(true);
-          e.dataTransfer.setData(
-            DRAG_MIME,
-            JSON.stringify({ kind: 'folder', id: node.id } satisfies DragPayload),
-          );
-          e.dataTransfer.effectAllowed = 'move';
+          writeDragPayload(e.dataTransfer, { kind: 'folder', id: node.id });
         }}
         onDragEnd={() => {
           setDraggingSelf(false);
           setDropZone(null);
         }}
         onDragOver={(e) => {
-          if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+          if (!isSidebarDrag(e.dataTransfer)) return;
           e.preventDefault();
           e.stopPropagation();
-          setDropZone(computeZone(e, true));
+          setDropZone(dropZoneAt(e.clientY, e.currentTarget.getBoundingClientRect(), node.kind));
         }}
         onDragLeave={() => setDropZone(null)}
         onDrop={(e) => {
           e.preventDefault();
           e.stopPropagation();
-          const zone = dropZone ?? computeZone(e, true);
+          const zone =
+            dropZone ?? dropZoneAt(e.clientY, e.currentTarget.getBoundingClientRect(), node.kind);
           setDropZone(null);
           setDraggingSelf(false);
           const payload = readDragPayload(e.dataTransfer);
@@ -629,27 +624,24 @@ function PinnedNodeRow({
       onDragStart={(e) => {
         e.stopPropagation();
         setDraggingSelf(true);
-        e.dataTransfer.setData(
-          DRAG_MIME,
-          JSON.stringify({ kind: 'pin', id: node.id } satisfies DragPayload),
-        );
-        e.dataTransfer.effectAllowed = 'move';
+        writeDragPayload(e.dataTransfer, { kind: 'pin', id: node.id });
       }}
       onDragEnd={() => {
         setDraggingSelf(false);
         setDropZone(null);
       }}
       onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+        if (!isSidebarDrag(e.dataTransfer)) return;
         e.preventDefault();
         e.stopPropagation();
-        setDropZone(computeZone(e, false));
+        setDropZone(dropZoneAt(e.clientY, e.currentTarget.getBoundingClientRect(), node.kind));
       }}
       onDragLeave={() => setDropZone(null)}
       onDrop={(e) => {
         e.preventDefault();
         e.stopPropagation();
-        const zone = dropZone ?? computeZone(e, false);
+        const zone =
+          dropZone ?? dropZoneAt(e.clientY, e.currentTarget.getBoundingClientRect(), node.kind);
         setDropZone(null);
         setDraggingSelf(false);
         const payload = readDragPayload(e.dataTransfer);

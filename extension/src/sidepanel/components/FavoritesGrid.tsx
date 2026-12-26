@@ -5,23 +5,7 @@ import { useFavoriteReorder } from '../hooks/use-favorite-reorder';
 import { useT } from '../../shared/i18n';
 import { Favicon } from '../../shared/Favicon';
 
-export const DRAG_MIME = 'application/x-arcline-drag';
-
-export type DragPayload =
-  | { kind: 'favorite'; id: string }
-  | { kind: 'pin'; id: string }
-  | { kind: 'folder'; id: string }
-  | { kind: 'tab'; tabId: number };
-
-export function readDragPayload(dt: DataTransfer): DragPayload | null {
-  try {
-    const raw = dt.getData(DRAG_MIME);
-    if (!raw) return null;
-    return JSON.parse(raw) as DragPayload;
-  } catch {
-    return null;
-  }
-}
+import { type DragPayload, isSidebarDrag, readDragPayload } from '../drag';
 
 interface FavoritesGridProps {
   favorites: Favorite[];
@@ -92,7 +76,7 @@ export function FavoritesGrid({
       ref={sectionRef}
       aria-label={t('sidebar.favorites.label')}
       onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+        if (!isSidebarDrag(e.dataTransfer)) return;
         e.preventDefault();
         setGridDragOver(true);
       }}
@@ -165,7 +149,7 @@ export function FavoritesGrid({
                 }}
                 onPointerDown={(e) => startHold(e, fav.id)}
                 onDragOver={(e) => {
-                  if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+                  if (!isSidebarDrag(e.dataTransfer)) return;
                   e.preventDefault();
                   setDropIndex(index);
                 }}

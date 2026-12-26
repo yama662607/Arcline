@@ -4,7 +4,13 @@ import type { LiveTab } from '../../core/types';
 import { webHost } from '../../core/url-host';
 import { useT } from '../../shared/i18n';
 import { Favicon } from '../../shared/Favicon';
-import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
+import {
+  writeDragPayload,
+  dropZoneAt,
+  isSidebarDrag,
+  type DragPayload,
+  readDragPayload,
+} from '../drag';
 
 function isEmptySpaceCanvasTab(tab: LiveTab): boolean {
   return tab.url.includes('/empty-space.html');
@@ -53,7 +59,7 @@ export function TemporaryTabs({
       aria-label={t('sidebar.temp.sectionLabel')}
       data-space-id={spaceId}
       onDragOver={(e) => {
-        if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+        if (!isSidebarDrag(e.dataTransfer)) return;
         e.preventDefault();
         setSectionDragOver(true);
       }}
@@ -143,11 +149,7 @@ export function TemporaryTabs({
                 style={{ opacity: draggingTabId === tab.id ? 0.42 : 1 }}
                 onDragStart={(e) => {
                   setDraggingTabId(tab.id);
-                  e.dataTransfer.setData(
-                    DRAG_MIME,
-                    JSON.stringify({ kind: 'tab', tabId: tab.id } satisfies DragPayload),
-                  );
-                  e.dataTransfer.effectAllowed = 'move';
+                  writeDragPayload(e.dataTransfer, { kind: 'tab', tabId: tab.id });
                 }}
                 onDragEnd={() => {
                   setDraggingTabId(null);
@@ -155,11 +157,11 @@ export function TemporaryTabs({
                   setSectionDragOver(false);
                 }}
                 onDragOver={(e) => {
-                  if (!e.dataTransfer.types.includes(DRAG_MIME)) return;
+                  if (!isSidebarDrag(e.dataTransfer)) return;
                   e.preventDefault();
                   e.stopPropagation();
                   const rect = e.currentTarget.getBoundingClientRect();
-                  const pos = e.clientY - rect.top < rect.height / 2 ? 'before' : 'after';
+                  const pos = dropZoneAt(e.clientY, rect, 'tab');
                   setDropState({ idx, pos });
                 }}
                 onDragLeave={() => setDropState(null)}
@@ -167,7 +169,7 @@ export function TemporaryTabs({
                   e.preventDefault();
                   e.stopPropagation();
                   const rect = e.currentTarget.getBoundingClientRect();
-                  const pos = e.clientY - rect.top < rect.height / 2 ? 'before' : 'after';
+                  const pos = dropZoneAt(e.clientY, rect, 'tab');
                   setDropState(null);
                   setDraggingTabId(null);
                   const payload = readDragPayload(e.dataTransfer);

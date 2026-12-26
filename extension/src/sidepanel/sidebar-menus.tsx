@@ -38,7 +38,7 @@ import type {
 import type { sendCommand } from '../shared/api';
 import { toggleFolderOpen } from '../shared/api';
 import type { ContextMenuItem, ContextMenuState } from './components/ContextMenu';
-import type { DragPayload } from './components/FavoritesGrid';
+import type { DragPayload } from './drag';
 import type { SettingsTabId } from './components/SettingsModal';
 import { SpaceGlyph } from './components/SpaceGlyph';
 import type { SpaceModalTarget } from './components/SpaceModal';

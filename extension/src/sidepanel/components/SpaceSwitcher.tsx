@@ -2,7 +2,7 @@ import { Archive, PanelLeft, PanelLeftClose, Plus, Settings as SettingsIcon } fr
 import { useState } from 'react';
 import type { Space } from '../../core/types';
 import { useT } from '../../shared/i18n';
-import { DRAG_MIME, type DragPayload, readDragPayload } from './FavoritesGrid';
+import { isSidebarDrag, type DragPayload, readDragPayload } from '../drag';
 import { SpaceGlyph } from './SpaceGlyph';
 
 const SPACE_DRAG_MIME = 'application/x-arcline-space';
@@ -134,7 +134,7 @@ export function SpaceSwitcher({
               }}
               onDragOver={(e) => {
                 if (
-                  !e.dataTransfer.types.includes(DRAG_MIME) &&
+                  !isSidebarDrag(e.dataTransfer) &&
                   !e.dataTransfer.types.includes(SPACE_DRAG_MIME)
                 ) {
                   return;
