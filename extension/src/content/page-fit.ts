@@ -40,10 +40,7 @@ const CHEAP_SCAN_MS = 8;
 const DRAG_PAUSE_MS = 150;
 /** Late stylesheets, custom elements and scripts leave no mutation to react to. */
 const SETTLE_SCANS_MS = [0, 400, 1500, 4000];
-const MOVES_SIDEWAYS = /\ball\b|left|right|width|margin|inset/;
-/** `transition-property: all` without the properties the fit writes. */
-const STILL_SIDEWAYS =
-  'transform, translate, rotate, scale, opacity, visibility, display, top, bottom, height, color, background-color, box-shadow, filter';
+const MOVES_SIDEWAYS = /\b(?:all|left|right|width|margin|inset|inline-size)\b/;
 
 const root = document.documentElement;
 
@@ -128,10 +125,12 @@ export function createPageFit(): PageFit {
   const sheets = createSheetFit();
   const added = new Set<Element>();
   const touched = new Set<Element>();
+  const deferred = new WeakSet<Animation>();
   let frame = 0;
   let scanFrame = 0;
   let runsThisFrame = 0;
   let fullTimer: ReturnType<typeof setTimeout> | undefined;
+  let fittedInset = 0;
   let lastScanCost = 0;
   let lastScanEnd = 0;
   let settleTimers: ReturnType<typeof setTimeout>[] = [];
@@ -193,7 +192,6 @@ export function createPageFit(): PageFit {
     before: DOMRect;
     /** Placed by a script: `plan` is already exact. */
     exact: boolean;
-    held: boolean;
   }
 
   /**
@@ -211,7 +209,7 @@ export function createPageFit(): PageFit {
       : 'no';
   }
 
-  function planFor(el: StyledElement, position: string): Omit<Fit, 'held'> | null {
+  function planFor(el: StyledElement, position: string): Fit | null {
     const map = el.computedStyleMap();
     const value = (prop: string) => String(map.get(prop) ?? 'auto');
     const box = {
@@ -275,9 +273,63 @@ export function createPageFit(): PageFit {
     for (const [el, prop, value] of late) write(el, prop, value);
   }
 
+  // A click or scroll can trigger another scan in the middle of a drawer's movement.
+  // Taking its target away even briefly would cancel that transition and snap to the end.
+  function moving(el: StyledElement): boolean {
+    const props = saved.get(el);
+    if (!props || touched.has(el) || isOverwritten(el)) return false;
+    const transition = el
+      .getAnimations()
+      .find(
+        (animation) =>
+          animation instanceof CSSTransition &&
+          props.has(animation.transitionProperty) &&
+          (animation.playState === 'running' || animation.playState === 'paused'),
+      );
+    if (!transition) return false;
+    if (!deferred.has(transition)) {
+      deferred.add(transition);
+      const retry = () => {
+        if (inset && el.isConnected) scheduleFullScan();
+      };
+      void transition.finished.then(retry, retry);
+    }
+    return true;
+  }
+
+  type Holds = Map<StyledElement, { prop: string; value: string; priority: string }[]>;
+
+  // Removing a transition-property cancels unrelated transitions already in flight. Zero
+  // timing for the measurement only prevents the new layout writes from animating.
+  function holdTransitions(elements: Iterable<StyledElement>): Holds {
+    const held: Holds = new Map();
+    for (const el of elements) {
+      const s = getComputedStyle(el);
+      if (
+        !MOVES_SIDEWAYS.test(s.transitionProperty) ||
+        !/[1-9]/.test(s.transitionDuration + s.transitionDelay)
+      )
+        continue;
+      held.set(
+        el,
+        ['transition-duration', 'transition-delay'].map((prop) => ({
+          prop,
+          value: el.style.getPropertyValue(prop),
+          priority: el.style.getPropertyPriority(prop),
+        })),
+      );
+    }
+    for (const [el, props] of held) {
+      for (const { prop } of props) el.style.setProperty(prop, '0s', 'important');
+    }
+    return held;
+  }
+
   /** `remeasure`: what in-flow boxes were given is taken back too, to be worked out again after this. */
   function fitAgainstWindow(elements: Iterable<Element>, remeasure: boolean): void {
-    const boxes: [StyledElement, string, boolean][] = [];
+    const dockMoved = fittedInset !== inset;
+    if (remeasure) fittedInset = inset;
+    const boxes = new Map<StyledElement, string>();
     for (const el of elements) {
       const position = getComputedStyle(el).position;
       const candidate = position === 'fixed' || position === 'absolute';
@@ -296,6 +348,7 @@ export function createPageFit(): PageFit {
         continue;
       }
       const box = el as StyledElement;
+      if (!dockMoved && moving(box)) continue;
       if (thinLayers.has(box)) {
         const verdict = isLayer(box, position, !againstWindow.has(box));
         if (verdict !== 'thin') {
@@ -312,30 +365,23 @@ export function createPageFit(): PageFit {
           if (verdict === 'thin') thinLayers.add(box);
         }
       }
-      boxes.push([box, position, saved.has(box)]);
+      boxes.set(box, position);
     }
-    if (boxes.length === 0) return;
+    if (boxes.size === 0) return;
 
-    // Hold sideways transitions still, or every measurement below would read a box in motion.
-    const held: [StyledElement, string, string][] = [];
+    const held = holdTransitions(boxes.keys());
     const old = new Map<StyledElement, Map<string, SavedStyle>>();
-    for (const [el, , wasFitted] of boxes) {
-      const s = getComputedStyle(el);
-      if (MOVES_SIDEWAYS.test(s.transitionProperty) && /[1-9]/.test(s.transitionDuration)) {
-        const { style } = el;
-        const prop = 'transition-property';
-        held.push([el, style.getPropertyValue(prop), style.getPropertyPriority(prop)]);
-        style.setProperty(prop, STILL_SIDEWAYS, 'important');
-        if (wasFitted) old.set(el, new Map(saved.get(el)));
-      }
+    for (const el of boxes.keys()) {
+      const previous = saved.get(el);
+      if (!dockMoved && previous && held.has(el)) old.set(el, previous);
+      restore(el);
     }
-    for (const [el] of boxes) restore(el);
 
     const fits: Fit[] = [];
     for (const [el, position] of boxes) {
       againstWindow.add(el);
       const fit = planFor(el, position);
-      if (fit) fits.push({ ...fit, held: false });
+      if (fit) fits.push(fit);
     }
     for (const { el, plan } of fits) {
       for (const [prop, value] of Object.entries(plan)) write(el, prop, value);
@@ -348,10 +394,10 @@ export function createPageFit(): PageFit {
 
   /** Lets transitions run again; a box the page itself moved (a drawer) still slides to its place. */
   function release(
-    held: [StyledElement, string, string][],
-    old: Map<StyledElement, Map<string, SavedStyle>>,
+    held: Holds,
+    old: Map<StyledElement, Map<string, SavedStyle>> = new Map(),
   ): void {
-    if (held.length === 0) return;
+    if (held.size === 0) return;
     const sliding: [StyledElement, Map<string, SavedStyle>][] = [];
     for (const [el, was] of old) {
       const now = saved.get(el);
@@ -361,12 +407,15 @@ export function createPageFit(): PageFit {
         if (now.has(prop)) el.style.setProperty(prop, s.ours, 'important');
       }
     }
-    for (const [el] of held) void getComputedStyle(el).left;
-    for (const [el, value, priority] of held) {
-      if (value) el.style.setProperty('transition-property', value, priority);
-      else el.style.removeProperty('transition-property');
+    for (const el of held.keys()) void getComputedStyle(el).left;
+    for (const [el, props] of held) {
+      for (const { prop, value, priority } of props) {
+        if (value) el.style.setProperty(prop, value, priority);
+        else el.style.removeProperty(prop);
+      }
+      if (el.getAttribute('style') === '') el.removeAttribute('style');
     }
-    for (const [el] of held) void getComputedStyle(el).left;
+    for (const [el] of sliding) void getComputedStyle(el).left;
     for (const [el, target] of sliding) {
       for (const [prop, s] of target) el.style.setProperty(prop, s.ours, 'important');
     }
@@ -504,8 +553,8 @@ export function createPageFit(): PageFit {
       for (const known of againstWindow) if (el.contains(known)) candidates.add(known);
     }
     added.clear();
-    touched.clear();
     fitAgainstWindow(candidates, false);
+    touched.clear();
     observer.takeRecords();
   }
 
@@ -695,7 +744,9 @@ export function createPageFit(): PageFit {
   function hide(): void {
     if (inset === 0) return;
     inset = 0;
+    fittedInset = 0;
     observer.disconnect();
+    const held = holdTransitions(saved.keys());
     rootSize.disconnect();
     roots.clear();
     unreadRoots.clear();
@@ -718,6 +769,7 @@ export function createPageFit(): PageFit {
     document.removeEventListener('keydown', onInteraction, true);
     document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
     for (const el of [...saved.keys()]) restore(el);
+    release(held);
     againstWindow.clear();
     layers.clear();
     interacted = false;

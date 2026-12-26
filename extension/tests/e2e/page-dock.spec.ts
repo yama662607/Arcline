@@ -293,6 +293,71 @@ test.describe('Sidebar docked in the page', () => {
       });
   });
 
+  test('click, class changes and scroll settling do not interrupt a page drawer in motion', async ({
+    arcline,
+  }) => {
+    await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
+    const { page } = await openFixture(
+      arcline,
+      `<!doctype html><title>Drawer motion</title>
+      <style>
+        body { margin: 0; min-height: 1400px; }
+        #drawer { position: fixed; left: 0; top: 160px; width: 140px; height: 50px;
+          background: teal; transition: left 800ms linear, border-radius 800ms linear; }
+        #drawer.open { left: 240px; border-radius: 20px; }
+      </style>
+      <button onclick="document.querySelector('#drawer').classList.add('open')">Show</button>
+      <div id="drawer" data-box="drawer">Tray</div>`,
+    );
+    const drawer = page.locator('#drawer');
+    await expect.poll(() => readBoxes(page)).toEqual({ drawer: { left: SIDEBAR, width: 140 } });
+    type Motion = { events: string[]; positions: number[] };
+    const motion = () => page.evaluate(() => (window as unknown as { motion: Motion }).motion);
+    await drawer.evaluate((el) => {
+      const log: Motion = { events: [], positions: [] };
+      (window as unknown as { motion: Motion }).motion = log;
+      for (const type of ['transitionrun', 'transitioncancel', 'transitionend']) {
+        el.addEventListener(type, (event) => {
+          const e = event as TransitionEvent;
+          log.events.push(`${e.propertyName}/${type}`);
+        });
+      }
+      const sample = () => {
+        log.positions.push(el.getBoundingClientRect().left);
+        if (!log.events.some((e) => e === 'left/transitionend' || e === 'left/transitioncancel'))
+          requestAnimationFrame(sample);
+      };
+      sample();
+    });
+    await page.getByRole('button', { name: 'Show' }).click();
+    await expect.poll(async () => (await motion()).events).toContain('left/transitionrun');
+    await page.evaluate(() => {
+      window.scrollTo(0, 100);
+      document.body.classList.add('scrolled');
+    });
+    await expect(drawer).toHaveCSS('left', `${SIDEBAR + 240}px`);
+    await expect(drawer).toHaveCSS('border-top-left-radius', '20px');
+    await expect
+      .poll(async () =>
+        (await motion()).events.some((event) => /left\/transition(end|cancel)/.test(event)),
+      )
+      .toBe(true);
+    const { events, positions } = await motion();
+    expect(events).toContain('left/transitionend');
+    expect(events).toContain('border-top-left-radius/transitionend');
+    expect(events.filter((event) => event.endsWith('transitioncancel'))).toEqual([]);
+    expect(positions.some((x) => x > SIDEBAR + 80 && x < SIDEBAR + 160)).toBe(true);
+
+    // Only the page's own motion should animate. Following the dock edge must be immediate.
+    await arcline.setSettings({ overlayWidthPx: 350 });
+    await expect.poll(() => pageLeft(page)).toBe(350);
+    expect.soft((await readBoxes(page)).drawer?.left).toBe(590);
+    await arcline.setSettings({ sidebarDocked: false });
+    await expect.poll(() => pageLeft(page)).toBe(0);
+    expect((await readBoxes(page)).drawer?.left).toBe(240);
+    await expect(drawer).toHaveCSS('transition-duration', '0.8s, 0.8s');
+  });
+
   test('what it corrected stays corrected when the page goes on changing', async ({ arcline }) => {
     await arcline.setSettings({ sidebarDocked: true, overlayWidthPx: SIDEBAR });
     const { page } = await openFixture(
