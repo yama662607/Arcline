@@ -30,7 +30,19 @@ test('the native host implements exactly the methods used by the CLI and Raycast
   );
   assert.equal(host.length, 28);
   assert.equal(cli.size, 24);
-  assert.equal(raycast.size, 8);
+  assert.deepEqual(
+    raycast,
+    new Set([
+      'tabs.list',
+      'tabs.focus',
+      'space.switch',
+      'tabs.pinActive',
+      'pin.add',
+      'pin.delete',
+      'favorite.add',
+      'favorite.delete',
+    ]),
+  );
   assert.deepEqual(host.sort(), [...new Set([...cli, ...raycast])].sort());
   assert.deepEqual([...raycast].filter((method) => !cli.has(method)).sort(), [
     'space.switch',

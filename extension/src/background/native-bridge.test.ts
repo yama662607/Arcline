@@ -371,6 +371,8 @@ describe('native bridge request and response contracts', () => {
       wouldSucceed: true,
       inArclineRoot: true,
     });
+    expect(run).not.toHaveBeenCalled();
+    expect(bridge.bookmarks.removeTree).not.toHaveBeenCalled();
     // The engine stub leaves the node in place. The bridge must detect that.
     expect((await bridge.call('pin.delete', { id: '24' })).error?.message).toContain(
       'still exists',

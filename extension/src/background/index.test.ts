@@ -47,7 +47,7 @@ async function installBackground() {
   const open = vi.fn(async (_target: { tabId?: number; windowId?: number }) => {});
   vi.stubGlobal('chrome', {
     runtime: { getURL, onConnect: ignored, onStartup: ignored, onInstalled: ignored },
-    storage: { local: store, session: store, onChanged: ignored },
+    storage: { local: { get: store.get, set: async () => {} }, session: store, onChanged: ignored },
     alarms: { onAlarm: ignored },
     commands: { onCommand: ignored },
     sidePanel: { open, setPanelBehavior: async () => {} },
