@@ -238,7 +238,7 @@ export function useSidebarHost({
       document.documentElement.setAttribute('data-theme', settings.theme);
     }
     // Docked, on every page unasked: posting colours or scheme would let the page fingerprint them.
-    if (isOverlay && !docked && !settings.sidebarDocked && window.parent !== window) {
+    if (isOverlay && drawn && !docked && window.parent !== window) {
       const hue = spaceHue;
       const backdrop = activeTheme
         ? buildSpaceBackgroundCss(activeTheme, resolvedScheme, true)
@@ -251,15 +251,7 @@ export function useSidebarHost({
             : `linear-gradient(175deg, oklch(0.84 0.036 ${hue} / 0.94), oklch(0.79 0.044 ${hue + 52} / 0.94))`;
       postToHost({ type: FRAME_MESSAGE.overlayScheme, scheme: resolvedScheme, backdrop });
     }
-  }, [
-    settings.theme,
-    settings.sidebarDocked,
-    activeTheme,
-    spaceHue,
-    isOverlay,
-    docked,
-    resolvedScheme,
-  ]);
+  }, [settings.theme, drawn, activeTheme, spaceHue, isOverlay, docked, resolvedScheme]);
 
   useEffect(() => {
     if (

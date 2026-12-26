@@ -101,7 +101,7 @@ import { createPageFit } from './page-fit';
   let hotkeyModifiers: 'held' | 'released' | 'unknown' = 'unknown';
   let unloadTimer: ReturnType<typeof setTimeout> | undefined;
   let repairTimer: ReturnType<typeof setTimeout> | undefined;
-  let cmdRevealTimer: ReturnType<typeof setTimeout> | undefined;
+  let cmdLoadTimer: ReturnType<typeof setTimeout> | undefined;
   let graceCheckTimer: ReturnType<typeof setTimeout> | undefined;
   let forceOpenGraceUntil = 0;
   let lastKnownPointerX: number | null = null;
@@ -1079,9 +1079,9 @@ import { createPageFit } from './page-fit';
   }
 
   function revealCommandBarFrame(): void {
-    if (cmdRevealTimer) {
-      clearTimeout(cmdRevealTimer);
-      cmdRevealTimer = undefined;
+    if (cmdLoadTimer) {
+      clearTimeout(cmdLoadTimer);
+      cmdLoadTimer = undefined;
     }
     if (!commandBarOpen || !cmdIframeEl) return;
     if (isExtensionInvalidated()) {
@@ -1103,9 +1103,9 @@ import { createPageFit } from './page-fit';
     if (!cmdBackdropEl || !COMMAND_BAR_MODAL_URL) return;
     const seq = ++commandBarOpenSeq;
     commandBarOpenGraceUntil = Date.now() + 450;
-    if (cmdRevealTimer) {
-      clearTimeout(cmdRevealTimer);
-      cmdRevealTimer = undefined;
+    if (cmdLoadTimer) {
+      clearTimeout(cmdLoadTimer);
+      cmdLoadTimer = undefined;
     }
     commandBarOpen = true;
     previewRevision += 1;
@@ -1113,11 +1113,12 @@ import { createPageFit } from './page-fit';
     applyZoomCompensation();
     // Reuse the iframe while this tab stays open so history and the sidebar snapshot are not
     // fetched again. A hidden tab drops the frame (see performTabHiddenUnload) to release RAM.
-    if (cmdIframeEl?.isConnected) {
+    if (cmdIframeEl?.isConnected && framePorts.has(cmdIframeEl)) {
       postToCommandBar({ type: FRAME_MESSAGE.commandBarShow });
       revealCommandBarFrame();
       return;
     }
+    cmdIframeEl?.remove();
     const cmdFrame = document.createElement('iframe');
     cmdFrame.className = 'arcline-cmd-frame';
     cmdFrame.style.colorScheme = 'light';
@@ -1126,9 +1127,10 @@ import { createPageFit } from './page-fit';
     cmdFrame.src = COMMAND_BAR_MODAL_URL;
     cmdBackdropEl.append(cmdFrame);
     cmdIframeEl = cmdFrame;
-    cmdRevealTimer = setTimeout(() => {
-      if (seq === commandBarOpenSeq) revealCommandBarFrame();
-    }, 400);
+    cmdLoadTimer = setTimeout(() => {
+      // Never focus an empty frame while authentication or history is still pending.
+      if (seq === commandBarOpenSeq) closeCommandBarModal(true);
+    }, 6000);
   }
 
   let switcherReadyTimer: ReturnType<typeof setTimeout> | undefined;
@@ -1252,9 +1254,9 @@ import { createPageFit } from './page-fit';
 
   function closeCommandBarModal(destroy = false): void {
     commandBarOpenSeq += 1;
-    if (cmdRevealTimer) {
-      clearTimeout(cmdRevealTimer);
-      cmdRevealTimer = undefined;
+    if (cmdLoadTimer) {
+      clearTimeout(cmdLoadTimer);
+      cmdLoadTimer = undefined;
     }
     if (!commandBarOpen && !destroy) return;
     commandBarOpen = false;
@@ -1429,7 +1431,7 @@ import { createPageFit } from './page-fit';
     machine.dispose();
     if (unloadTimer) clearTimeout(unloadTimer);
     if (repairTimer) clearTimeout(repairTimer);
-    if (cmdRevealTimer) clearTimeout(cmdRevealTimer);
+    if (cmdLoadTimer) clearTimeout(cmdLoadTimer);
     if (graceCheckTimer) clearTimeout(graceCheckTimer);
     showPage();
     clearInterval(updateCheck);
@@ -1559,8 +1561,11 @@ import { createPageFit } from './page-fit';
       e.preventDefault();
       e.stopPropagation();
       // The bar owns Escape priority. Forward the key into the iframe; close only if it is not up yet.
-      if (cmdIframeEl?.contentWindow) postToCommandBar({ type: FRAME_MESSAGE.commandBarEscape });
-      else closeCommandBarModal();
+      if (cmdIframeEl && framePorts.has(cmdIframeEl)) {
+        postToCommandBar({ type: FRAME_MESSAGE.commandBarEscape });
+      } else {
+        closeCommandBarModal(true);
+      }
       return;
     }
     const isCommandBarPage =

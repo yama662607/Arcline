@@ -38,3 +38,62 @@ test('each key changes the list once, never through an in-between list', async (
   expect(lists.at(-1)).toMatch(/GITHUB-NOTES.*「gith」/);
   expect(lists.at(-1)).not.toContain('GITALPHA');
 });
+
+test('host Escape cancels a slow first open and reaches the bar after it is ready', async ({
+  arcline,
+}) => {
+  const page = await arcline.context.newPage();
+  await page.goto(`${arcline.serverUrl}/page/slow-bar`);
+  await page.locator('#arcline-overlay-host').waitFor();
+  // Hold just the first token write in this disposable extension worker.
+  const tabId = await arcline.worker.evaluate(async (url) => {
+    const tab = (await chrome.tabs.query({ url }))[0];
+    if (tab?.id === undefined) throw new Error('missing tab');
+    const store = chrome.storage.session;
+    const set = store.set.bind(store);
+    const state = globalThis as { releaseToken?: () => void };
+    Object.assign(store, {
+      set: async (items: Record<string, unknown>) => {
+        if ('arcline:frameTokens' in items) {
+          store.set = set;
+          await new Promise<void>((resolve) => {
+            state.releaseToken = resolve;
+          });
+        }
+        return set(items);
+      },
+    });
+    return tab.id;
+  }, page.url());
+  const open = () =>
+    arcline.worker.evaluate(
+      (id) => chrome.tabs.sendMessage(id, { arclineCommandBar: 'open' }),
+      tabId,
+    );
+  const frame = page.locator('#arcline-overlay-host iframe[title="Arcline Command Bar"]');
+  await open();
+  await expect
+    .poll(() =>
+      arcline.worker.evaluate(() => typeof (globalThis as { releaseToken?: unknown }).releaseToken),
+    )
+    .toBe('function');
+  await page.keyboard.press('Escape');
+  await arcline.worker.evaluate(() => {
+    (globalThis as { releaseToken?: () => void }).releaseToken?.();
+  });
+  await expect(frame).toBeHidden({ timeout: 1500 });
+  await open();
+  const input = frame.contentFrame().getByRole('combobox');
+  await expect(frame).toHaveClass(/ready/);
+  await input.fill('draft');
+  await page.evaluate(() => {
+    const field = document.createElement('input');
+    document.body.append(field);
+    field.focus();
+  });
+  await page.keyboard.press('Escape');
+  await expect(input).toHaveValue('');
+  await expect(frame).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(frame).toBeHidden();
+});

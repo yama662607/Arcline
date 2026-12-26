@@ -21,15 +21,17 @@ function pruneExpiredFrameTokens(now: number): void {
   }
 }
 
-async function persistFrameTokens(): Promise<void> {
+async function persistFrameTokens(): Promise<boolean> {
   try {
     const obj: Record<string, FrameTokenEntry> = {};
     for (const [token, entry] of issuedFrameTokens) {
       obj[token] = entry;
     }
-    await chrome.storage.session?.set?.({ [FRAME_TOKENS_SESSION_KEY]: obj });
+    await chrome.storage.session.set({ [FRAME_TOKENS_SESSION_KEY]: obj });
+    return true;
   } catch (err) {
     debugWarn('frame-tokens: persist')(err);
+    return false;
   }
 }
 
@@ -68,7 +70,10 @@ export async function issueFrameToken(kind: FrameKind, tabId: number): Promise<s
   crypto.getRandomValues(bytes);
   const token = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
   issuedFrameTokens.set(token, { kind, tabId, expiresAt: now + FRAME_TOKEN_TTL_MS });
-  await persistFrameTokens();
+  if (!(await persistFrameTokens())) {
+    issuedFrameTokens.delete(token);
+    throw new Error('Frame token could not be registered');
+  }
   return token;
 }
 
@@ -85,6 +90,6 @@ export async function verifyFrameToken(
   if (tabId === undefined || entry.tabId !== tabId) return false;
   // Claim before yielding so concurrent verifications cannot both succeed.
   issuedFrameTokens.delete(token);
-  await persistFrameTokens();
-  return true;
+  // The worker can restart immediately after this reply and hydrate from the saved map.
+  return persistFrameTokens();
 }

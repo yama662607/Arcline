@@ -70,10 +70,15 @@ describe('verifyFramedAccess', () => {
         valid,
     }));
     const allowed = verifyFramedAccess('overlay');
-    for (let i = 0; i < 300; i++) dispatchToken(parent, i.toString(16).padStart(32, '0'));
+    for (let i = 0; i < 65; i++) dispatchToken(parent, i.toString(16).padStart(32, '0'));
+    const displaced = dispatchToken(parent, valid);
+    for (let i = 65; i < 300; i++) dispatchToken(parent, i.toString(16).padStart(32, '0'));
     await vi.waitFor(() => expect(parent.postMessage).toHaveBeenCalledTimes(2));
-    dispatchToken(parent, valid);
+    expect(displaced.close).toHaveBeenCalledOnce();
+    expect(displaced.start).not.toHaveBeenCalled();
+    const selected = dispatchToken(parent, valid);
     expect(await allowed).toBe(true);
+    expect(selected.start).toHaveBeenCalledOnce();
   });
 
   test('fails closed with a fixed IPC budget across successive bursts', async () => {
@@ -88,7 +93,7 @@ describe('verifyFramedAccess', () => {
     }
     expect(await allowed).toBe(false);
     expect(check).toHaveBeenCalledTimes(128);
-    expect(parent.postMessage.mock.calls.length).toBeLessThanOrEqual(3);
+    expect(parent.postMessage.mock.calls.length).toBeLessThanOrEqual(2);
   });
 
   test('ignores spoofed tokens and caps concurrent/queued verification IPC', async () => {

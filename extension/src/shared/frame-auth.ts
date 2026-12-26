@@ -17,7 +17,6 @@ const TOKEN_TIMEOUT_MS = 5000;
 const MAX_TRIED_TOKENS = 128;
 const MAX_IN_FLIGHT = 2;
 const MAX_PENDING_TOKENS = 64;
-const MAX_REISSUES = 2;
 
 // Page code shares the content script's WindowProxy and origin. Only the port delivered
 // with the verified token identifies the host, in both directions.
@@ -56,7 +55,7 @@ export async function verifyFramedAccess(kind: 'overlay' | 'modal'): Promise<boo
     let settled = false;
     let inFlight = 0;
     let overflow = false;
-    let reissues = 0;
+    let requestedAgain = false;
     const tried = new Set<string>();
     const pending: { token: string; port: MessagePort }[] = [];
     const request = () => window.parent.postMessage({ type: FRAME_TOKEN_REQUEST }, '*');
@@ -85,9 +84,9 @@ export async function verifyFramedAccess(kind: 'overlay' | 'modal'): Promise<boo
       if (inFlight !== 0) return;
       if (tried.size >= MAX_TRIED_TOKENS) return finish();
       // The genuine answer could have been displaced in the middle of a burst.
-      if (overflow && reissues < MAX_REISSUES) {
+      if (overflow && !requestedAgain) {
         overflow = false;
-        reissues += 1;
+        requestedAgain = true;
         request();
       }
     };
