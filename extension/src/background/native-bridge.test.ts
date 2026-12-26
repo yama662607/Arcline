@@ -69,6 +69,8 @@ function installChrome(tree: Node) {
   const chromeMock = {
     runtime: {
       lastError: undefined,
+      id: 'test-extension',
+      getManifest: () => ({ version: 'test' }),
       connectNative: () => ({
         onMessage: { addListener: (fn: (msg: unknown) => void) => (onMessage = fn) },
         onDisconnect: { addListener: () => undefined },
@@ -82,6 +84,9 @@ function installChrome(tree: Node) {
       },
     },
     bookmarks: {
+      update: vi.fn(),
+      move: vi.fn(),
+      removeTree: vi.fn(),
       getTree: async () => [tree],
       getSubTree: async (id: string) => {
         const n = find(id);
@@ -142,6 +147,7 @@ function installChrome(tree: Node) {
   Object.defineProperty(globalThis, 'chrome', { value: chromeMock, configurable: true });
 
   return {
+    bookmarks: chromeMock.bookmarks,
     async call(method: string, params: Record<string, unknown>) {
       if (!onMessage) throw new Error('bridge not connected');
       postMessage.mockClear();
@@ -206,5 +212,219 @@ describe('native bridge protected root folders', () => {
       url: 'https://arcline.dev/',
       space: 'Main',
     });
+  });
+});
+
+describe('native bridge request and response contracts', () => {
+  const url = 'https://example.org/';
+  const run = vi.fn(async (_cmd: unknown) => '123');
+  let bridge: ReturnType<typeof installChrome>;
+
+  beforeEach(() => {
+    const tree = braveTree();
+    const main = tree.children?.[1]?.children?.[0]?.children?.[1];
+    if (!main) throw new Error('missing Main fixture');
+    main.children = [
+      {
+        id: '23',
+        title: 'Docs',
+        parentId: '22',
+        children: [{ id: '24', title: 'Page', parentId: '23', url }],
+      },
+    ];
+    run.mockClear();
+    bridge = installChrome(tree);
+    startNativeBridge({ run } as unknown as Engine);
+  });
+
+  async function request(method: string, params: Record<string, unknown> = {}) {
+    const res = await bridge.call(method, params);
+    expect(res, method).toMatchObject({ ok: true });
+    return res.data;
+  }
+
+  it('reports identity, tree structure, paths and recursive counts without mutations', async () => {
+    expect(await request('ping')).toEqual({
+      extensionId: 'test-extension',
+      version: 'test',
+      spacesCount: 1,
+    });
+    const space = { id: '22', name: 'Main', pins: 1, folders: 1 };
+    expect(await request('spaces.list')).toMatchObject({ spaces: [space], favorites: [] });
+    expect(await request('space.tree', { space: '22' })).toEqual({
+      space,
+      nodes: [
+        {
+          id: '23',
+          kind: 'folder',
+          title: 'Docs',
+          children: [{ id: '24', kind: 'pin', title: 'Page', url }],
+        },
+      ],
+    });
+    expect(await request('bookmarks.tree', { root: 'BAR' })).toMatchObject({
+      roots: [{ key: 'bar', id: '1', folders: 1 }],
+    });
+    expect(await request('space.delete', { space: 'Main', dryRun: true })).toEqual({
+      ...space,
+      dryRun: true,
+      path: ['Other Bookmarks', 'Arcline', 'Main'],
+    });
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('resolves Space IDs, preserves empty icons and forwards the window only where needed', async () => {
+    expect(await request('space.create', { name: ' Next ', hue: 0, icon: ' x ' })).toEqual({
+      id: '123',
+      name: 'Next',
+    });
+    expect(await request('space.rename', { space: '22', name: ' New ' })).toEqual({
+      id: '22',
+      previousName: 'Main',
+      name: 'New',
+    });
+    expect(await request('space.theme', { space: 'Main', hue: 90, icon: '' })).toEqual({
+      id: '22',
+      name: 'Main',
+      hue: 90,
+      icon: '',
+    });
+    expect(await request('space.delete', { space: 'Main' })).toEqual({
+      id: '22',
+      name: 'Main',
+      deleted: true,
+      pins: 1,
+      folders: 1,
+    });
+    expect(run.mock.calls.map(([cmd]) => cmd)).toEqual([
+      { type: 'createSpace', windowId: 1, name: 'Next', hue: 0, icon: 'x' },
+      { type: 'updateSpace', spaceId: '22', name: 'New' },
+      { type: 'updateSpace', spaceId: '22', hue: 90, icon: '' },
+      { type: 'deleteSpace', windowId: 1, spaceId: '22' },
+    ]);
+  });
+
+  it('distinguishes browser moves from moves that also reassign tabs', async () => {
+    const destination = { space: 'Main', folder: 'Docs' };
+    expect(await request('pin.add', { ...destination, url })).toEqual({
+      ...destination,
+      id: '999',
+      title: url,
+      url,
+    });
+    expect(await request('pin.rename', { id: '24', title: ' New ' })).toEqual({
+      id: '24',
+      title: 'New',
+    });
+    expect(run).toHaveBeenCalledWith({ type: 'renameBookmark', id: '24', title: 'New' });
+    expect(await request('pin.move', { ...destination, id: '24', index: 0 })).toEqual({
+      ...destination,
+      id: '24',
+      parentId: '23',
+    });
+    expect(run).toHaveBeenCalledWith({
+      type: 'moveNode',
+      windowId: 1,
+      id: '24',
+      parentId: '23',
+      index: 0,
+    });
+    expect(await request('bookmarks.move', { ...destination, id: '2', index: -1 })).toEqual({
+      ...destination,
+      id: '2',
+      title: 'Work',
+      kind: 'folder',
+      moved: true,
+      parentId: '23',
+    });
+    expect(bridge.bookmarks.move).toHaveBeenCalledExactlyOnceWith('2', { parentId: '23' });
+    expect(
+      (await bridge.call('bookmarks.move', { ...destination, id: '7' })).error?.message,
+    ).toContain('protected root');
+    expect(run).toHaveBeenCalledTimes(2);
+  });
+
+  it('validates folder identity, parent path, protected roots and recursive removal', async () => {
+    expect(await request('folder.create', { space: '22', title: ' New ', parent: 'Docs' })).toEqual(
+      { id: '999', title: 'New', parent: 'Docs', space: 'Main' },
+    );
+    expect(await request('folder.rename', { id: '23', title: ' Old ' })).toEqual({
+      id: '23',
+      previousTitle: 'Docs',
+      title: 'Old',
+    });
+    expect((await bridge.call('folder.rename', { id: '20', title: 'x' })).error?.message).toContain(
+      'protected root',
+    );
+    expect((await bridge.call('folder.delete', { id: '24' })).error?.message).toContain('pin');
+    expect(await request('folder.delete', { id: '23', dryRun: true })).toMatchObject({
+      requiresRecursive: true,
+      wouldSucceed: false,
+      pins: 1,
+    });
+    expect((await bridge.call('folder.delete', { id: '23' })).error?.message).toContain(
+      '--recursive',
+    );
+    expect(await request('pin.delete', { id: '24', dryRun: true })).toMatchObject({
+      kind: 'pin',
+      wouldSucceed: true,
+      inArclineRoot: true,
+    });
+    // The engine stub leaves the node in place. The bridge must detect that.
+    expect((await bridge.call('pin.delete', { id: '24' })).error?.message).toContain(
+      'still exists',
+    );
+    expect(run).toHaveBeenCalledWith({ type: 'deleteBookmark', id: '24', windowId: 1 });
+    expect((await bridge.call('bookmarks.delete', { id: '2' })).error?.message).toContain(
+      'still exists',
+    );
+    expect(bridge.bookmarks.removeTree).toHaveBeenCalledExactlyOnceWith('2');
+  });
+
+  it('rejects unsafe URLs and delegates favorite mutations', async () => {
+    for (const method of ['pin.add', 'favorite.add']) {
+      expect(
+        (await bridge.call(method, { space: '22', url: 'javascript:alert(1)' })).error?.message,
+      ).toContain('safe');
+    }
+    expect(await request('favorite.add', { url })).toEqual({ id: '123', title: url, url });
+    expect(await request('favorite.delete', { id: '123' })).toEqual({ id: '123', deleted: true });
+    expect(run.mock.calls.map(([cmd]) => cmd)).toEqual([
+      { type: 'addUrlFavorite', url, title: url },
+      { type: 'removeFavorite', windowId: 1, favoriteId: '123' },
+    ]);
+  });
+
+  it('keeps a custom search identity across prefix edits and clears disabled IDs on delete', async () => {
+    const id = 'custom:docs';
+    const urlTemplate = 'https://example.org/?q=%s';
+    expect(
+      await request('siteSearch.add', { prefix: ' Docs ', label: 'Find', url: urlTemplate }),
+    ).toMatchObject({ prefix: 'docs', id, urlTemplate });
+    expect(await request('siteSearch.edit', { prefix: 'docs', newPrefix: 'ref' })).toMatchObject({
+      prefix: 'ref',
+      id,
+      label: 'Find',
+    });
+    expect(await request('siteSearch.setEnabled', { prefix: 'REF', enabled: false })).toEqual({
+      id,
+      enabled: false,
+    });
+    expect(await request('siteSearch.list')).toMatchObject({
+      custom: [{ id, enabled: false }],
+      disabledSiteSearchIds: [id],
+    });
+    expect(await request('siteSearch.delete', { id })).toEqual({
+      deleted: true,
+      id,
+      prefix: 'ref',
+    });
+    expect(await request('siteSearch.list')).toMatchObject({
+      custom: [],
+      disabledSiteSearchIds: [],
+    });
+    expect((await bridge.call('unknown', {})).error?.message).toEqual(
+      'Unknown bridge method: unknown',
+    );
   });
 });

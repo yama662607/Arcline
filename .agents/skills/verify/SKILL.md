@@ -97,6 +97,22 @@ Update this table when a feature or a check changes. "Manual" rows are gaps: clo
 | Incognito (Tab Switcher cycles tabs instead of listing them) | manual: needs "Allow in Incognito" |
 | Chrome (not Brave), Windows | manual: Chrome stable ignores `--load-extension` |
 
+### Native bridge dispatch
+
+Use the port mock in `native-bridge.test.ts` for request, response and error coverage. Use
+`engine.test.ts` for mutations made by a command. Neither check connects to a real profile.
+
+| Bridge methods | Effect |
+| --- | --- |
+| `ping`, `spaces.list`, `space.tree`, `bookmarks.tree`, `tabs.list` | Read browser or extension state |
+| `space.create`, `space.rename`, `space.theme`, `space.delete`, `space.switch` | Engine `createSpace`, `updateSpace` (rename and theme), `deleteSpace`, `switchSpace`. Delete preview only reads. |
+| `pin.rename`, `pin.move`, `favorite.add`, `favorite.delete` | Engine `renameBookmark`, `moveNode`, `addUrlFavorite`, `removeFavorite` |
+| `pin.delete`, `folder.delete`, `bookmarks.delete` | Protect roots, check folder type and recursion, preview or delete. Engine `deleteBookmark` inside Arcline, browser API outside. Verify the node disappeared. |
+| `folder.rename` | Check protected roots and type before renaming. Return the previous title. |
+| `pin.add`, `tabs.pinActive`, `folder.create` | Create bookmarks without binding a tab or remembering an open folder |
+| `bookmarks.move`, `tabs.focus` | Direct browser move (including external nodes) or tab and window focus |
+| `siteSearch.list`, `siteSearch.add`, `siteSearch.edit`, `siteSearch.delete`, `siteSearch.setEnabled` | Read or update site search settings |
+
 ## Real-key runner (`scripts/real-keys/`)
 
 `run.mjs` starts Brave with a fresh profile and the built extension, laid out like the browser Arcline is used in (vertical tabs on the right; `--tabs horizontal|vertical-left` for the others). It serves pages A–G locally, checks that the fresh install put the Tab Switcher on ⌃Q (or with `--hotkey tab` assigns ⌃Tab/⌃⇧Tab through the shortcuts page's API), and creates Spaces Work (pages E, F) and Play (G), the last two rows of the switcher. `--input-source <id>` types with that input source selected and restores the previous one afterwards. Then for each scenario it sets the recent-tab order, parks the pointer in the middle of the window, types keys with `keys.swift`, and reads the result through CDP. `--list` prints the scenarios; screenshots go to `scripts/real-keys/out/`.
